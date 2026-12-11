@@ -72,11 +72,49 @@ From the test page, which Harnold has tried and liked.
 - Run alongside Jibble for 2 pay periods (2 months) and compare the totals before switching Jibble off.
 - App task groups are mapped to the budget categories. Harnold decides the mapping.
 
-## Phase 4: reports
+## Phase 4: reports (hours and money)
 
-- Hours per category, person and job, for the month and the year to date.
-- Comparison against the Labour budget tab, if wanted.
-- The biggest jobs by time, for example "Mowing 0673-1: 64 h this year".
+Two levels, decided 12 Dec.
+
+**1. Report groups (simple)**
+
+| Group | App categories in it |
+|---|---|
+| Orchard | Orchards, orchard mowing and sprays |
+| Gullies and natives | Gullies, Planting, Trapping |
+| Property maintenance | Repair, grounds, lawns, fences, water |
+| Garden | Market garden, homestead garden |
+| Admin and management | Admin, planning, records, BioGro |
+| Other ventures | Yurts, Meat, Pommeau (kept apart from farm costs) |
+
+- Hours and dollars per group, per person and per month, with the year to date.
+- Comparison against the Labour budget tab.
+- Pay rates are held in the app but seen only by Harnold. They're never put in this repo.
+
+**2. Smart report (AI)**
+- Each time entry also gets an activity, guessed by the AI from the job and checked by Harnold when he approves the month. Examples: planting, hand release, weed control, spraying, mowing, fencing, water, trapping, harvest, admin.
+- A monthly written summary covers:
+  - where the most time and money went
+  - changes on last month and last year
+  - jobs that took much longer than planned
+  - suggestions for next season
+- Example lines: "Gullies: 64 h, of which weed control 41 h".
+
+## Map (from the map handover, 12 Dec)
+
+- PR #9 `claude/farm-map` (open) adds a map with aerial photos inside the app.
+  - It puts numbered task pins on the week page.
+  - It adds "Pick on map" to the task form.
+  - The LINZ key is set on Cloud Run as `LINZ_BASEMAPS_API_KEY`. Never commit it.
+- PR #8 `claude/location-picker` (open) adds quick add with a location field and current position. Harnold hasn't decided on it yet.
+- How the map ties into this plan:
+  - Every job gets a pin or an area, so new crew can find the job. This is the guidance they need because they don't know the property yet.
+  - The bot suggests the area from the map and from the phone's position.
+  - The plan's Day view and the job sheet show the map.
+- Still to do from the handover:
+  - Add the shapes overlay (Paddocks, Gullies, Troughs, Tanks, Water pipes, Planting zones 2027). Harnold exports these from Atlas as GeoJSON.
+  - Give the named areas coordinates.
+  - Add an "Open in Atlas" button.
 
 ## Phase 5: farm knowledge
 
@@ -86,7 +124,8 @@ From the test page, which Harnold has tried and liked.
 
 ## Build order
 
-1. Phase 1, server first (new fields, move rules, notifications), then the screens.
+0. Start: Wed 16 Dec 2026, 9 pm (a scheduled task).
+1. Phase 1, server first (new fields, move rules, notifications), then the screens. Built on top of the map branch so the two don't clash in the week page.
 2. Phase 3 clock and Add hours, tied to the pin. It runs alongside Jibble.
 3. Phase 2 bot.
 4. The Smartly file and budget rows, once the codes and Alex's OK are in.
@@ -96,10 +135,11 @@ Each step goes on the branch `claude/admiring-pasteur-n2vo2t`. Nothing goes live
 
 ## Still needed from Harnold
 
-- Smartly employee codes for Harnold and Melissa (from Alex).
-- Alex's OK to receive a monthly import file.
-- Reports in hours only, or dollars as well? Dollars means the app holds pay rates that only Harnold can see.
-- How app groups map to budget categories.
+- Smartly employee codes and Alex's OK. Harnold will sort these later. The codes may be in earlier CSV files sent to Carlene.
+- Decided: reports show hours and money.
+- Decided: report groups (above). Harnold to check the table.
 - The Farm events calendar ID.
 - How notifications should arrive: by email or on the phone.
-- The text copied from the md file Harnold mentioned on 12 Dec. It didn't come through.
+- Merge PR #9 before the build, and what to do with PR #8.
+- Employee costs: hourly rate only, or with on-costs (holiday pay, KiwiSaver, ACC)?
+- The GeoJSON exports from Atlas.
