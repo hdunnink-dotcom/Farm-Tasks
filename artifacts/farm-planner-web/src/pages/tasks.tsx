@@ -454,7 +454,7 @@ export default function TasksPage() {
         </div>
         {tasks.length > 0 && <div className="mt-7 flex items-center justify-between border-t border-[hsl(var(--border))] pt-4 text-[11px] text-[hsl(var(--muted-foreground))]"><span data-testid="text-task-count">{filteredTasks.length} of {tasks.length} tasks shown</span><span className="inline-flex items-center gap-1.5"><Check size={13} /> changes sync to source</span></div>}
       </div>
-      <CompactTaskCreate open={Boolean(accountScope && quickCreateOpen)} onOpenChange={setQuickCreateOpen} workers={workers} onSave={async (draft) => { await offline.saveTask(undefined, draft); setFeedback('New task added.'); }} onContinue={continueQuickCreate} />
+      <CompactTaskCreate open={Boolean(accountScope && quickCreateOpen)} onOpenChange={setQuickCreateOpen} workers={workers} locations={farmSettingsQuery.data?.locations ?? []} onSave={async (draft) => { await offline.saveTask(undefined, draft); setFeedback('New task added.'); }} onContinue={continueQuickCreate} />
       <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} initialDraft={initialDraft} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); setInitialDraft(undefined); }} onSave={save} workers={workers} canAssign={member?.role === 'master'} />
       <TaskDetailsDialog task={accountScope ? detailTask : undefined} onClose={() => setDetailTask(undefined)} />
     </PlannerShell>

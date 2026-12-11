@@ -2,18 +2,28 @@ import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { TaskInput } from '@workspace/api-client-react';
 import { localAucklandDateKey } from '@/lib/task-calendar';
+import { EMPTY_LOCATION, LocationField, type LocationValue } from '@/components/location-field';
 
 export type TaskWorker = { clerkId: string; displayName: string; status: string };
 
-export function compactTaskDraft(title: string, date: string, assigneeIds: string[], workers: TaskWorker[]): TaskInput {
+export function compactTaskDraft(title: string, date: string, assigneeIds: string[], workers: TaskWorker[], where: LocationValue = EMPTY_LOCATION): TaskInput {
   const assigneeNames = assigneeIds.map((id) => workers.find((worker) => worker.clerkId === id)?.displayName ?? '').filter(Boolean);
-  return { task: title.trim(), calendarStart: date, assigneeIds, assigneeNames, assigneeId: assigneeIds[0] ?? '', assigneeName: assigneeNames[0] ?? '', group: 'Orchards', urgency: 'Medium' };
+  const draft: TaskInput = { task: title.trim(), calendarStart: date, assigneeIds, assigneeNames, assigneeId: assigneeIds[0] ?? '', assigneeName: assigneeNames[0] ?? '', group: 'Orchards', urgency: 'Medium' };
+  const location = where.location.trim();
+  if (location) draft.location = location;
+  if (typeof where.latitude === 'number' && typeof where.longitude === 'number') {
+    draft.latitude = where.latitude;
+    draft.longitude = where.longitude;
+    draft.locationCapturedAt = where.locationCapturedAt ?? null;
+  }
+  return draft;
 }
 
-export function CompactTaskCreate({ open, onOpenChange, workers, initialDate, initialAssigneeIds = [], onSave, onContinue }: {
+export function CompactTaskCreate({ open, onOpenChange, workers, locations = [], initialDate, initialAssigneeIds = [], onSave, onContinue }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   workers: TaskWorker[];
+  locations?: string[];
   initialDate?: string;
   initialAssigneeIds?: string[];
   onSave: (draft: TaskInput) => Promise<void>;
@@ -22,6 +32,7 @@ export function CompactTaskCreate({ open, onOpenChange, workers, initialDate, in
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(localAucklandDateKey());
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const [where, setWhere] = useState<LocationValue>(EMPTY_LOCATION);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const activeWorkers = workers.filter((worker) => worker.status === 'active' || worker.status === 'invited');
@@ -31,10 +42,11 @@ export function CompactTaskCreate({ open, onOpenChange, workers, initialDate, in
     setTitle('');
     setDate(initialDate ?? localAucklandDateKey());
     setAssigneeIds(initialAssigneeIds);
+    setWhere(EMPTY_LOCATION);
     setSaving(false);
     setError('');
   }, [open, initialDate, initialTeamKey]);
-  const draft = () => compactTaskDraft(title, date, assigneeIds, activeWorkers);
+  const draft = () => compactTaskDraft(title, date, assigneeIds, activeWorkers, where);
   const continueToEditor = () => {
     if (!title.trim()) { setError('Enter a task title.'); return; }
     onContinue(draft());
@@ -55,12 +67,13 @@ export function CompactTaskCreate({ open, onOpenChange, workers, initialDate, in
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm" />
-      <Dialog.Content aria-describedby="compact-task-description" className="fixed left-1/2 top-1/2 z-[60] w-full max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-xl">
+      <Dialog.Content aria-describedby="compact-task-description" className="fixed left-1/2 top-1/2 z-[60] max-h-[90vh] w-full max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 shadow-xl">
         <Dialog.Title className="font-serif text-lg text-[hsl(var(--foreground))]">Quick add task</Dialog.Title>
         <Dialog.Description id="compact-task-description" className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">Set the work, Auckland day, and responsible team.</Dialog.Description>
         <div className="mt-4 space-y-4">
           <label className="block text-xs font-semibold text-[hsl(var(--muted-foreground))]">Task title<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 w-full rounded-lg border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))]" /></label>
           <label className="block text-xs font-semibold text-[hsl(var(--muted-foreground))]">Auckland date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full rounded-lg border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))]" /></label>
+          <LocationField value={where} locations={locations} onChange={setWhere} disabled={saving} />
           <fieldset><legend className="mb-2 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Team</legend><div className="max-h-[150px] space-y-2 overflow-y-auto">{activeWorkers.map((worker) => <label key={worker.clerkId} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={assigneeIds.includes(worker.clerkId)} onChange={() => setAssigneeIds((current) => current.includes(worker.clerkId) ? current.filter((id) => id !== worker.clerkId) : [...current, worker.clerkId])} />{worker.displayName}{worker.status === 'invited' ? ' (Invited)' : ''}</label>)}</div></fieldset>
           {error && <p role="alert" className="rounded-lg bg-[hsl(var(--destructive)/.1)] p-2 text-sm text-[hsl(var(--destructive))]">{error}</p>}
         </div>
