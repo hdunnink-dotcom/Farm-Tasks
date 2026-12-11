@@ -17,7 +17,7 @@ import { localAucklandDateKey, calendarStartDayKey, formatAucklandDateTimeInput,
 import { orderCrewPlanTasks } from '@/lib/task-sort';
 import { useMe } from '@/hooks/use-me';
 import { useWorkers, type Worker } from '@/hooks/use-workers';
-import type { FarmTask, TaskInput } from '@workspace/api-client-react';
+import { getGetFarmSettingsQueryKey, useGetFarmSettings, type FarmTask, type TaskInput } from '@workspace/api-client-react';
 
 type SaveTask = (task: FarmTask | undefined, data: TaskInput) => Promise<FarmTask>;
 
@@ -502,6 +502,7 @@ function BoardCell({
 export default function CrewPlanPage() {
   const { data: me, isLoading: meLoading, isError: meError } = useMe();
   const { data: workers = [], isLoading: workersLoading, isError: workersError } = useWorkers(me?.isHarnold === true);
+  const farmSettingsQuery = useGetFarmSettings({ query: { queryKey: getGetFarmSettingsQueryKey(), enabled: me?.isHarnold === true } });
   
   const { tasks, saveTask, removeTask, online, syncing, retrying, pendingCount, failedMutations, conflicts, resolveConflict, retryMutation, discardMutation, syncNow, ensureTaskSynced, readyForScope, sourceUrl } = useOfflineFieldbook(true, me?.clerkId ?? null);
   const plannerSyncStatus = {
@@ -834,6 +835,7 @@ export default function CrewPlanPage() {
         open={compactDialogOpen} 
         onOpenChange={setCompactDialogOpen} 
         workers={activeWorkers} 
+        locations={farmSettingsQuery.data?.locations ?? []}
         initialDate={compactDialogData?.date}
         initialAssigneeIds={compactDialogData?.workerIds}
         onSave={async (draft) => { await saveTask(undefined, draft); }}

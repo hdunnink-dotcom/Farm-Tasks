@@ -83,6 +83,8 @@ vi.mock('@tanstack/react-query', () => ({
 
 vi.mock('@workspace/api-client-react', () => ({
   customFetch: vi.fn(),
+  getGetFarmSettingsQueryKey: () => ['farm-settings'],
+  useGetFarmSettings: () => ({ data: { locations: ['North orchard', 'Gully 5'] } }),
 }));
 
 vi.mock('@/components/farm-planner', () => ({
