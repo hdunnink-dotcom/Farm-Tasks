@@ -11,6 +11,8 @@ import { useMe } from '@/hooks/use-me';
 import { useWorkers } from '@/hooks/use-workers';
 import { trackEvent } from '@/lib/analytics';
 import { RoutePrintSheet } from '@/components/route-print-sheet';
+import { FarmMap } from '@/components/farm-map';
+import { taskPins } from '@/lib/map-pins';
 import type { RoutePrintGroup } from '@/lib/route-print';
 
 export default function WeekPage() {
@@ -28,6 +30,7 @@ export default function WeekPage() {
   const [detailTask, setDetailTask] = useState<FarmTask | undefined>();
   const [selectedWorkerId, setSelectedWorkerId] = useState<string>('me');
   const [syncFeedback, setSyncFeedback] = useState('');
+  const [mapTaskId, setMapTaskId] = useState<string | null>(null);
 
   useEffect(() => {
     setDetailTask(undefined);
@@ -71,6 +74,14 @@ export default function WeekPage() {
 
     return groups;
   }, [tasks, selectedWeekStart, activeWorkerId]);
+
+  const weekPins = useMemo(() => taskPins(ALL_GROUPS_IN_ORDER.flatMap((group) => weekTasksByGroup[group])), [weekTasksByGroup]);
+  const pinNumbers = useMemo(() => Object.fromEntries(weekPins.map((pin) => [pin.id, pin.number])) as Record<string, number>, [weekPins]);
+  const mapTask = mapTaskId ? tasks.find((task) => task.id === mapTaskId) : undefined;
+  const locateOnMap = (task: FarmTask) => {
+    setMapTaskId(task.id);
+    document.getElementById('week-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   const refresh = () => { void offline.refresh(); };
   const retryPending = async () => {
@@ -161,6 +172,23 @@ export default function WeekPage() {
         </div>
         {syncFeedback && <div className="mb-5 rounded-xl border border-[hsl(var(--accent)/.45)] bg-[hsl(var(--accent)/.12)] px-4 py-3 text-xs font-medium text-[hsl(var(--accent-foreground))]" role="status" data-testid="status-sync-feedback-week">{syncFeedback}</div>}
 
+        <section id="week-map" className="mb-6 print:hidden" aria-label="Map of this week's tasks" data-testid="week-map">
+          <FarmMap pins={weekPins} selectedId={mapTask ? mapTask.id : null} onSelect={setMapTaskId} height={300} ariaLabel="Map of this week's tasks" />
+          {mapTask ? (
+            <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-[hsl(var(--muted)/.5)] px-3 py-2 text-sm" data-testid="week-map-selected">
+              <span className="min-w-0 truncate font-medium">{pinNumbers[mapTask.id]}. {mapTask.task}{mapTask.location ? ` · ${mapTask.location}` : ''}</span>
+              <span className="flex shrink-0 gap-2">
+                <button type="button" onClick={() => setMapTaskId(null)} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-xs font-semibold">Whole farm</button>
+                <button type="button" onClick={() => setDetailTask(mapTask)} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))]">Open task</button>
+              </span>
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]" data-testid="week-map-hint">
+              {weekPins.length ? 'Tap a pin to see the task. Tasks without a pin are not on the map.' : 'No pins yet. Open a task and use Current location or Pick on map to add one.'}
+            </p>
+          )}
+        </section>
+
         {offline.syncError && !tasks.length ? <ErrorState onRetry={refresh} message="The fieldbook could not be refreshed. Your saved offline work is still safe." /> : (
           <div className="mt-8 space-y-8">
             {weekTasksByGroup['Overdue'].length > 0 && (
@@ -169,6 +197,8 @@ export default function WeekPage() {
                 tasks={weekTasksByGroup['Overdue']} 
                 onToggle={(task, done) => offline.saveTask(task, { task: task.task, done })}
                 onClick={(task) => setDetailTask(task)}
+                pinNumbers={pinNumbers}
+                onLocate={locateOnMap}
                 accent
               />
             )}
@@ -184,6 +214,8 @@ export default function WeekPage() {
                     tasks={tasks}
                     onToggle={(task, done) => offline.saveTask(task, { task: task.task, done })}
                     onClick={(task) => setDetailTask(task)}
+                    pinNumbers={pinNumbers}
+                    onLocate={locateOnMap}
                   />
                 );
               })}
@@ -195,6 +227,8 @@ export default function WeekPage() {
                 tasks={weekTasksByGroup['Unscheduled']} 
                 onToggle={(task, done) => offline.saveTask(task, { task: task.task, done })}
                 onClick={(task) => setDetailTask(task)}
+                pinNumbers={pinNumbers}
+                onLocate={locateOnMap}
               />
             </div>
           </div>
@@ -250,12 +284,16 @@ function WeekSection({
   tasks, 
   onToggle, 
   onClick,
+  pinNumbers = {},
+  onLocate,
   accent = false
 }: { 
   title: string; 
   tasks: FarmTask[]; 
   onToggle: (task: FarmTask, done: boolean) => void;
   onClick: (task: FarmTask) => void;
+  pinNumbers?: Record<string, number>;
+  onLocate?: (task: FarmTask) => void;
   accent?: boolean;
 }) {
   return (
@@ -286,6 +324,17 @@ function WeekSection({
               
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 leading-tight flex-wrap">
+                  {pinNumbers[task.id] && onLocate && (
+                    <button
+                      type="button"
+                      aria-label={`Show task ${pinNumbers[task.id]} on the map`}
+                      data-testid={`button-locate-${task.id}`}
+                      onClick={(e) => { e.stopPropagation(); onLocate(task); }}
+                      className="print:hidden flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[hsl(var(--primary))] text-[11px] font-bold text-[hsl(var(--primary-foreground))]"
+                    >
+                      {pinNumbers[task.id]}
+                    </button>
+                  )}
                   <span className={`text-[15px] font-medium transition-all ${task.done ? 'text-[hsl(var(--muted-foreground))] line-through' : 'text-[hsl(var(--foreground))]'}`}>
                     {task.task}
                   </span>
