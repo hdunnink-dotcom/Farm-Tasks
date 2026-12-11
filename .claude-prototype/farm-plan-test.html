@@ -130,6 +130,17 @@ textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:1
 .ni{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px;background:var(--panel)}
 .ni.new{border-left:4px solid var(--amber)}.ni.mv{border-left:4px solid var(--blue)}
 .ni p{margin:0;font-size:14px}.ni .acts{display:flex;gap:6px;flex-wrap:wrap}
+.pinned{position:sticky;top:var(--hh,58px);z-index:15;margin:-14px -16px 12px;padding:10px 16px;background:var(--bg);display:grid;gap:8px}
+.pin{background:var(--panel);border:2px solid var(--green);border-left:6px solid var(--gc);border-radius:14px;padding:10px 12px;display:grid;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.12);max-height:55vh;overflow:auto}
+.pin .ph{display:flex;gap:8px;align-items:flex-start}.pin .ph b{font-size:16px;line-height:1.3;flex:1}
+.pin .lbl{font-size:12px;font-weight:800;color:var(--green)}
+.stp{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.stp button{width:100%;display:flex;gap:10px;align-items:center;text-align:left;border:0;border-radius:10px;background:var(--off);min-height:44px;padding:6px 10px}
+.stp button i{width:24px;height:24px;border-radius:50%;border:2px solid var(--soft);display:grid;place-items:center;flex:none;font-style:normal}
+.stp button.on{color:var(--soft);text-decoration:line-through}.stp button.on i{background:var(--green);border-color:var(--green);color:#fff}
+.pin .acts{display:flex;gap:8px;flex-wrap:wrap}
+.onit{font-size:13px;background:var(--greenbg);color:var(--green);border-radius:10px;padding:6px 10px;font-weight:700}
+@media(max-width:760px){.pinned{position:static;margin:0 0 12px;padding:0;background:none}.pin{max-height:none}}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.3);max-width:92vw}
 .toast button{background:transparent;color:inherit;border-color:currentColor;min-height:34px}
 .tp .card{cursor:grab}
@@ -165,15 +176,15 @@ const SEED = [
   J('gs2', 'GARDEN weekly scout, TPP traps, butterfly, mildew', 'Garden', ['2026-12-21'], ['Harnold'], 0.75, { area: 'Market garden', time: '08:00' }),
   J('pond', 'Clean ponds', 'Grounds', ['2026-12-15'], ['Otto', 'Eli', 'Harnold'], 4, { area: 'Ponds', doBy: '2026-12-23', steps: ['Rake out weed and debris', 'Clear the inlet and outlet', 'Barrow the weed to the compost'] }),
   J('cu', 'RECORDS copper ledger check per block', 'Admin', ['2026-12-15'], ['Harnold'], 1, { lock: true }),
-  J('gf1', 'GRAPES + FIGS monthly biology drench, 2 L per plant', 'Orchards', ['2026-12-15'], ['Otto'], 1, { area: 'Grapes', time: '15:30', lock: true, wx: 'dry' }),
+  J('gf1', 'GRAPES + FIGS monthly biology drench, 2 L per plant', 'Orchards', ['2026-12-15'], ['Otto'], 1, { area: 'Grapes', time: '15:30', lock: true, wx: 'dry', steps: ['Mix the drench as per the task notes', 'Give 2 L per plant at the base', 'Rinse the gear', 'Write it in the diary'] }),
   J('g3', 'GULLY 3 flatten grass around natives, hand release', 'Planting', ['2026-12-15'], ['Otto', 'Eli'], 3, { area: 'Gully 3', doBy: '2026-12-23', steps: ['Flatten the grass around each plant', 'Hand release, pull weeds from the base', 'Leave the pulled weeds as mulch'] }),
   J('bb75', 'Cut blackberry and old man\'s beard, container gully #75', 'Gullies', ['2026-12-16'], ['Otto', 'Eli'], 6, { area: 'Container gully #75', doBy: '2026-12-23' }),
   J('ol', 'OLIVES biology foliar 2, fish, seaweed, Contego, 60 L', 'Orchards', ['2026-12-16'], ['Otto'], 1.5, { area: 'Olive block', time: '17:30', lock: true, wx: 'dry' }),
   J('sfx', 'STONEFRUIT shot hole extra, weekly mix 20 L', 'Orchards', ['2026-12-16'], ['Harnold'], 1, { area: 'Stonefruit block 0672-1', time: '17:30', lock: true, wx: 'dry' }),
   J('hr', 'HAND RELEASE 2024 to 2026 plantings', 'Planting', ['2026-12-17', '2026-12-22', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-12', '2027-01-13', '2027-01-14'], ['Otto', 'Eli'], 5, { area: '2025 plantings', doBy: '2027-01-14', steps: ['2025 plantings first, then 2024, then 2026', 'Pull weeds by hand from a 50 cm circle', 'Flatten the grass, do not cut the guards'] }),
-  J('af', 'APPLE foliar, fish, seaweed, Mn, Mg, Contego', 'Orchards', ['2026-12-17'], ['Otto'], 2, { area: 'Apple block 0673-1', time: '13:00', lock: true, wx: 'dry' }),
+  J('af', 'APPLE foliar, fish, seaweed, Mn, Mg, Contego', 'Orchards', ['2026-12-17'], ['Otto'], 2, { area: 'Apple block 0673-1', time: '13:00', lock: true, wx: 'dry', steps: ['Check the rates and order in the task notes', 'Half fill the tank with water', 'Add fish, seaweed, Mn and Mg', 'Add Contego, top up, keep stirring', 'Spray the apple block', 'Rinse the sprayer', 'Write it in the spray diary'] }),
   J('fe', 'FEIJOA monthly drench plus leaf spray 15 L', 'Orchards', ['2026-12-17'], ['Otto'], 1, { area: 'Home block 0678-1', time: '18:00', lock: true }),
-  J('s6', 'GRAPES Sulphur 6, Microthiol 45 g in 15 L', 'Orchards', ['2026-12-17'], ['Otto'], 0.75, { area: 'Grapes', time: '08:00', lock: true, wx: 'calm' }),
+  J('s6', 'GRAPES Sulphur 6, Microthiol 45 g in 15 L', 'Orchards', ['2026-12-17'], ['Otto'], 0.75, { area: 'Grapes', time: '08:00', lock: true, wx: 'calm', steps: ['Check the wind is light', 'Mix Microthiol 45 g in 15 L', 'Spray the grapes, full cover', 'Rinse the sprayer', 'Write it in the spray diary'] }),
   J('sd', 'STONEFRUIT monthly biology drench, 2 L per tree', 'Orchards', ['2026-12-17'], ['Otto'], 1, { area: 'Stonefruit block 0672-1', time: '17:00', lock: true }),
   J('gf2', 'GRAPES + FIGS monthly biology drench, 2 L per plant', 'Orchards', ['2026-12-22'], ['Otto'], 1, { area: 'Grapes', time: '15:30', lock: true, wx: 'dry' }),
   J('ac', 'APPLE calcium + scab cover, one tank', 'Orchards', ['2026-12-22'], ['Otto'], 2, { area: 'Apple block 0673-1', time: '17:30', lock: true, wx: 'dry' }),
@@ -199,8 +210,9 @@ const SEED = [
 ];
 
 let S;
-const fresh = () => ({ jobs: JSON.parse(JSON.stringify(SEED)), notes: [], role: 'Harnold', view: 'week', anchor: '', weeks: 0, weekend: false, who: 'All', mine: true });
+const fresh = () => ({ jobs: JSON.parse(JSON.stringify(SEED)), notes: [], role: 'Harnold', view: 'week', anchor: '', weeks: 0, weekend: false, who: 'All', mine: true, pins: {}, stepsDone: {} });
 try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
+S.pins = S.pins || {}; S.stepsDone = S.stepsDone || {};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -307,6 +319,7 @@ function statusTags(j) {
   if (j.status === 'checked') t.push('<span class="s-ok">Checked by Harnold</span>');
   if (j.moved && !j.moved.seen) t.push(`<span class="s-mv">Moved by ${esc(j.moved.by)}${boss() ? '' : ', Harnold notified'}</span>`);
   if (j.moved && j.moved.seen && !boss()) t.push('<span class="s-ok">Move seen by Harnold</span>');
+  Object.entries(S.pins).forEach(([p, ps]) => { if (ps.some((x) => x.id === j.id)) t.push(`<span class="s-ok">On it: ${esc(p)}</span>`); });
   if (j.routine) t.push('<span class="s-ok" style="background:var(--off);color:var(--soft)">Routine</span>');
   return t.length ? `<div class="st">${t.join('')}</div>` : '';
 }
@@ -413,11 +426,13 @@ function render() {
   else if (S.view === 'day') main = controls() + `<div class="week" style="grid-template-columns:minmax(0,1fr)"><section class="day" data-day="${S.anchor}">${dayHead(S.anchor)}${onDay(S.anchor).filter(visibleJob).map((j) => card(j, S.anchor)).join('') || '<div class="empty">Nothing planned</div>'}</section></div>`;
   else if (phone) main = controls() + phoneWeek();
   else main = controls() + `<div class="weeks" style="grid-template-columns:repeat(${weeksShown()},minmax(0,1fr))">${[...Array(weeksShown())].map((_, i) => weekHTML(add(S.anchor, i * 7))).join('')}</div>`;
+  if (!['needs', 'plan'].includes(S.view)) main = pinnedHTML() + main;
   main += `<p class="foot">Test version with a copy of your December and January jobs. Hours, weather and the routine jobs are sample data. Nothing here changes the real app. <button class="ghost" data-reset style="min-height:32px;padding:2px 10px">Reset test</button></p>`;
   const side = !phone && innerWidth >= 1100 && ['week', 'day'].includes(S.view);
   const right = side && boss() && innerWidth >= 1400;
   app.innerHTML = `<div class="layout ${side ? 'side' : ''} ${right ? 'both' : ''}">${side ? `<aside class="tp"><h2>To plan</h2><p class="note" style="margin-top:-4px">Drag onto a day</p><div class="plan">${toPlan().map((j) => card(j)).join('') || '<p class="empty">All planned.</p>'}</div></aside>` : ''}<div class="main">${main}</div>${right ? `<aside class="right"><h2>Needs you</h2>${notesHTML()}</aside>` : ''}</div>
   ${phone ? `<nav class="nav" aria-label="Main">${[['week', 'My week', ICON.week], ['month', 'Month', ICON.month]].map(([v, t, i]) => `<button aria-pressed="${S.view === v}" data-view="${v}">${i}${boss() && v === 'week' ? 'Week' : t}</button>`).join('')}<button class="plus" data-add aria-label="Add job">${ICON.plus}</button>${boss() ? `<button aria-pressed="${S.view === 'plan'}" data-view="plan">${ICON.list}To plan</button>` : ''}<button aria-pressed="${S.view === 'needs'}" data-view="needs">${ICON.bell}${boss() ? 'Needs you' : 'Messages'}${openNotes().length ? ` <span class="badge">${openNotes().length}</span>` : ''}</button></nav>` : ''}`;
+  document.documentElement.style.setProperty('--hh', document.getElementById('hdr').offsetHeight + 'px');
   save();
 }
 
@@ -447,18 +462,40 @@ function openJob(id, k) {
   <div class="m note" style="display:flex;flex-wrap:wrap;gap:4px 12px">${k ? `<span>${nice(k)}${j.time ? ' ' + j.time : ''}</span>` : '<span>No day yet</span>'}<span>${j.hours} h${k ? nth(j, k) : ''}</span>${j.area ? `<span>${esc(j.area)}</span>` : ''}<span>${j.who.join(', ') || 'Not assigned'}</span>${j.doBy ? `<span>Do by ${nice(j.doBy)}</span>` : ''}${j.wx ? `<span>Needs ${esc(j.wx)} weather</span>` : ''}</div>${statusTags(j)}
   ${j.steps.length ? `<ol class="steps">${j.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
   ${j.lock && !boss() ? '<div class="warnbox">Fixed date: spray window or booking. Ask Harnold if it needs to move.</div>' : `<div><b>${k ? 'Move to' : 'Give it a day'}</b> <span class="note">Green edge = usual work day</span><div class="moves" style="margin-top:8px">${moves}</div></div>`}
-  <div style="display:flex;gap:8px;flex-wrap:wrap">${k ? `<button class="pri" data-tick2>${j.done.includes(k) ? 'Not done' : 'Mark done'}</button>` : ''}${boss() && j.status === 'waiting' ? '<button data-approve>Approve</button>' : ''}<button data-x>Close</button></div>`, (el) => {
+  <div style="display:flex;gap:8px;flex-wrap:wrap">${!j.done.includes(k || '') ? `<button class="${isPinned(j.id, k || TODAY) ? '' : 'pri'}" data-pin2>${isPinned(j.id, k || TODAY) ? 'Unpin' : 'Pin, I\'m on it'}</button>` : ''}${k ? `<button class="${isPinned(j.id, k) ? 'pri' : ''}" data-tick2>${j.done.includes(k) ? 'Not done' : 'Mark done'}</button>` : ''}${boss() && j.status === 'waiting' ? '<button data-approve>Approve</button>' : ''}<button data-x>Close</button></div>`, (el) => {
     el.querySelectorAll('[data-mvto]').forEach((b) => { b.onclick = () => { close(); tryMove(j.id, k || null, b.dataset.mvto); }; });
+    const pb = el.querySelector('[data-pin2]'); if (pb) pb.onclick = () => { close(); pin(j.id, k); };
     const t = el.querySelector('[data-tick2]'); if (t) t.onclick = () => { close(); tick(j.id, k); };
     const a = el.querySelector('[data-approve]'); if (a) a.onclick = () => { const n = S.notes.find((x) => x.job === j.id && x.type === 'new' && x.open); if (n) approve(n.id); close(); };
     el.querySelectorAll('[data-x]').forEach((b) => { b.onclick = close; });
   });
 }
 
+const myPins = () => (S.pins[S.role] || []);
+const isPinned = (id, k) => myPins().some((x) => x.id === id && x.day === k);
+function pin(id, k) {
+  const day = k || TODAY;
+  if (isPinned(id, day)) { S.pins[S.role] = myPins().filter((x) => !(x.id === id && x.day === day)); toast('Unpinned'); }
+  else { S.pins[S.role] = [{ id, day }, ...myPins()].slice(0, 3); toast('Pinned to the top'); window.scrollTo({ top: 0 }); }
+  save(); render();
+}
+function pinnedHTML() {
+  const mine = myPins().map(({ id, day }) => {
+    const j = job(id); if (!j) return '';
+    const sk = id + '|' + day; const done = S.stepsDone[sk] || [];
+    const steps = j.steps.length ? `<ol class="stp">${j.steps.map((st, i) => `<li><button class="${done.includes(i) ? 'on' : ''}" data-step-tick="${sk}" data-i="${i}"><i>${done.includes(i) ? '&#10003;' : i + 1}</i><span>${esc(st)}</span></button></li>`).join('')}</ol><span class="note">${done.length} of ${j.steps.length} steps done</span>` : '';
+    return `<div class="pin" style="--gc:${GC[j.group] || '#888'}"><span class="lbl">WORKING ON NOW</span><div class="ph">${j.lock ? ICON.lock : ''}<b>${esc(j.title)}</b></div>
+      <div class="m note" style="display:flex;flex-wrap:wrap;gap:4px 12px"><span>${nice(day)}${j.time ? ' ' + j.time : ''}</span><span>${j.hours} h</span>${j.area ? `<span>${esc(j.area)}</span>` : ''}${WX[day] ? `<span style="color:var(--red)">${esc(WX[day].txt)}</span>` : ''}</div>
+      ${steps}<div class="acts"><button class="pri" data-pin-done="${id}" data-day="${day}">Done</button><button data-pin="${id}" data-day="${day}">Unpin</button><button data-open="${id}" data-day="${day}">Details</button></div></div>`;
+  }).join('');
+  const others = boss() ? Object.entries(S.pins).filter(([p, ps]) => p !== S.role && ps.length).map(([p, ps]) => ps.map(({ id, day }) => { const j = job(id); const n = (S.stepsDone[id + '|' + day] || []).length; return j ? `<div class="onit">${esc(p)} is on: ${esc(j.title)}${j.steps.length ? ` (step ${Math.min(n + 1, j.steps.length)} of ${j.steps.length})` : ''}</div>` : ''; }).join('')).join('') : '';
+  return mine || others ? `<div class="pinned">${others}${mine}</div>` : '';
+}
 function tick(id, k) {
   const j = job(id); if (!j || !k) return;
   const was = j.done.includes(k);
   j.done = was ? j.done.filter((d) => d !== k) : [...j.done, k];
+  if (!was) Object.keys(S.pins).forEach((p) => { S.pins[p] = S.pins[p].filter((x) => !(x.id === id && x.day === k)); });
   save(); render();
   toast(was ? 'Marked not done' : 'Done. Nice work.', () => { j.done = was ? [...j.done, k] : j.done.filter((d) => d !== k); save(); render(); });
 }
@@ -593,6 +630,9 @@ document.addEventListener('click', (e) => {
   if (d.edit) return openJob(d.edit, job(d.edit)?.dates[0]);
   if (d.seen) { const n = S.notes.find((x) => x.id === d.seen); n.open = false; const j = job(n.job); if (j && j.moved) j.moved.seen = true; render(); return; }
   if (d.undo) { const n = S.notes.find((x) => x.id === d.undo); n.open = false; const j = job(n.job); if (j) { j.dates = j.dates.filter((x) => x !== n.to); if (n.from) j.dates.push(n.from); j.dates.sort(); j.moved = null; S.notes.unshift({ id: 'n' + Date.now(), type: 'info', text: `Harnold moved "${j.title}" back to ${n.from ? nice(n.from) : 'To plan'}.`, for: n.by, open: true }); } render(); return; }
+  if (d.stepTick) { const a = S.stepsDone[d.stepTick] || []; const i = Number(d.i); S.stepsDone[d.stepTick] = a.includes(i) ? a.filter((x) => x !== i) : [...a, i]; save(); render(); return; }
+  if (d.pinDone) return tick(d.pinDone, d.day);
+  if (d.pin) return pin(d.pin, d.day);
   if (d.reset !== undefined) { const keep = S.role; S = fresh(); S.role = keep; S.anchor = startWeek(); render(); toast('Test reset to the starting plan'); return; }
   if (d.id) return openJob(d.id, d.from || null);
 });
