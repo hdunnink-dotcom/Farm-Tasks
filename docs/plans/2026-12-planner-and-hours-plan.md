@@ -136,13 +136,16 @@ Two levels, decided 12 Dec.
 | Job | Layers turned on |
 |---|---|
 | Planting natives | Planting zones for this season, Planned |
-| Hand release, weed control in plantings | Planting zones from the last seasons, Planted |
+| Hand release, weed control in plantings | Planting zones for that job's planting year only, Planted |
 | Gully blackberry, broom, gorse | Gullies, weed control |
 | Water, trough, leak | Water system |
 | Fencing | Fences, gates |
 | Orchard spray or mowing | Orchard blocks, BioGro zones |
 | Stock moves | Paddocks, gates, connections, troughs |
 
+  - Hand release runs per planting year, youngest first: 2026, then 2025, then 2024. Each year is its own job with its own map, so the crew finishes one year before starting the next. No hand release for "Taggies Gary 2024".
+  - Atlas has no 2024 planting shapes yet, apart from Taggies Gary 2024. Harnold will draw the 2024 zones in "Planting zones all years" with Year 2024 and Status Planted.
+  - "This season" for planting means 2027, the next winter's planting.
   - The task's category and words pick the layers, and the bot sets them when it creates a job. Harnold can change them on any task.
 
 ## Phase 5: farm knowledge
