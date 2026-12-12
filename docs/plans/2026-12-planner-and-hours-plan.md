@@ -116,6 +116,35 @@ Two levels, decided 12 Dec.
   - Give the named areas coordinates.
   - Add an "Open in Atlas" button.
 
+### Map layers (decided 12 Dec)
+
+- Claude pulls the layers straight from Atlas with an export, which was tested and works on 12 Dec. Harnold doesn't need to export anything. After he edits shapes in Atlas, he says "shapes updated" and Claude refreshes them.
+- The layers are stored in the app database and served only to signed-in farm members. They are never committed, because the repo is public.
+- Layers to include:
+  - Base: boundary, Paddock Name+Ha, farm tracks, gates, building footprints, orchard blocks.
+  - Water: troughs, tanks, pumps, valves, pipe runs.
+  - Gullies: Gullies, Weed, broom and gorse control, culvert repairs.
+  - Planting: "Planting zones all years". It holds Year (2025 to 2030) and Status (Planted or Planned) on every shape.
+  - Fences: existing fencing, upgrades and repairs.
+  - Stock: paddock connections, routes to yards, troughs by paddock, yards.
+  - BioGro: non-productive zone and quarantine zone.
+  - Wet ground.
+- Never include Gary's farm plan layers, the boundary adjustment, solar, or the aerial photo files. LINZ tiles cover the photos.
+- A Layers button lets anyone turn layers on and off.
+- Each task opens with the right layers turned on and zooms to them:
+
+| Job | Layers turned on |
+|---|---|
+| Planting natives | Planting zones for this season, Planned |
+| Hand release, weed control in plantings | Planting zones from the last seasons, Planted |
+| Gully blackberry, broom, gorse | Gullies, weed control |
+| Water, trough, leak | Water system |
+| Fencing | Fences, gates |
+| Orchard spray or mowing | Orchard blocks, BioGro zones |
+| Stock moves | Paddocks, gates, connections, troughs |
+
+  - The task's category and words pick the layers, and the bot sets them when it creates a job. Harnold can change them on any task.
+
 ## Phase 5: farm knowledge
 
 - A Routines tab in the Master sheet, updated monthly from the Work log and actual hours.
