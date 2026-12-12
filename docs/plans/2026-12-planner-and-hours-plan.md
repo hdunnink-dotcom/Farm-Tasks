@@ -130,6 +130,12 @@ Two levels, decided 12 Dec.
   - BioGro: non-productive zone and quarantine zone.
   - Wet ground.
 - Never include Gary's farm plan layers, the boundary adjustment, solar, or the aerial photo files. LINZ tiles cover the photos.
+- Two looks, one tap apart. The **Simple** look opens by default (decided 12 Dec):
+  - It's in the style of the map mockup: a flat app-green background with no photo, and soft outlines for paddocks and blocks with their names.
+  - Orchards are dotted, gullies are green bands, job areas have dashed outlines, and pins are numbered and turn grey when done.
+  - The **Aerial** look puts the same shapes over the LINZ photo.
+- Labels only for paddocks and blocks. They hide as you zoom out. Small items such as troughs, valves and gates only show when you zoom in or turn their layer on.
+- Tapping a job zooms to its area and fades the rest.
 - A Layers button lets anyone turn layers on and off.
 - Each task opens with the right layers turned on and zooms to them:
 
