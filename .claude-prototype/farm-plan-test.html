@@ -111,8 +111,10 @@ aside h2,.main h2{font-size:15px;margin:4px 0 10px;font-weight:800}
 .lchip{font-size:12.5px;font-weight:700;border-radius:8px;padding:2px 8px;background:var(--greenbg);color:var(--green)}.lchip.over{background:var(--redbg);color:var(--red)}
 body.dragging{overscroll-behavior:none}
 .lifted{opacity:.3}
-.dragghost{position:fixed;z-index:80;pointer-events:none;transform:rotate(1.5deg) scale(1.03);box-shadow:0 12px 30px rgba(0,0,0,.3);border-radius:12px;opacity:.96}
-.dragghost .gsub{display:block;font-size:12.5px;font-weight:800;padding:4px 8px;border-radius:8px;margin-top:4px;background:var(--greenbg);color:var(--green)}
+.lifted{outline:2px dashed var(--soft);outline-offset:-2px}
+.dragghost{position:fixed;z-index:80;pointer-events:none;display:flex;align-items:center;gap:8px;max-width:min(92vw,360px);padding:5px 6px 5px 10px;border:2px solid var(--blue);border-left:6px solid var(--gc,var(--blue));border-radius:10px;background:color-mix(in srgb,var(--panel) 95%,transparent);box-shadow:0 4px 12px rgba(0,0,0,.15);font-size:13px;line-height:1.2;white-space:nowrap}
+.dragghost b{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.dragghost .gsub{flex:none;font-size:12px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--greenbg);color:var(--green)}
 .dragghost .gsub.warn{background:var(--amberbg);color:var(--amber)}.dragghost .gsub.no{background:var(--redbg);color:var(--red)}
 .dropline{height:4px;border-radius:2px;background:var(--blue);margin:2px 0}
 [data-day].nodrop{opacity:.35;filter:grayscale(1)}
@@ -675,17 +677,18 @@ function lift(el, x, y) {
   const id = el.dataset.drag, from = el.dataset.from || null, j = job(id);
   if (!j) return;
   if (!canLift(j, from)) { toast(j.lock ? 'Fixed date: spray window or booking. Ask Harnold to move it.' : j.status === 'waiting' ? 'Harnold has to check this job before it can move.' : 'This one is done.'); return; }
-  const r = el.getBoundingClientRect();
-  const g = el.cloneNode(true); g.classList.add('dragghost'); g.classList.remove('lifted'); g.style.width = r.width + 'px'; g.insertAdjacentHTML('beforeend', '<span class="gsub"></span>');
+  // A slim one-line label that floats just above the finger, so the drop line stays in view.
+  const g = document.createElement('div'); g.className = 'dragghost'; g.style.setProperty('--gc', GC[j.group] || '#888');
+  g.innerHTML = `<b>${esc(j.title)}</b><span class="gsub"></span>`;
   document.body.append(g); el.classList.add('lifted'); document.body.classList.add('dragging');
   if (navigator.vibrate) navigator.vibrate(30);
-  dr = { id, from, j, el, g, dx: x - r.left, dy: y - r.top, x, y, target: null, ref: null, edge: 0, edgeSince: 0, cool: 0 };
+  dr = { id, from, j, el, g, x, y, target: null, ref: null, edge: 0, edgeSince: 0, cool: 0 };
   markDays(j, from);
   place(x, y); requestAnimationFrame(tickEdge);
 }
 function place(x, y) {
   dr.x = x; dr.y = y;
-  dr.g.style.left = (x - dr.dx) + 'px'; dr.g.style.top = (y - dr.dy) + 'px';
+  const w = dr.g.offsetWidth; dr.g.style.left = Math.max(6, Math.min(innerWidth - w - 6, x - w / 2)) + 'px'; dr.g.style.top = Math.max(4, y - (dr.g.offsetHeight + 34)) + 'px';
   document.querySelectorAll('.dropline').forEach((e) => e.remove());
   document.querySelectorAll('[data-day].drop').forEach((e) => e.classList.remove('drop'));
   const under = document.elementFromPoint(x, y); const box = under && under.closest('[data-day]');
@@ -693,7 +696,7 @@ function place(x, y) {
   dr.target = null; dr.ref = null;
   if (!box) { sub.className = 'gsub'; sub.textContent = 'Drop on a day'; return; }
   const k = box.dataset.day; const r = k === dr.from ? { block: null, warns: [] } : check(dr.j, dr.from, k, S.role);
-  if (r.block) { sub.className = 'gsub no'; sub.textContent = r.block; return; }
+  if (r.block) { sub.className = 'gsub no'; sub.textContent = /today or a later/.test(r.block) ? 'Past day' : /done by/.test(r.block) ? 'After do-by' : /already/.test(r.block) ? 'Already on' : 'Not allowed'; return; }
   dr.target = k; box.classList.add('drop');
   const items = [...box.querySelectorAll(':scope > [data-drag]')].filter((e) => e !== dr.el);
   const ref = items.find((e) => { const b = e.getBoundingClientRect(); return y < b.top + b.height / 2; });
@@ -702,7 +705,7 @@ function place(x, y) {
   if (ref) ref.before(line); else if (items.length) items[items.length - 1].after(line); else box.append(line);
   const pos = (ref ? items.indexOf(ref) : items.length) + 1;
   sub.className = 'gsub' + (r.warns.length ? ' warn' : '');
-  sub.textContent = `${k === dr.from ? 'Order' : nice(k)}: number ${pos}${r.warns.length ? ' · ' + shortWarn(r.warns) : ''}`;
+  sub.textContent = `${k === dr.from ? 'No.' : `${DN[dow(k)]} ${dt(k).getDate()}, no.`} ${pos}${r.warns.length ? ' · ' + shortWarn(r.warns) : ''}`;
 }
 function band(text, where) {
   let b = document.querySelector('.edgeband');
