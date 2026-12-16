@@ -48,7 +48,7 @@ aside h2,.main h2{font-size:15px;margin:4px 0 10px;font-weight:800}
 .day.extra{background:var(--off)}
 .day.off{background:repeating-linear-gradient(135deg,var(--off) 0 8px,transparent 8px 16px);opacity:.85}
 .day.today{box-shadow:inset 0 0 0 2px var(--green)}
-.day.drop{outline:3px dashed var(--blue);outline-offset:-3px}
+.day.drop{outline:0}
 .dh{display:flex;align-items:baseline;gap:6px;padding:2px 4px}
 .dh b{font-size:15px}.dh span{font-size:13px;color:var(--soft)}
 .dh .wx{margin-left:auto;display:flex;gap:4px;align-items:center;font-size:12px;color:var(--blue);font-weight:600}
@@ -116,9 +116,10 @@ body.dragging{overscroll-behavior:none}
 .dragghost b{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
 .dragghost .gsub{flex:none;font-size:12px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--greenbg);color:var(--green)}
 .dragghost .gsub.warn{background:var(--amberbg);color:var(--amber)}.dragghost .gsub.no{background:var(--redbg);color:var(--red)}
-.dropline{height:4px;border-radius:2px;background:var(--blue);margin:2px 0}
+.dropline{display:grid;place-items:center;height:44px;margin:4px 0 10px;border:2px dashed var(--blue);border-radius:12px;background:var(--bluebg);color:var(--blue);font-size:13px;font-weight:800;animation:slot .12s ease-out}
+@keyframes slot{from{height:0;opacity:0}}
 [data-day].nodrop{opacity:.35;filter:grayscale(1)}
-[data-day].drop{outline:3px dashed var(--blue);outline-offset:2px;border-radius:14px}
+[data-day].drop{outline:0;background-color:color-mix(in srgb,var(--bluebg) 45%,transparent);border-radius:14px}
 .edgeband{position:fixed;left:0;right:0;z-index:79;text-align:center;font-weight:800;padding:12px;background:var(--blue);color:#fff;pointer-events:none}
 .nts{display:grid;gap:6px}.nts summary{cursor:pointer;font-weight:700;padding:6px 0}
 .ntx{white-space:pre-wrap;font-size:14.5px;line-height:1.45;background:rgba(127,127,127,.1);border-radius:12px;padding:12px 14px;overflow-wrap:anywhere}
@@ -682,28 +683,32 @@ function lift(el, x, y) {
   g.innerHTML = `<b>${esc(j.title)}</b><span class="gsub"></span>`;
   document.body.append(g); el.classList.add('lifted'); document.body.classList.add('dragging');
   if (navigator.vibrate) navigator.vibrate(30);
-  dr = { id, from, j, el, g, x, y, target: null, ref: null, edge: 0, edgeSince: 0, cool: 0 };
+  dr = { id, from, j, el, g, x, y, slot: null, target: null, ref: null, edge: 0, edgeSince: 0, cool: 0 };
   markDays(j, from);
   place(x, y); requestAnimationFrame(tickEdge);
 }
 function place(x, y) {
   dr.x = x; dr.y = y;
-  const w = dr.g.offsetWidth; dr.g.style.left = Math.max(6, Math.min(innerWidth - w - 6, x - w / 2)) + 'px'; dr.g.style.top = Math.max(4, y - (dr.g.offsetHeight + 34)) + 'px';
-  document.querySelectorAll('.dropline').forEach((e) => e.remove());
-  document.querySelectorAll('[data-day].drop').forEach((e) => e.classList.remove('drop'));
+  const w = dr.g.offsetWidth; dr.g.style.left = Math.max(6, Math.min(innerWidth - w - 6, x - w / 2)) + 'px'; dr.g.style.top = Math.max(4, y - (dr.g.offsetHeight + (isPhone() ? 78 : 40))) + 'px';
   const under = document.elementFromPoint(x, y); const box = under && under.closest('[data-day]');
   const sub = dr.g.querySelector('.gsub');
+  const clear = () => { document.querySelectorAll('.dropline').forEach((e) => e.remove()); document.querySelectorAll('[data-day].drop').forEach((e) => e.classList.remove('drop')); dr.slot = null; };
   dr.target = null; dr.ref = null;
-  if (!box) { sub.className = 'gsub'; sub.textContent = 'Drop on a day'; return; }
+  if (!box) { clear(); sub.className = 'gsub'; sub.textContent = 'Drop on a day'; return; }
   const k = box.dataset.day; const r = k === dr.from ? { block: null, warns: [] } : check(dr.j, dr.from, k, S.role);
-  if (r.block) { sub.className = 'gsub no'; sub.textContent = /today or a later/.test(r.block) ? 'Past day' : /done by/.test(r.block) ? 'After do-by' : /already/.test(r.block) ? 'Already on' : 'Not allowed'; return; }
-  dr.target = k; box.classList.add('drop');
+  if (r.block) { clear(); sub.className = 'gsub no'; sub.textContent = /today or a later/.test(r.block) ? 'Past day' : /done by/.test(r.block) ? 'After do-by' : /already/.test(r.block) ? 'Already on' : 'Not allowed'; return; }
+  dr.target = k;
   const items = [...box.querySelectorAll(':scope > [data-drag]')].filter((e) => e !== dr.el);
   const ref = items.find((e) => { const b = e.getBoundingClientRect(); return y < b.top + b.height / 2; });
   dr.ref = ref ? ref.dataset.drag : null;
-  const line = document.createElement('div'); line.className = 'dropline';
-  if (ref) ref.before(line); else if (items.length) items[items.length - 1].after(line); else box.append(line);
   const pos = (ref ? items.indexOf(ref) : items.length) + 1;
+  // Open a gap between the jobs where it will land. Only rebuild it when the spot changes, so it does not flicker.
+  const spot = k + '|' + (dr.ref || 'end');
+  if (dr.slot !== spot) {
+    clear(); dr.slot = spot; box.classList.add('drop');
+    const gap = document.createElement('div'); gap.className = 'dropline'; gap.textContent = `Drop here, no. ${pos}`;
+    if (ref) ref.before(gap); else if (items.length) items[items.length - 1].after(gap); else { const e = box.querySelector(':scope > .empty'); if (e) e.before(gap); else box.append(gap); }
+  }
   sub.className = 'gsub' + (r.warns.length ? ' warn' : '');
   sub.textContent = `${k === dr.from ? 'No.' : `${DN[dow(k)]} ${dt(k).getDate()}, no.`} ${pos}${r.warns.length ? ' · ' + shortWarn(r.warns) : ''}`;
 }
@@ -734,7 +739,7 @@ function tickEdge(t) {
           markDays(dr.j, dr.from);
           if (edge > 0) { const f = document.querySelector(`[data-day="${add(next, 7)}"]`) || document.querySelector(`[data-day="${last}"]`); if (f && isPhone()) scrollTo(0, Math.max(0, f.getBoundingClientRect().top + scrollY - innerHeight / 2)); } else scrollTo(0, 0);
           if (navigator.vibrate) navigator.vibrate(20);
-          dr.cool = t + 900; dr.edgeSince = t + 900; place(dr.x, dr.y);
+          dr.cool = t + 900; dr.edgeSince = t + 900; dr.slot = null; place(dr.x, dr.y);
         }
       }
     }
