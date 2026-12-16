@@ -27,6 +27,10 @@ export const ListFarmTasksQueryParams = zod.object({
 export const listFarmTasksResponseTasksItemScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const listFarmTasksResponseTasksItemScheduledDatesMax = 366;
 
+export const listFarmTasksResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const listFarmTasksResponseTasksItemEstimatedHoursMin = 0.25;
+export const listFarmTasksResponseTasksItemEstimatedHoursMax = 24;
+
 
 
 export const ListFarmTasksResponse = zod.object({
@@ -74,7 +78,23 @@ export const ListFarmTasksResponse = zod.object({
   "submittedById": zod.string().optional(),
   "submittedByName": zod.string().optional(),
   "reviewNote": zod.string().optional(),
-  "reviewedAt": zod.coerce.date().nullish()
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(listFarmTasksResponseTasksItemDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(listFarmTasksResponseTasksItemEstimatedHoursMin).max(listFarmTasksResponseTasksItemEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
 })),
   "source": zod.string(),
   "sourceUrl": zod.string()
@@ -91,6 +111,10 @@ export const createFarmTaskBodyAssigneeNamesMax = 100;
 
 export const createFarmTaskBodyScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const createFarmTaskBodyScheduledDatesMax = 366;
+
+export const createFarmTaskBodyDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const createFarmTaskBodyEstimatedHoursMin = 0.25;
+export const createFarmTaskBodyEstimatedHoursMax = 24;
 
 
 
@@ -120,11 +144,19 @@ export const CreateFarmTaskBody = zod.object({
   "calendarStart": zod.string().optional(),
   "scheduledDates": zod.array(zod.string().regex(createFarmTaskBodyScheduledDatesItemRegExp)).max(createFarmTaskBodyScheduledDatesMax).optional(),
   "recurrence": zod.enum(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']).optional().describe('Manual task recurrence interval. Imported calendar tasks must use none.'),
-  "repeatWeekly": zod.boolean().optional()
+  "repeatWeekly": zod.boolean().optional(),
+  "doBy": zod.string().regex(createFarmTaskBodyDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(createFarmTaskBodyEstimatedHoursMin).max(createFarmTaskBodyEstimatedHoursMax).nullish(),
+  "fixedDate": zod.boolean().optional(),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional()
 })
 
 export const createFarmTaskResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const createFarmTaskResponseScheduledDatesMax = 366;
+
+export const createFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const createFarmTaskResponseEstimatedHoursMin = 0.25;
+export const createFarmTaskResponseEstimatedHoursMax = 24;
 
 
 
@@ -172,7 +204,23 @@ export const CreateFarmTaskResponse = zod.object({
   "submittedById": zod.string().optional(),
   "submittedByName": zod.string().optional(),
   "reviewNote": zod.string().optional(),
-  "reviewedAt": zod.coerce.date().nullish()
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(createFarmTaskResponseDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(createFarmTaskResponseEstimatedHoursMin).max(createFarmTaskResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
 })
 
 
@@ -261,6 +309,10 @@ export const updateFarmTaskBodyOneAssigneeNamesMax = 100;
 export const updateFarmTaskBodyOneScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const updateFarmTaskBodyOneScheduledDatesMax = 366;
 
+export const updateFarmTaskBodyOneDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const updateFarmTaskBodyOneEstimatedHoursMin = 0.25;
+export const updateFarmTaskBodyOneEstimatedHoursMax = 24;
+
 
 
 export const UpdateFarmTaskBody = zod.object({
@@ -289,7 +341,11 @@ export const UpdateFarmTaskBody = zod.object({
   "calendarStart": zod.string().optional(),
   "scheduledDates": zod.array(zod.string().regex(updateFarmTaskBodyOneScheduledDatesItemRegExp)).max(updateFarmTaskBodyOneScheduledDatesMax).optional(),
   "recurrence": zod.enum(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']).optional().describe('Manual task recurrence interval. Imported calendar tasks must use none.'),
-  "repeatWeekly": zod.boolean().optional()
+  "repeatWeekly": zod.boolean().optional(),
+  "doBy": zod.string().regex(updateFarmTaskBodyOneDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(updateFarmTaskBodyOneEstimatedHoursMin).max(updateFarmTaskBodyOneEstimatedHoursMax).nullish(),
+  "fixedDate": zod.boolean().optional(),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional()
 }).and(zod.object({
   "baseUpdatedAt": zod.coerce.date().optional(),
   "clientOperationId": zod.string().optional(),
@@ -298,6 +354,10 @@ export const UpdateFarmTaskBody = zod.object({
 
 export const updateFarmTaskResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const updateFarmTaskResponseScheduledDatesMax = 366;
+
+export const updateFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const updateFarmTaskResponseEstimatedHoursMin = 0.25;
+export const updateFarmTaskResponseEstimatedHoursMax = 24;
 
 
 
@@ -345,7 +405,23 @@ export const UpdateFarmTaskResponse = zod.object({
   "submittedById": zod.string().optional(),
   "submittedByName": zod.string().optional(),
   "reviewNote": zod.string().optional(),
-  "reviewedAt": zod.coerce.date().nullish()
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(updateFarmTaskResponseDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(updateFarmTaskResponseEstimatedHoursMin).max(updateFarmTaskResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
 })
 
 
@@ -382,6 +458,10 @@ export const GetFarmTaskSummaryResponse = zod.object({
  */
 export const listPendingFarmTasksResponseTasksItemScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const listPendingFarmTasksResponseTasksItemScheduledDatesMax = 366;
+
+export const listPendingFarmTasksResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const listPendingFarmTasksResponseTasksItemEstimatedHoursMin = 0.25;
+export const listPendingFarmTasksResponseTasksItemEstimatedHoursMax = 24;
 
 
 
@@ -430,7 +510,23 @@ export const ListPendingFarmTasksResponse = zod.object({
   "submittedById": zod.string().optional(),
   "submittedByName": zod.string().optional(),
   "reviewNote": zod.string().optional(),
-  "reviewedAt": zod.coerce.date().nullish()
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(listPendingFarmTasksResponseTasksItemDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(listPendingFarmTasksResponseTasksItemEstimatedHoursMin).max(listPendingFarmTasksResponseTasksItemEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
 })),
   "pendingCount": zod.number()
 })
@@ -453,6 +549,10 @@ export const ApproveFarmTaskBody = zod.object({
 
 export const approveFarmTaskResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const approveFarmTaskResponseScheduledDatesMax = 366;
+
+export const approveFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const approveFarmTaskResponseEstimatedHoursMin = 0.25;
+export const approveFarmTaskResponseEstimatedHoursMax = 24;
 
 
 
@@ -500,7 +600,23 @@ export const ApproveFarmTaskResponse = zod.object({
   "submittedById": zod.string().optional(),
   "submittedByName": zod.string().optional(),
   "reviewNote": zod.string().optional(),
-  "reviewedAt": zod.coerce.date().nullish()
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(approveFarmTaskResponseDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(approveFarmTaskResponseEstimatedHoursMin).max(approveFarmTaskResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
 })
 
 
@@ -521,6 +637,10 @@ export const RejectFarmTaskBody = zod.object({
 
 export const rejectFarmTaskResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const rejectFarmTaskResponseScheduledDatesMax = 366;
+
+export const rejectFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const rejectFarmTaskResponseEstimatedHoursMin = 0.25;
+export const rejectFarmTaskResponseEstimatedHoursMax = 24;
 
 
 
@@ -568,7 +688,23 @@ export const RejectFarmTaskResponse = zod.object({
   "submittedById": zod.string().optional(),
   "submittedByName": zod.string().optional(),
   "reviewNote": zod.string().optional(),
-  "reviewedAt": zod.coerce.date().nullish()
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(rejectFarmTaskResponseDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(rejectFarmTaskResponseEstimatedHoursMin).max(rejectFarmTaskResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
 })
 
 

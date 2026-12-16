@@ -37,6 +37,14 @@ export const farmTasks = pgTable("farm_tasks", {
   submittedByName: text("submitted_by_name").notNull().default(""),
   reviewNote: text("review_note").notNull().default(""),
   reviewedAt: text("reviewed_at").notNull().default(""),
+  /** Last Auckland date the job may be done on; "" means no deadline. */
+  doBy: text("do_by").notNull().default(""),
+  /** Hours per person per day, as a decimal string like latitude; null when unknown. */
+  estimatedHours: text("estimated_hours"),
+  /** Spray windows and bookings: workers cannot move these. */
+  fixedDate: boolean("fixed_date").notNull().default(false),
+  /** "", "dry", "calm" or "evening". */
+  weatherNeed: text("weather_need").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -88,6 +96,20 @@ export const farmTaskSheetOutbox = pgTable("farm_task_sheet_outbox", {
   index("farm_task_sheet_outbox_status_idx").on(table.status, table.nextAttemptAt),
   index("farm_task_sheet_outbox_task_order_idx").on(table.taskId, table.createdAt, table.id),
 ]);
+
+/** A worker's change of a job's days, kept until Harnold has seen it or moved it back. */
+export const farmTaskMoves = pgTable("farm_task_moves", {
+  id: text("id").primaryKey(),
+  taskId: text("task_id").notNull(),
+  taskTitle: text("task_title").notNull(),
+  movedById: text("moved_by_id").notNull(),
+  movedByName: text("moved_by_name").notNull(),
+  fromDates: jsonb("from_dates").$type<string[]>().notNull(),
+  toDates: jsonb("to_dates").$type<string[]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  seenAt: timestamp("seen_at", { withTimezone: true }),
+  undoneAt: timestamp("undone_at", { withTimezone: true }),
+}, (table) => [index("farm_task_moves_task_idx").on(table.taskId)]);
 
 export const farmTaskStorageState = pgTable("farm_task_storage_state", {
   key: text("key").primaryKey(),

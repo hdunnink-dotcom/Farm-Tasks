@@ -113,7 +113,17 @@ export type SheetTask = {
   submittedByName?: string;
   reviewNote?: string;
   reviewedAt?: string;
+  /** Last Auckland date the job may be done on; "" means no deadline. */
+  doBy?: string;
+  /** Hours per person per day; null when unknown. */
+  estimatedHours?: number | null;
+  /** Spray windows and bookings that workers cannot move. */
+  fixedDate?: boolean;
+  weatherNeed?: TaskWeatherNeed;
 };
+
+export const TASK_WEATHER_NEEDS = ["", "dry", "calm", "evening"] as const;
+export type TaskWeatherNeed = typeof TASK_WEATHER_NEEDS[number];
 
 export type CompletionRecord = {
   eventId: string;

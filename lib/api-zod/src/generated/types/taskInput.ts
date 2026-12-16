@@ -6,9 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TaskCategory } from './taskCategory';
+import type { TaskDoBy } from './taskDoBy';
 import type { TaskInputUrgency } from './taskInputUrgency';
 import type { TaskRecurrence } from './taskRecurrence';
 import type { TaskSubtask } from './taskSubtask';
+import type { TaskWeatherNeed } from './taskWeatherNeed';
 
 export interface TaskInput {
   group?: TaskCategory;
@@ -43,4 +45,12 @@ export interface TaskInput {
   recurrence?: TaskRecurrence;
   /** @deprecated */
   repeatWeekly?: boolean;
+  doBy?: TaskDoBy;
+  /**
+     * @minimum 0.25
+     * @maximum 24
+     */
+  estimatedHours?: number | null;
+  fixedDate?: boolean;
+  weatherNeed?: TaskWeatherNeed;
 }

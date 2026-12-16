@@ -10,8 +10,11 @@ import type { FarmTaskReviewStatus } from './farmTaskReviewStatus';
 import type { FarmTaskSource } from './farmTaskSource';
 import type { FarmTaskUrgency } from './farmTaskUrgency';
 import type { TaskCategory } from './taskCategory';
+import type { TaskDoBy } from './taskDoBy';
+import type { TaskMove } from './taskMove';
 import type { TaskRecurrence } from './taskRecurrence';
 import type { TaskSubtask } from './taskSubtask';
+import type { TaskWeatherNeed } from './taskWeatherNeed';
 
 export interface FarmTask {
   id: string;
@@ -55,4 +58,16 @@ export interface FarmTask {
   submittedByName?: string;
   reviewNote?: string;
   reviewedAt?: Date | null;
+  doBy?: TaskDoBy;
+  /**
+     * Estimated hours per person per day.
+     * @minimum 0.25
+     * @maximum 24
+     */
+  estimatedHours?: number | null;
+  /** Spray windows and bookings. Workers cannot move these. */
+  fixedDate?: boolean;
+  weatherNeed?: TaskWeatherNeed;
+  /** The newest worker move Harnold has not seen or undone yet. */
+  pendingMove?: TaskMove | null;
 }

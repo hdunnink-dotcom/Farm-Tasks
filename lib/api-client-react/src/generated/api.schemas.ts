@@ -69,6 +69,35 @@ export const TaskRecurrence = {
   yearly: 'yearly',
 } as const;
 
+/**
+ * Last Pacific/Auckland date the job may be done on, or empty for no deadline.
+ * @pattern ^(\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))?$
+ */
+export type TaskDoBy = string;
+
+export type TaskWeatherNeed = typeof TaskWeatherNeed[keyof typeof TaskWeatherNeed];
+
+
+export const TaskWeatherNeed = {
+  '': '',
+  dry: 'dry',
+  calm: 'calm',
+  evening: 'evening',
+} as const;
+
+export interface TaskMove {
+  id: string;
+  taskId: string;
+  taskTitle: string;
+  movedById: string;
+  movedByName: string;
+  fromDates: string[];
+  toDates: string[];
+  createdAt: string;
+  seenAt: string | null;
+  undoneAt: string | null;
+}
+
 export interface FarmTask {
   id: string;
   group: TaskCategory;
@@ -111,6 +140,18 @@ export interface FarmTask {
   submittedByName?: string;
   reviewNote?: string;
   reviewedAt?: string | null;
+  doBy?: TaskDoBy;
+  /**
+     * Estimated hours per person per day.
+     * @minimum 0.25
+     * @maximum 24
+     */
+  estimatedHours?: number | null;
+  /** Spray windows and bookings. Workers cannot move these. */
+  fixedDate?: boolean;
+  weatherNeed?: TaskWeatherNeed;
+  /** The newest worker move Harnold has not seen or undone yet. */
+  pendingMove?: TaskMove | null;
 }
 
 export type TaskInputUrgency = typeof TaskInputUrgency[keyof typeof TaskInputUrgency];
@@ -156,6 +197,19 @@ export interface TaskInput {
   recurrence?: TaskRecurrence;
   /** @deprecated */
   repeatWeekly?: boolean;
+  doBy?: TaskDoBy;
+  /**
+     * @minimum 0.25
+     * @maximum 24
+     */
+  estimatedHours?: number | null;
+  fixedDate?: boolean;
+  weatherNeed?: TaskWeatherNeed;
+}
+
+export interface TaskMoveList {
+  moves: TaskMove[];
+  unseenCount: number;
 }
 
 export interface TaskReview {

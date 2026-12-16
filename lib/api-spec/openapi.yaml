@@ -673,6 +673,24 @@ components:
           type: string
           format: date-time
           nullable: true
+        doBy:
+          $ref: "#/components/schemas/TaskDoBy"
+        estimatedHours:
+          type: number
+          nullable: true
+          minimum: 0.25
+          maximum: 24
+          description: Estimated hours per person per day.
+        fixedDate:
+          type: boolean
+          description: Spray windows and bookings. Workers cannot move these.
+        weatherNeed:
+          $ref: "#/components/schemas/TaskWeatherNeed"
+        pendingMove:
+          allOf:
+            - $ref: "#/components/schemas/TaskMove"
+          nullable: true
+          description: The newest worker move Harnold has not seen or undone yet.
       required: [id, group, task, done, urgency, month, location, notes, link, subtasks, attachments, source, calendarEventId, calendarRecurringEventId, calendarStart, scheduledDates, calendarUpdated, updatedAt, assigneeId, assigneeName]
     TaskInput:
       type: object
@@ -716,7 +734,51 @@ components:
         repeatWeekly:
           type: boolean
           deprecated: true
+        doBy:
+          $ref: "#/components/schemas/TaskDoBy"
+        estimatedHours:
+          type: number
+          nullable: true
+          minimum: 0.25
+          maximum: 24
+        fixedDate:
+          type: boolean
+        weatherNeed:
+          $ref: "#/components/schemas/TaskWeatherNeed"
       required: [task]
+    TaskDoBy:
+      type: string
+      description: Last Pacific/Auckland date the job may be done on, or empty for no deadline.
+      pattern: '^(\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))?$'
+    TaskWeatherNeed:
+      type: string
+      enum: ["", dry, calm, evening]
+    TaskMove:
+      type: object
+      properties:
+        id: { type: string }
+        taskId: { type: string }
+        taskTitle: { type: string }
+        movedById: { type: string }
+        movedByName: { type: string }
+        fromDates:
+          type: array
+          items: { type: string }
+        toDates:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+        seenAt: { type: string, format: date-time, nullable: true }
+        undoneAt: { type: string, format: date-time, nullable: true }
+      required: [id, taskId, taskTitle, movedById, movedByName, fromDates, toDates, createdAt, seenAt, undoneAt]
+    TaskMoveList:
+      type: object
+      properties:
+        moves:
+          type: array
+          items: { $ref: "#/components/schemas/TaskMove" }
+        unseenCount: { type: number }
+      required: [moves, unseenCount]
     TaskRecurrence:
       type: string
       enum: [none, weekly, biweekly, every4weeks, monthly, quarterly, yearly]

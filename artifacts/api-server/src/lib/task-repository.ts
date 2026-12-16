@@ -5,7 +5,7 @@ import type { SheetTask, CompletionRecord } from "./farm-sheet";
 
 type TaskInput = Partial<Omit<SheetTask, "updatedAt">> & Pick<SheetTask, "task">;
 
-function rowToTask(row: typeof farmTasks.$inferSelect): SheetTask {
+export function taskFromRow(row: typeof farmTasks.$inferSelect): SheetTask {
   return {
     id: row.id, group: row.group, task: row.task, done: row.done, urgency: row.urgency as SheetTask["urgency"],
     month: row.month, location: row.location, latitude: row.latitude === null ? null : Number(row.latitude),
@@ -17,10 +17,13 @@ function rowToTask(row: typeof farmTasks.$inferSelect): SheetTask {
     assigneeIds: row.assigneeIds ?? [], assigneeNames: row.assigneeNames ?? [], recurrence: row.recurrence as SheetTask["recurrence"],
     repeatWeekly: row.repeatWeekly, reviewStatus: row.reviewStatus as SheetTask["reviewStatus"], submittedById: row.submittedById,
     submittedByName: row.submittedByName, reviewNote: row.reviewNote, reviewedAt: row.reviewedAt,
+    doBy: row.doBy ?? "", estimatedHours: row.estimatedHours === null || row.estimatedHours === undefined ? null : Number(row.estimatedHours),
+    fixedDate: row.fixedDate ?? false, weatherNeed: (row.weatherNeed ?? "") as SheetTask["weatherNeed"],
   };
 }
+const rowToTask = taskFromRow;
 
-function values(input: TaskInput, id: string, current?: SheetTask) {
+export function taskRowValues(input: TaskInput, id: string, current?: SheetTask) {
   const merged = { ...current, ...input };
   const ids = merged.assigneeIds ?? (merged.assigneeId ? [merged.assigneeId] : []);
   const names = merged.assigneeNames ?? (merged.assigneeName ? [merged.assigneeName] : []);
@@ -34,9 +37,12 @@ function values(input: TaskInput, id: string, current?: SheetTask) {
     scheduledDates: merged.scheduledDates ?? [], calendarUpdated: merged.calendarUpdated ?? "", assigneeId: ids[0] ?? "", assigneeName: names[0] ?? "",
     assigneeIds: ids, assigneeNames: names, recurrence: merged.recurrence ?? "none", repeatWeekly: merged.repeatWeekly ?? false,
     reviewStatus: merged.reviewStatus ?? "approved", submittedById: merged.submittedById ?? "", submittedByName: merged.submittedByName ?? "",
-    reviewNote: merged.reviewNote ?? "", reviewedAt: merged.reviewedAt ?? "", updatedAt: new Date(),
+    reviewNote: merged.reviewNote ?? "", reviewedAt: merged.reviewedAt ?? "",
+    doBy: merged.doBy ?? "", estimatedHours: merged.estimatedHours === null || merged.estimatedHours === undefined ? null : String(merged.estimatedHours),
+    fixedDate: merged.fixedDate ?? false, weatherNeed: merged.weatherNeed ?? "", updatedAt: new Date(),
   };
 }
+const values = taskRowValues;
 
 function outbox(transaction: any, taskId: string, operation: string, payload: unknown) {
   return transaction.insert(farmTaskSheetOutbox).values({
