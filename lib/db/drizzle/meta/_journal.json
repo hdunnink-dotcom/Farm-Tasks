@@ -15,6 +15,13 @@
       "when": 1797408519914,
       "tag": "0001_flexible_planner",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797440843178,
+      "tag": "0002_day_order",
+      "breakpoints": true
     }
   ]
 }

@@ -37,6 +37,8 @@ import type {
   DailyPlan,
   DailyPlanSettings,
   DailyPlanSettingsUpdate,
+  DayOrderInput,
+  DayOrderResult,
   FarmAttachment,
   FarmSettings,
   FarmSettingsUpdate,
@@ -781,6 +783,77 @@ export function useListTaskMoves<TData = Awaited<ReturnType<typeof listTaskMoves
 
 
 
+
+export const getSetTaskDayOrderUrl = () => {
+
+
+
+
+  return `/api/tasks/day-order`
+}
+
+/**
+ * @summary Set the order jobs are done in on one day
+ */
+export const setTaskDayOrder = async (dayOrderInput: DayOrderInput, options?: Parameters<typeof customFetch>[1]): Promise<DayOrderResult> => {
+
+  return customFetch<DayOrderResult>(getSetTaskDayOrderUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(dayOrderInput)
+  }
+);}
+
+
+
+
+
+export const getSetTaskDayOrderMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTaskDayOrder>>, TError,{data: BodyType<DayOrderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setTaskDayOrder>>, TError,{data: BodyType<DayOrderInput>}, TContext> => {
+
+const mutationKey = ['setTaskDayOrder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTaskDayOrder>>, {data: BodyType<DayOrderInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setTaskDayOrder(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetTaskDayOrderMutationResult = NonNullable<Awaited<ReturnType<typeof setTaskDayOrder>>>
+    export type SetTaskDayOrderMutationBody = BodyType<DayOrderInput>
+    export type SetTaskDayOrderMutationError = ErrorType<void>
+
+    /**
+ * @summary Set the order jobs are done in on one day
+ */
+export const useSetTaskDayOrder = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTaskDayOrder>>, TError,{data: BodyType<DayOrderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setTaskDayOrder>>,
+        TError,
+        {data: BodyType<DayOrderInput>},
+        TContext
+      > => {
+      return useMutation(getSetTaskDayOrderMutationOptions(options));
+    }
 
 export const getMarkTaskMoveSeenUrl = (moveId: string,) => {
 

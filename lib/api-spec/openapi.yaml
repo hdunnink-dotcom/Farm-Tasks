@@ -178,6 +178,24 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TaskMoveList" }
+  /tasks/day-order:
+    put:
+      operationId: setTaskDayOrder
+      tags: [tasks]
+      summary: Set the order jobs are done in on one day
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DayOrderInput" }
+      responses:
+        "200":
+          description: The jobs on that day you can see, in their new order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DayOrderResult" }
+        "400":
+          description: A bad day, or jobs that are not all on that day
   /tasks/moves/{moveId}/seen:
     post:
       operationId: markTaskMoveSeen
@@ -736,6 +754,10 @@ components:
           description: Spray windows and bookings. Workers cannot move these.
         weatherNeed:
           $ref: "#/components/schemas/TaskWeatherNeed"
+        dayOrder:
+          type: object
+          additionalProperties: { type: number }
+          description: Position of the job on each of its days (1 is first), keyed by Pacific/Auckland date.
         pendingMove:
           allOf:
             - $ref: "#/components/schemas/TaskMove"
@@ -821,6 +843,23 @@ components:
         seenAt: { type: string, format: date-time, nullable: true }
         undoneAt: { type: string, format: date-time, nullable: true }
       required: [id, taskId, taskTitle, movedById, movedByName, fromDates, toDates, createdAt, seenAt, undoneAt]
+    DayOrderInput:
+      type: object
+      properties:
+        date: { type: string }
+        taskIds:
+          type: array
+          maxItems: 200
+          items: { type: string }
+      required: [date, taskIds]
+    DayOrderResult:
+      type: object
+      properties:
+        date: { type: string }
+        taskIds:
+          type: array
+          items: { type: string }
+      required: [date, taskIds]
     TaskMoveList:
       type: object
       properties:

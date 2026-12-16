@@ -52,3 +52,16 @@ describe("flexible planner fields", () => {
       .toMatchObject({ doBy: "2027-01-14", estimatedHours: "4", fixedDate: true, weatherNeed: "calm" });
   });
 });
+
+describe("day order", () => {
+  it("reads the order and defaults to none", () => {
+    expect(taskFromRow(row({ dayOrder: { "2026-12-17": 2 } })).dayOrder).toEqual({ "2026-12-17": 2 });
+    expect(taskFromRow(row({ dayOrder: undefined })).dayOrder).toEqual({});
+  });
+
+  it("drops the order for a day the job has moved off", () => {
+    const current = taskFromRow(row({ scheduledDates: ["2026-12-17", "2026-12-18"], dayOrder: { "2026-12-17": 2, "2026-12-18": 1 } }));
+    expect(taskRowValues({ task: "x", scheduledDates: ["2026-12-18", "2026-12-22"] }, "t1", current).dayOrder)
+      .toEqual({ "2026-12-18": 1 });
+  });
+});

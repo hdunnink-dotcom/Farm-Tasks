@@ -36,6 +36,11 @@ export const FarmTaskReviewStatus = {
   rejected: 'rejected',
 } as const;
 
+/**
+ * Position of the job on each of its days (1 is first), keyed by Pacific/Auckland date.
+ */
+export type FarmTaskDayOrder = {[key: string]: number};
+
 export type TaskCategory = string;
 
 export interface TaskSubtask {
@@ -150,6 +155,8 @@ export interface FarmTask {
   /** Spray windows and bookings. Workers cannot move these. */
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;
+  /** Position of the job on each of its days (1 is first), keyed by Pacific/Auckland date. */
+  dayOrder?: FarmTaskDayOrder;
   /** The newest worker move Harnold has not seen or undone yet. */
   pendingMove?: TaskMove | null;
 }
@@ -203,6 +210,17 @@ export interface TaskInput {
   estimatedHours?: number | null;
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;
+}
+
+export interface DayOrderInput {
+  date: string;
+  /** @maxItems 200 */
+  taskIds: string[];
+}
+
+export interface DayOrderResult {
+  date: string;
+  taskIds: string[];
 }
 
 export interface TaskMoveList {

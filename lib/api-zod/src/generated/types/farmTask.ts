@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FarmAttachment } from './farmAttachment';
+import type { FarmTaskDayOrder } from './farmTaskDayOrder';
 import type { FarmTaskReviewStatus } from './farmTaskReviewStatus';
 import type { FarmTaskSource } from './farmTaskSource';
 import type { FarmTaskUrgency } from './farmTaskUrgency';
@@ -68,6 +69,8 @@ export interface FarmTask {
   /** Spray windows and bookings. Workers cannot move these. */
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;
+  /** Position of the job on each of its days (1 is first), keyed by Pacific/Auckland date. */
+  dayOrder?: FarmTaskDayOrder;
   /** The newest worker move Harnold has not seen or undone yet. */
   pendingMove?: TaskMove | null;
 }

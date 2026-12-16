@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db, farmAttachments, farmTaskCompletionEvents, farmTaskMoves, farmTaskMutationReceipts, farmTaskSheetOutbox, farmTaskStorageState, farmTasks } from "@workspace/db";
+import { taskDays } from "@workspace/planner-rules";
 import type { SheetTask, CompletionRecord } from "./farm-sheet";
 
 type TaskInput = Partial<Omit<SheetTask, "updatedAt">> & Pick<SheetTask, "task">;
@@ -19,7 +20,13 @@ export function taskFromRow(row: typeof farmTasks.$inferSelect): SheetTask {
     submittedByName: row.submittedByName, reviewNote: row.reviewNote, reviewedAt: row.reviewedAt,
     doBy: row.doBy ?? "", estimatedHours: row.estimatedHours === null || row.estimatedHours === undefined ? null : Number(row.estimatedHours),
     fixedDate: row.fixedDate ?? false, weatherNeed: (row.weatherNeed ?? "") as SheetTask["weatherNeed"],
+    dayOrder: row.dayOrder ?? {},
   };
+}
+
+/** Keeps only the order entries for days the job is still on. */
+function prunedDayOrder(order: Record<string, number> | undefined, days: string[]): Record<string, number> {
+  return Object.fromEntries(Object.entries(order ?? {}).filter(([date]) => days.includes(date)));
 }
 const rowToTask = taskFromRow;
 
@@ -39,7 +46,9 @@ export function taskRowValues(input: TaskInput, id: string, current?: SheetTask)
     reviewStatus: merged.reviewStatus ?? "approved", submittedById: merged.submittedById ?? "", submittedByName: merged.submittedByName ?? "",
     reviewNote: merged.reviewNote ?? "", reviewedAt: merged.reviewedAt ?? "",
     doBy: merged.doBy ?? "", estimatedHours: merged.estimatedHours === null || merged.estimatedHours === undefined ? null : String(merged.estimatedHours),
-    fixedDate: merged.fixedDate ?? false, weatherNeed: merged.weatherNeed ?? "", updatedAt: new Date(),
+    fixedDate: merged.fixedDate ?? false, weatherNeed: merged.weatherNeed ?? "",
+    dayOrder: prunedDayOrder(merged.dayOrder, taskDays({ scheduledDates: merged.scheduledDates ?? [], calendarStart: merged.calendarStart ?? "" })),
+    updatedAt: new Date(),
   };
 }
 const values = taskRowValues;
@@ -319,4 +328,26 @@ export async function markTaskMoveUndone(id: string): Promise<TaskMoveRecord | n
   const [row] = await db.update(farmTaskMoves).set({ undoneAt: now, seenAt: sql`coalesce(${farmTaskMoves.seenAt}, ${now})` })
     .where(and(eq(farmTaskMoves.id, id), isNull(farmTaskMoves.undoneAt))).returning();
   return row ? taskMoveFromRow(row) : null;
+}
+
+/**
+ * Writes the order of the jobs on one day. Jobs not in `positions` lose their
+ * order for that day. The job's updatedAt is kept, so a reorder never makes a
+ * queued offline edit look like a clash.
+ */
+export async function setDayOrder(date: string, positions: Record<string, number>): Promise<void> {
+  await db.transaction(async (tx) => {
+    const ids = Object.keys(positions);
+    const rows = await tx.select().from(farmTasks).where(
+      ids.length
+        ? sql`${farmTasks.dayOrder} ? ${date} or ${inArray(farmTasks.id, ids)}`
+        : sql`${farmTasks.dayOrder} ? ${date}`,
+    );
+    for (const row of rows) {
+      const order = { ...(row.dayOrder ?? {}) };
+      if (positions[row.id] != null) order[date] = positions[row.id];
+      else delete order[date];
+      await tx.update(farmTasks).set({ dayOrder: order, updatedAt: row.updatedAt }).where(eq(farmTasks.id, row.id));
+    }
+  });
 }

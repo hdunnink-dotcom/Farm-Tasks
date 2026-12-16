@@ -21,6 +21,7 @@ export {
   markTaskMoveSeen,
   markTaskMoveUndone,
   recordTaskMove,
+  setDayOrder,
   type TaskMoveRecord,
 } from "./task-repository";
 
@@ -130,6 +131,8 @@ export type SheetTask = {
   /** Spray windows and bookings that workers cannot move. */
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;
+  /** Position on each day, keyed by Auckland date. */
+  dayOrder?: Record<string, number>;
 };
 
 export { TASK_WEATHER_NEEDS, type TaskWeatherNeed } from "./task-weather";

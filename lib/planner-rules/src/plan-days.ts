@@ -34,8 +34,8 @@ export function dayOfWeek(date: string): number {
 }
 
 /** The days a job is on: its scheduled dates, else the day of its calendar start. */
-export function taskDays(task: { scheduledDates: string[]; calendarStart: string }): string[] {
-  if (task.scheduledDates.length) return [...new Set(task.scheduledDates)].sort();
+export function taskDays(task: { scheduledDates?: string[]; calendarStart: string }): string[] {
+  if (task.scheduledDates?.length) return [...new Set(task.scheduledDates)].sort();
   const start = task.calendarStart.slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(start) ? [start] : [];
 }

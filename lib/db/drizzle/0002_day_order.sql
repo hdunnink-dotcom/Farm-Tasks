@@ -1,0 +1,1 @@
+ALTER TABLE "farm_tasks" ADD COLUMN "day_order" jsonb DEFAULT '{}'::jsonb NOT NULL;

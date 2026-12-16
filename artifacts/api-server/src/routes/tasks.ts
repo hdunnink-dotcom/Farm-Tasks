@@ -9,6 +9,8 @@ import {
   ListFarmTasksQueryParams,
   ListFarmTasksResponse,
   ListTaskMovesResponse,
+  SetTaskDayOrderBody,
+  SetTaskDayOrderResponse,
   MarkTaskMoveSeenResponse,
   UndoTaskMoveResponse,
   UpdateFarmTaskBody,
@@ -29,6 +31,7 @@ import {
   markTaskMoveSeen,
   markTaskMoveUndone,
   recordTaskMove,
+  setDayOrder,
   updateSheetTask,
   type TaskMoveRecord,
   type TaskRecurrence,
@@ -43,6 +46,7 @@ import { db, farmMembers } from "@workspace/db";
 import { queueDailyPlanRefresh } from "../lib/daily-plan";
 import { readMutationReceipt, writeMutationReceipt } from "../lib/task-repository";
 import { checkWorkerMove, sameDates } from "../lib/task-move-rules";
+import { sortDay, taskDays } from "@workspace/planner-rules";
 import { logger } from "../lib/logger";
 
 const AUCKLAND_TIME_ZONE = "Pacific/Auckland";
@@ -723,6 +727,43 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
 });
 
 const MOVES_MASTER_ONLY = "Only Harnold can see moves.";
+
+/**
+ * Sets the order jobs are done in on one day. The listed jobs take the spots
+ * they already hold, in the new order, so a worker reordering their own jobs
+ * never pushes anyone else's job around. Not a move: Harnold is not told.
+ */
+router.put("/tasks/day-order", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  const body = SetTaskDayOrderBody.safeParse(req.body);
+  const date = body.success ? body.data.date : "";
+  if (!body.success || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+    res.status(400).json({ error: "Pick a valid day." });
+    return;
+  }
+  const wanted = [...new Set(body.data.taskIds)];
+  try {
+    const tasks = await listSheetTasks();
+    const visible = (task: SheetTask) => isMaster(member)
+      || (task.reviewStatus === "approved" && taskAssignedTo(task, member.clerkId));
+    const day = sortDay(date, tasks.filter((task) => task.reviewStatus !== "rejected" && taskDays(task).includes(date)));
+    const onDay = new Map(day.map((task) => [task.id, task]));
+    if (!wanted.length || wanted.some((id) => !onDay.has(id) || !visible(onDay.get(id)!))) {
+      res.status(400).json({ error: "Those jobs are not all on that day." });
+      return;
+    }
+    const wantedSet = new Set(wanted);
+    const queue = [...wanted];
+    const ordered = day.map((task) => wantedSet.has(task.id) ? onDay.get(queue.shift()!)! : task);
+    const positions = Object.fromEntries(ordered.map((task, index) => [task.id, index + 1]));
+    await setDayOrder(date, positions);
+    res.json(SetTaskDayOrderResponse.parse({ date, taskIds: ordered.filter(visible).map((task) => task.id) }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not save the day order");
+    res.status(502).json({ error: "Could not save the order." });
+  }
+});
 
 router.get("/tasks/moves", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
