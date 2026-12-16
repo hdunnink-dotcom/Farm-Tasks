@@ -7,6 +7,12 @@ Test pages:
 - Planner test: https://claude.ai/artifact/QSGioanCWXHSCEpPMS9by6 (file: `.claude-prototype/farm-plan-test.html`)
 - Hours mockup: https://claude.ai/artifact/7vob6QfULorGkKE4fghFAx
 
+## One app
+
+Everything below goes into the existing Farm Tasks app (web and phone): planner, bot, map, hours and reports. No separate apps.
+The new planner is added on top of what the app already does. Nothing in "Keep from the current app" is dropped.
+The test page is a cut-down mockup to try the planning ideas. It leaves out most of the job details on purpose; the real job card keeps them all.
+
 ## Who uses it
 
 | Person | Role | Hours |
@@ -46,7 +52,36 @@ From the test page, which Harnold has tried and liked.
   - Harnold is notified of every move, each time, with undo.
   - The job shows "Moved by Otto" until Harnold has seen it.
 - Pin "I'm on it": the job sits at the top with its steps as tick boxes. Harnold sees "Otto is on: ... (step 3 of 5)".
-- Server change: workers can change dates within these rules. Today they can't.
+- Server change: workers can change dates within these rules. Built 16 Dec on the branch (not live yet).
+
+### The job card (full instructions, decided 17 Dec)
+
+When someone opens a job, on PC or phone, they see everything they need to do it without asking:
+- Title, priority, work group, who is on it, day(s) and time, do-by date, hours, weather need, fixed date.
+- Location, a small map of the job area with the right layers (see Map), and Open in Atlas / Google Maps.
+- Notes in full: rates, mixing order, safety and BioGro rules. Never cut short on the phone.
+- Steps as tick boxes (same steps as the pin).
+- Photos and files: thumbnails that open full screen, file links.
+- Reference link.
+- For spray and input jobs: the BioGro record line (litres, batch, weather, initials), as on the printed route sheet.
+- "Moved by Otto" or "Waiting for Harnold" when that applies.
+- Actions: I'm on it (pin and clock), Done, Move, Edit (Harnold), Copy to another day, Delete (Harnold).
+
+### Keep from the current app
+
+The planner screens replace the Week, Crew plan and agenda views only once they do everything below.
+- Task form: name, group, priority, date and time, linked days, repeat (weekly to yearly), assigned team (Harnold only), month, location list, GPS pin (use current location, coordinates), Atlas link, notes, steps, reference link, photos and files (take photo, choose photo, choose file).
+- Task card: complete and reopen, tick steps, change priority, edit, delete.
+- Crew board actions: move or assign, copy to another day, drag and drop.
+- Home: today's work, daily plan (auto generate), suggestions to review, worker submissions to approve.
+- Tasks list: search, month, week and unscheduled filters.
+- Printing: week or month print, the A4 route sheet with numbered instruction cards and the BioGro write-in line, print to-do.
+- Monthly overview: scheduled, done, outstanding, overdue, by person, group and location, recent completions.
+- Weather panel with hourly rain and wind.
+- Settings: groups and locations, defaults, farm team and access, Google Sheet and calendar import, add to home screen, show completed, compact cards.
+- Assistant page (becomes the bot in Phase 2).
+- Offline queue, retry, and the "Keep my version / use newer version" conflict notice.
+- Phone app tabs: Home, My week, Tasks with the work map, Plan, Settings; daily plan saved for offline use.
 
 ## Phase 2: the bot as the main way to add jobs
 
