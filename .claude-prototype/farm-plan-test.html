@@ -664,7 +664,9 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.id) openJob(e.target.dataset.id, e.target.dataset.from || null); });
 // Drag to move and to set the order. Touch: long press lifts the job. Mouse: just drag.
 let dr = null, press = null, justDragged = false;
-const daysEls = () => [...document.querySelectorAll('[data-day]')];
+// Drop targets are whole days only. Buttons inside a job also carry data-day, so match the day boxes by class.
+const DAYBOX = '.ld[data-day], section.day[data-day]';
+const daysEls = () => [...document.querySelectorAll(DAYBOX)];
 // While a job is lifted, each phone day shows the hours of the people on that job, so you can see where there is room.
 function markDays(j, from) {
   const who = j.who.length ? j.who : (boss() ? [] : [S.role]);
@@ -690,9 +692,9 @@ function lift(el, x, y) {
 function place(x, y) {
   dr.x = x; dr.y = y;
   const w = dr.g.offsetWidth; dr.g.style.left = Math.max(6, Math.min(innerWidth - w - 6, x - w / 2)) + 'px'; dr.g.style.top = Math.max(4, y - (dr.g.offsetHeight + (isPhone() ? 78 : 40))) + 'px';
-  const under = document.elementFromPoint(x, y); const box = under && under.closest('[data-day]');
+  const under = document.elementFromPoint(x, y); const box = under && under.closest(DAYBOX);
   const sub = dr.g.querySelector('.gsub');
-  const clear = () => { document.querySelectorAll('.dropline').forEach((e) => e.remove()); document.querySelectorAll('[data-day].drop').forEach((e) => e.classList.remove('drop')); dr.slot = null; };
+  const clear = () => { document.querySelectorAll('.dropline').forEach((e) => e.remove()); document.querySelectorAll('.drop').forEach((e) => e.classList.remove('drop')); dr.slot = null; };
   dr.target = null; dr.ref = null;
   if (!box) { clear(); sub.className = 'gsub'; sub.textContent = 'Drop on a day'; return; }
   const k = box.dataset.day; const r = k === dr.from ? { block: null, warns: [] } : check(dr.j, dr.from, k, S.role);
@@ -737,7 +739,7 @@ function tickEdge(t) {
         if (t - dr.edgeSince > 650) {
           S.anchor = next; render(); dr.el = document.querySelector(`[data-drag="${dr.id}"][data-from="${dr.from || ''}"]`) || dr.el; if (dr.el) dr.el.classList.add('lifted');
           markDays(dr.j, dr.from);
-          if (edge > 0) { const f = document.querySelector(`[data-day="${add(next, 7)}"]`) || document.querySelector(`[data-day="${last}"]`); if (f && isPhone()) scrollTo(0, Math.max(0, f.getBoundingClientRect().top + scrollY - innerHeight / 2)); } else scrollTo(0, 0);
+          if (edge > 0) { const f = document.querySelector(`.ld[data-day="${add(next, 7)}"]`) || document.querySelector(`.ld[data-day="${last}"]`); if (f && isPhone()) scrollTo(0, Math.max(0, f.getBoundingClientRect().top + scrollY - innerHeight / 2)); } else scrollTo(0, 0);
           if (navigator.vibrate) navigator.vibrate(20);
           dr.cool = t + 900; dr.edgeSince = t + 900; dr.slot = null; place(dr.x, dr.y);
         }
