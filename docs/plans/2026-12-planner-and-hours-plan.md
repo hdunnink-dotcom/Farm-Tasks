@@ -162,6 +162,26 @@ Two levels, decided 12 Dec.
   - Give the named areas coordinates.
   - Add an "Open in Atlas" button.
 
+### Locations list (decided 17 Dec)
+
+One list of named places on the farm, used by the task form, the bot (Claude planner) and the map. It replaces the flat location list in Settings.
+- Built from the Atlas layers: paddock names, gully names, orchard blocks, buildings, yards, water points, planting zones per year, garden beds. Each place keeps its group, its name and its shape or point, so picking a place also puts the job on the map.
+- Stored in the app database with the map layers, served only to signed-in members, never in the repo.
+- Grouped in fold-out folders when picking by hand, with a search box on top:
+  - Orchards (Apple 0673-1, Stonefruit 0672-1, Home block 0678-1, Olives, Citrus, Grapes, Feijoa)
+  - Gullies (Gully 1, 2, 3 and so on, Container gully #75)
+  - Paddocks
+  - Plantings (by year: 2024, 2025, 2026, 2027)
+  - Buildings and yards (house, Gary's house, Gary's Tiny, sheds, workshop, classroom, storage yard, nursery, yards)
+  - Water (tanks, troughs, pumps, ponds, lines)
+  - Garden (market garden, home garden)
+  - Fences and gates
+  - Other
+- Recently used places show at the top. A job can have more than one place (for example "Apple 0673-1, Stonefruit 0672-1").
+- The bot picks the place from the words in the job and from the phone's position, and says which it chose.
+- Harnold can add, rename or hide a place by hand. When he says "shapes updated", Claude refreshes the list from Atlas and shows what changed before saving.
+- Old jobs keep their typed location text. Where it matches a place, they are linked to it.
+
 ### Map layers (decided 12 Dec)
 
 - Claude pulls the layers straight from Atlas with an export, which was tested and works on 12 Dec. Harnold doesn't need to export anything. After he edits shapes in Atlas, he says "shapes updated" and Claude refreshes them.
@@ -209,7 +229,7 @@ Two levels, decided 12 Dec.
 ## Build order
 
 0. Start: Wed 16 Dec 2026, 9 pm (a scheduled task).
-1. Phase 1, server first (new fields, move rules, notifications), then the screens. Built on top of the map branch so the two don't clash in the week page.
+1. Phase 1, server first (new fields, move rules, notifications), then the screens. Built on top of the map branch so the two don't clash in the week page. The locations list comes with the screens, because the job card and the move sheet use it.
 2. Phase 3 clock and Add hours, tied to the pin. It runs alongside Jibble.
 3. Phase 2 bot.
 4. The Smartly file and budget rows, once the codes and Alex's OK are in.
