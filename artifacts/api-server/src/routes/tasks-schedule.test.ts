@@ -19,6 +19,8 @@ vi.mock("../lib/farm-access", () => ({
 }));
 vi.mock("../lib/farm-attachments", () => ({ listReadyAttachments: vi.fn(async () => new Map()) }));
 vi.mock("../lib/farm-sheet", () => ({
+  listTaskMoves: vi.fn(async () => []),
+  recordTaskMove: vi.fn(),
   appendCompletionRecord: state.appendCompletion,
   createSheetTask: state.createTask,
   deleteSheetTask: vi.fn(),

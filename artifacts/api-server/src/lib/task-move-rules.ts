@@ -38,7 +38,9 @@ export function checkWorkerMove(
     return { ok: false, status: 403, error: "Harnold has to check this job before it can move." };
   }
   const to = dateSet(toDates);
-  if (dateSet(fromDates).length !== to.length) {
+  const from = dateSet(fromDates);
+  // Putting an unplanned job on a day is planning, not adding days.
+  if (from.length > 0 && from.length !== to.length) {
     return { ok: false, status: 403, error: "Ask Harnold to add or remove days." };
   }
   if (to.some((date) => date < today)) {

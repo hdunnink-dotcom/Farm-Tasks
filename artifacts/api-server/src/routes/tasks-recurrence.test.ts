@@ -3,6 +3,8 @@ import type { SheetTask } from "../lib/farm-sheet";
 
 const createSheetTask = vi.fn();
 vi.mock("../lib/farm-sheet", () => ({
+  listTaskMoves: vi.fn(async () => []),
+  recordTaskMove: vi.fn(),
   createSheetTask,
   deleteSheetTask: vi.fn(),
   farmSheetSource: "Google Sheets",

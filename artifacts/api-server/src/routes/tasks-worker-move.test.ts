@@ -1,0 +1,289 @@
+import express from "express";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  appendCompletion: vi.fn(),
+  completions: [] as Array<Record<string, unknown>>,
+  createTask: vi.fn(),
+  isHarnold: vi.fn(),
+  isMaster: vi.fn(),
+  listAttachments: vi.fn(),
+  listCompletions: vi.fn(),
+  listTasks: vi.fn(),
+  requireMember: vi.fn(),
+  tasks: [] as Array<Record<string, unknown>>,
+  updateTask: vi.fn(),
+  recordMove: vi.fn(),
+  listMoves: vi.fn(),
+}));
+
+vi.mock("@workspace/db", () => ({
+  db: { select: vi.fn() },
+  farmMembers: {},
+}));
+
+vi.mock("@clerk/express", () => ({
+  getAuth: vi.fn(),
+}));
+
+vi.mock("../lib/farm-access", () => ({
+  isHarnold: state.isHarnold,
+  isMaster: state.isMaster,
+  requireMember: state.requireMember,
+}));
+
+vi.mock("../lib/farm-attachments", () => ({
+  listReadyAttachments: state.listAttachments,
+}));
+
+vi.mock("../lib/farm-sheet", () => ({
+  listTaskMoves: state.listMoves,
+  recordTaskMove: state.recordMove,
+  appendCompletionRecord: state.appendCompletion,
+  createSheetTask: state.createTask,
+  deleteSheetTask: vi.fn(),
+  farmSheetSource: "Google Sheets",
+  farmSheetSourceUrl: "https://docs.google.com/spreadsheets/d/test-sheet/edit",
+  findSheetTask: vi.fn(),
+  listSheetTasks: state.listTasks,
+  listCompletionRecords: state.listCompletions,
+  updateSheetTask: state.updateTask,
+}));
+
+vi.mock("../lib/daily-plan", () => ({
+  queueDailyPlanRefresh: vi.fn(),
+}));
+
+vi.mock("../lib/task-repository", () => ({
+  readMutationReceipt: vi.fn(),
+  writeMutationReceipt: vi.fn(),
+}));
+
+import router from "./tasks";
+
+function task(
+  id: string,
+  workerId: string,
+  reviewStatus: "approved" | "pending" | "rejected",
+  title: string,
+): Record<string, unknown> {
+  return {
+    id,
+    group: "Orchards",
+    task: title,
+    done: false,
+    urgency: "Medium",
+    month: "2026-08",
+    location: "",
+    latitude: null,
+    longitude: null,
+    locationCapturedAt: "",
+    atlasLink: "",
+    notes: "",
+    link: "",
+    subtasks: [],
+    attachmentIds: [],
+    source: "Manual",
+    calendarEventId: "",
+    calendarRecurringEventId: "",
+    calendarStart: "",
+    calendarUpdated: "",
+    updatedAt: "2026-08-30T00:00:00.000Z",
+    assigneeId: workerId,
+    assigneeName: workerId === "jason" ? "Jason" : "Tom",
+    repeatWeekly: false,
+    reviewStatus,
+    submittedById: workerId,
+    submittedByName: workerId === "jason" ? "Jason" : "Tom",
+    ...(reviewStatus === "rejected"
+      ? { reviewNote: "Add a photo of the repaired gate." }
+      : {}),
+  };
+}
+
+async function request(
+  method: "GET" | "POST" | "PATCH",
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.log = { error: vi.fn(), warn: vi.fn() } as unknown as typeof req.log;
+    next();
+  });
+  app.use(router);
+  const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
+    const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Test server did not expose a TCP port.");
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
+      method,
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const responseBody = await response.text();
+    try {
+      return { status: response.status, body: JSON.parse(responseBody) as Record<string, unknown> };
+    } catch {
+      throw new Error(`Expected JSON from ${method} ${path}, received ${response.status}: ${responseBody}`);
+    }
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+}
+
+
+const WORKER = { clerkId: "otto", displayName: "Otto", role: "worker", status: "active" };
+const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master", status: "active" };
+
+function job(id: string, dates: string[], extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ...task(id, "otto", "approved", `Job ${id}`),
+    assigneeName: "Otto",
+    scheduledDates: dates,
+    calendarStart: dates[0] ?? "",
+    ...extra,
+  };
+}
+
+describe("worker moves", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-16T00:00:00.000Z") });
+    state.tasks = [
+      job("mulch", ["2026-12-17"]),
+      job("spray", ["2026-12-17"], { fixedDate: true }),
+      job("plant", ["2027-01-05", "2027-01-06", "2027-01-07"]),
+      { ...job("fence", ["2026-12-17"]), assigneeId: "eli", assigneeIds: ["eli"], submittedById: "eli" },
+    ];
+    state.listTasks.mockImplementation(async () => state.tasks);
+    state.listAttachments.mockResolvedValue(new Map());
+    state.listMoves.mockResolvedValue([]);
+    state.recordMove.mockImplementation(async (input: Record<string, unknown>) => ({ id: "move-1", ...input }));
+    state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
+    state.isHarnold.mockReturnValue(false);
+    state.requireMember.mockResolvedValue(WORKER);
+    state.updateTask.mockImplementation(async (taskId: string, changes: Record<string, unknown>) => {
+      const current = state.tasks.find((item) => item.id === taskId);
+      if (!current) return undefined;
+      const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
+      const updated = { ...current, ...defined };
+      state.tasks = state.tasks.map((item) => item.id === taskId ? updated : item);
+      return updated;
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("lets a worker move their job to a later day and records the move", async () => {
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", scheduledDates: ["2026-12-22"] });
+
+    expect(response.status).toBe(200);
+    expect(state.updateTask).toHaveBeenCalledWith(
+      "mulch",
+      expect.objectContaining({ scheduledDates: ["2026-12-22"], calendarStart: "2026-12-22" }),
+      undefined,
+    );
+    expect(state.recordMove).toHaveBeenCalledTimes(1);
+    expect(state.recordMove).toHaveBeenCalledWith({
+      taskId: "mulch",
+      taskTitle: "Job mulch",
+      movedById: "otto",
+      movedByName: "Otto",
+      fromDates: ["2026-12-17"],
+      toDates: ["2026-12-22"],
+    });
+  });
+
+  it("does not count unchanged dates sent with a tick as a move", async () => {
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", done: true, scheduledDates: ["2026-12-17"] });
+
+    expect(response.status).toBe(200);
+    expect(response.body.done).toBe(true);
+    expect(state.recordMove).not.toHaveBeenCalled();
+  });
+
+  it("refuses to move a fixed date job", async () => {
+    const response = await request("PATCH", "/tasks/spray", { task: "Job spray", scheduledDates: ["2026-12-18"] });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe("This job has a fixed date. Ask Harnold to move it.");
+    expect(state.updateTask).not.toHaveBeenCalled();
+  });
+
+  it("refuses a past day", async () => {
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", scheduledDates: ["2026-12-15"] });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Pick today or a later day.");
+    expect(state.updateTask).not.toHaveBeenCalled();
+  });
+
+  it("moves one day of a multi-day job", async () => {
+    const response = await request("PATCH", "/tasks/plant", {
+      task: "Job plant",
+      scheduledDates: ["2027-01-05", "2027-01-06", "2027-01-12"],
+    });
+
+    expect(response.status).toBe(200);
+    expect(state.recordMove).toHaveBeenCalledWith(expect.objectContaining({
+      fromDates: ["2027-01-05", "2027-01-06", "2027-01-07"],
+      toDates: ["2027-01-05", "2027-01-06", "2027-01-12"],
+    }));
+  });
+
+  it("refuses adding a day", async () => {
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", scheduledDates: ["2026-12-17", "2026-12-18"] });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe("Ask Harnold to add or remove days.");
+  });
+
+  it("keeps the existing refusal for a job that is not theirs", async () => {
+    const response = await request("PATCH", "/tasks/fence", { task: "Job fence", scheduledDates: ["2026-12-18"] });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe("Workers can only update tasks assigned to them or awaiting their review.");
+    expect(state.recordMove).not.toHaveBeenCalled();
+  });
+
+  it("does not record Harnold's own date changes", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", scheduledDates: ["2026-12-23"] });
+
+    expect(response.status).toBe(200);
+    expect(state.recordMove).not.toHaveBeenCalled();
+  });
+
+  it("still saves the move when recording it fails", async () => {
+    state.recordMove.mockRejectedValue(new Error("db down"));
+
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", scheduledDates: ["2026-12-22"] });
+
+    expect(response.status).toBe(200);
+    expect(response.body.scheduledDates).toEqual(["2026-12-22"]);
+  });
+
+  it("shows a pending move on the task list", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    const move = {
+      id: "move-1", taskId: "mulch", taskTitle: "Job mulch", movedById: "otto", movedByName: "Otto",
+      fromDates: ["2026-12-17"], toDates: ["2026-12-22"], createdAt: "2026-12-16T00:00:00.000Z", seenAt: null, undoneAt: null,
+    };
+    state.listMoves.mockResolvedValue([move]);
+
+    const response = await request("GET", "/tasks");
+
+    expect(response.status).toBe(200);
+    expect(state.listMoves).toHaveBeenCalledWith({ unseenOnly: true, taskIds: ["mulch", "spray", "plant", "fence"] });
+    const tasks = response.body.tasks as Array<{ id: string; pendingMove: unknown }>;
+    expect(tasks.find((item) => item.id === "mulch")?.pendingMove).toEqual(move);
+    expect(tasks.find((item) => item.id === "spray")?.pendingMove).toBeNull();
+  });
+});

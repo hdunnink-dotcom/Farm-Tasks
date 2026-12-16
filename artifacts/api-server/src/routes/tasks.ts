@@ -21,7 +21,10 @@ import {
   findSheetTask,
   listSheetTasks,
   listCompletionRecords,
+  listTaskMoves,
+  recordTaskMove,
   updateSheetTask,
+  type TaskMoveRecord,
   type TaskRecurrence,
 } from "../lib/farm-sheet";
 import type { SheetTask } from "../lib/farm-sheet";
@@ -33,6 +36,8 @@ import { getAuth } from "@clerk/express";
 import { db, farmMembers } from "@workspace/db";
 import { queueDailyPlanRefresh } from "../lib/daily-plan";
 import { readMutationReceipt, writeMutationReceipt } from "../lib/task-repository";
+import { checkWorkerMove, sameDates } from "../lib/task-move-rules";
+import { logger } from "../lib/logger";
 
 const AUCKLAND_TIME_ZONE = "Pacific/Auckland";
 
@@ -97,6 +102,17 @@ function resolveAucklandWallTime(parts: AucklandParts): string {
     if (correction === 0) break;
   }
   return new Date(instant).toISOString();
+}
+
+/** Today's Pacific/Auckland date key. */
+function aucklandToday(): string {
+  return aucklandDateKey(new Date().toISOString());
+}
+
+/** The days a job is on now, falling back to its start for rows saved before date lists. */
+function currentTaskDates(task: Pick<SheetTask, "calendarStart" | "scheduledDates">): string[] {
+  if (task.scheduledDates?.length) return [...new Set(task.scheduledDates)].sort();
+  return task.calendarStart ? [aucklandDateKey(task.calendarStart)] : [];
 }
 
 function aucklandDateKey(calendarStart: string): string {
@@ -205,8 +221,24 @@ export async function ensureNextWeeklyOccurrence(task: SheetTask): Promise<void>
   return ensureNextOccurrence(task);
 }
 
+/** The newest move per task that Harnold has not yet seen or undone. */
+async function pendingMovesFor(taskIds: string[]): Promise<Map<string, TaskMoveRecord>> {
+  const pending = new Map<string, TaskMoveRecord>();
+  if (!taskIds.length) return pending;
+  try {
+    for (const move of await listTaskMoves({ unseenOnly: true, taskIds })) {
+      if (!pending.has(move.taskId)) pending.set(move.taskId, move);
+    }
+  } catch (error) {
+    // A task list must still load if the moves table is not there yet.
+    logger.warn({ err: error }, "Could not read pending task moves");
+  }
+  return pending;
+}
+
 async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTasks>>[number]>(tasks: T[]) {
-  const attachments = await listReadyAttachments(tasks.map((task) => task.id));
+  const ids = tasks.map((task) => task.id);
+  const [attachments, pendingMoves] = await Promise.all([listReadyAttachments(ids), pendingMovesFor(ids)]);
   return tasks.map((task) => ({
     ...task,
     scheduledDates: taskScheduledDates(task),
@@ -214,6 +246,7 @@ async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTask
     assigneeNames: task.assigneeNames ?? (task.assigneeName ? [task.assigneeName] : []),
     reviewedAt: task.reviewedAt?.trim() || undefined,
     attachments: attachments.get(task.id) ?? [],
+    pendingMove: pendingMoves.get(task.id) ?? null,
   }));
 }
 
@@ -509,6 +542,21 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     const sheetInput = existing.source === "Google Calendar"
       ? withoutClearedCalendarDate(normalizeSheetTaskInput(incoming))
       : normalizeSheetTaskInput(incoming);
+    // A worker may change a job's days within the move rules. Unchanged
+    // dates (older phones send them with every tick) are not a move.
+    let workerMove: { fromDates: string[]; toDates: string[] } | undefined;
+    if (!isMaster(member) && sheetInput.scheduledDates !== undefined) {
+      const fromDates = currentTaskDates(existing);
+      const toDates = sheetInput.scheduledDates;
+      if (!sameDates(fromDates, toDates)) {
+        const check = checkWorkerMove(existing, fromDates, toDates, aucklandToday());
+        if (!check.ok) {
+          res.status(check.status).json({ error: check.error });
+          return;
+        }
+        workerMove = { fromDates, toDates: [...new Set(toDates)].sort() };
+      }
+    }
     const assignments = isMaster(member) ? await authorizedAssignments(body.data) : undefined;
     if (assignments === null) {
       res.status(400).json({ error: "Every assignee must be a current or invited farm team member." });
@@ -572,6 +620,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         subtasks: body.data.subtasks,
         notes: body.data.notes,
         reviewStatus: existing.reviewStatus === "pending" ? "pending" as const : existing.reviewStatus,
+        ...(workerMove ? { scheduledDates: workerMove.toDates, calendarStart: workerMove.toDates[0] } : {}),
       };
     if (isMaster(member) && existing.source === "Google Calendar") {
       // Changes to an imported calendar task are written to its Google
@@ -606,6 +655,20 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     }
     if (!existing.done && task.done) {
       await appendCompletionRecord(completionRecord(task, member, body.data.clientOperationId));
+    }
+    if (workerMove) {
+      try {
+        await recordTaskMove({
+          taskId: task.id,
+          taskTitle: task.task,
+          movedById: member.clerkId,
+          movedByName: member.displayName,
+          ...workerMove,
+        });
+      } catch (error) {
+        // The move itself is saved; only Harnold's note of it failed.
+        req.log.error({ err: error }, "Could not record task move");
+      }
     }
     // A Sheet row is one occurrence. Completing a recurring manual row creates
     // exactly one deterministic next occurrence, so historical completions

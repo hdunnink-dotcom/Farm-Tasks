@@ -1,6 +1,6 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { db, farmAttachments, farmTaskCompletionEvents, farmTaskMutationReceipts, farmTaskSheetOutbox, farmTaskStorageState, farmTasks } from "@workspace/db";
+import { db, farmAttachments, farmTaskCompletionEvents, farmTaskMoves, farmTaskMutationReceipts, farmTaskSheetOutbox, farmTaskStorageState, farmTasks } from "@workspace/db";
 import type { SheetTask, CompletionRecord } from "./farm-sheet";
 
 type TaskInput = Partial<Omit<SheetTask, "updatedAt">> & Pick<SheetTask, "task">;
@@ -267,4 +267,56 @@ export async function finishSheetOutbox(id: string, owner: string, error?: strin
     leaseExpiresAt: null,
     ...(error ? {} : { processedAt: new Date() }),
   }).where(and(eq(farmTaskSheetOutbox.id, id), eq(farmTaskSheetOutbox.leaseOwner, owner)));
+}
+/** A worker's change of days on a job, kept so Harnold can see it and undo it. */
+export type TaskMoveRecord = {
+  id: string; taskId: string; taskTitle: string; movedById: string; movedByName: string;
+  fromDates: string[]; toDates: string[]; createdAt: string; seenAt: string | null; undoneAt: string | null;
+};
+
+export function taskMoveFromRow(row: typeof farmTaskMoves.$inferSelect): TaskMoveRecord {
+  return {
+    id: row.id, taskId: row.taskId, taskTitle: row.taskTitle, movedById: row.movedById, movedByName: row.movedByName,
+    fromDates: row.fromDates ?? [], toDates: row.toDates ?? [], createdAt: row.createdAt.toISOString(),
+    seenAt: row.seenAt ? row.seenAt.toISOString() : null, undoneAt: row.undoneAt ? row.undoneAt.toISOString() : null,
+  };
+}
+
+export async function recordTaskMove(input: Omit<TaskMoveRecord, "id" | "createdAt" | "seenAt" | "undoneAt">): Promise<TaskMoveRecord> {
+  const id = `move-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
+  const [row] = await db.insert(farmTaskMoves).values({ id, ...input }).returning();
+  return taskMoveFromRow(row);
+}
+
+/** Newest first. Unseen means Harnold has neither ticked it off nor undone it. */
+export async function listTaskMoves(filter: { unseenOnly: boolean; taskIds?: string[] }): Promise<TaskMoveRecord[]> {
+  if (filter.taskIds && filter.taskIds.length === 0) return [];
+  const conditions = [
+    ...(filter.unseenOnly ? [isNull(farmTaskMoves.seenAt), isNull(farmTaskMoves.undoneAt)] : []),
+    ...(filter.taskIds ? [inArray(farmTaskMoves.taskId, filter.taskIds)] : []),
+  ];
+  const rows = await db.select().from(farmTaskMoves)
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(desc(farmTaskMoves.createdAt))
+    .limit(filter.unseenOnly ? 500 : 200);
+  return rows.map(taskMoveFromRow);
+}
+
+export async function findTaskMove(id: string): Promise<TaskMoveRecord | null> {
+  const [row] = await db.select().from(farmTaskMoves).where(eq(farmTaskMoves.id, id)).limit(1);
+  return row ? taskMoveFromRow(row) : null;
+}
+
+export async function markTaskMoveSeen(id: string): Promise<TaskMoveRecord | null> {
+  const [row] = await db.update(farmTaskMoves).set({ seenAt: new Date() })
+    .where(and(eq(farmTaskMoves.id, id), isNull(farmTaskMoves.seenAt))).returning();
+  return row ? taskMoveFromRow(row) : findTaskMove(id);
+}
+
+/** Marks the move undone once. Returns null when it was already undone or does not exist. */
+export async function markTaskMoveUndone(id: string): Promise<TaskMoveRecord | null> {
+  const now = new Date();
+  const [row] = await db.update(farmTaskMoves).set({ undoneAt: now, seenAt: sql`coalesce(${farmTaskMoves.seenAt}, ${now})` })
+    .where(and(eq(farmTaskMoves.id, id), isNull(farmTaskMoves.undoneAt))).returning();
+  return row ? taskMoveFromRow(row) : null;
 }

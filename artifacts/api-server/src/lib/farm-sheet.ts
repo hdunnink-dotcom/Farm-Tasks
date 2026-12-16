@@ -14,6 +14,15 @@ import {
   importLegacySheetData,
 } from "./task-repository";
 
+export {
+  findTaskMove,
+  listTaskMoves,
+  markTaskMoveSeen,
+  markTaskMoveUndone,
+  recordTaskMove,
+  type TaskMoveRecord,
+} from "./task-repository";
+
 const SPREADSHEET_ID =
   process.env.FARM_TASK_SHEET_ID ??
   "1wb0i3-NVEyoUBoSzzoiw6KE_qS3nxeOT6E8vbpmzPwQ";

@@ -69,6 +69,17 @@ describe("checkWorkerMove", () => {
       .toEqual({ ok: true, changed: true });
   });
 
+  it("lets a worker put an unplanned job on a day", () => {
+    expect(checkWorkerMove(base, [], ["2026-12-17"], TODAY)).toEqual({ ok: true, changed: true });
+    expect(checkWorkerMove({ ...base, doBy: "2026-12-16" }, [], ["2026-12-17"], TODAY))
+      .toEqual({ ok: false, status: 400, error: "This job must be done by 2026-12-16." });
+  });
+
+  it("refuses taking a job off all its days", () => {
+    expect(checkWorkerMove(base, ["2026-12-17"], [], TODAY))
+      .toEqual({ ok: false, status: 403, error: "Ask Harnold to add or remove days." });
+  });
+
   it("allows today", () => {
     expect(checkWorkerMove(base, ["2026-12-17"], [TODAY], TODAY)).toEqual({ ok: true, changed: true });
   });
