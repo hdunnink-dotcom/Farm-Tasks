@@ -55,6 +55,7 @@ From the test page, which Harnold has tried and liked.
   - Let go: "Moved to Thu 18. Undo" shows for a few seconds. Harnold is told as with any move.
   - Fixed-date and unchecked jobs don't lift; a short note says why.
   - The tap sheet stays as a second way to move, for gloves, one hand or a small screen.
+- Order within a day (decided 17 Dec): drag a job above or below another on the same day to set what gets done first. Jobs show 1, 2, 3. The order is shared by the team; Harnold sets it, the crew can change it. Changing the order is not a move, so Harnold is not notified. A new job goes to the bottom of the day.
 - Workers may move any unlocked job to any day before its do-by date.
   - Harnold is notified of every move, each time, with undo.
   - The job shows "Moved by Otto" until Harnold has seen it.

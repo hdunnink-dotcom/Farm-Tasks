@@ -105,6 +105,19 @@ aside h2,.main h2{font-size:15px;margin:4px 0 10px;font-weight:800}
 .sheet h2{margin:0;font-size:20px;line-height:1.25}
 .sheet .x{position:sticky;top:0;z-index:2;justify-self:end;margin:-6px -6px 0 0;background:var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .steps{margin:0;padding-left:20px}
+.card,.row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ord{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:800;flex:none}
+.ldl{display:none}body.dragging .ldl{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 6px}
+.lchip{font-size:12.5px;font-weight:700;border-radius:8px;padding:2px 8px;background:var(--greenbg);color:var(--green)}.lchip.over{background:var(--redbg);color:var(--red)}
+body.dragging{overscroll-behavior:none}
+.lifted{opacity:.3}
+.dragghost{position:fixed;z-index:80;pointer-events:none;transform:rotate(1.5deg) scale(1.03);box-shadow:0 12px 30px rgba(0,0,0,.3);border-radius:12px;opacity:.96}
+.dragghost .gsub{display:block;font-size:12.5px;font-weight:800;padding:4px 8px;border-radius:8px;margin-top:4px;background:var(--greenbg);color:var(--green)}
+.dragghost .gsub.warn{background:var(--amberbg);color:var(--amber)}.dragghost .gsub.no{background:var(--redbg);color:var(--red)}
+.dropline{height:4px;border-radius:2px;background:var(--blue);margin:2px 0}
+[data-day].nodrop{opacity:.35;filter:grayscale(1)}
+[data-day].drop{outline:3px dashed var(--blue);outline-offset:2px;border-radius:14px}
+.edgeband{position:fixed;left:0;right:0;z-index:79;text-align:center;font-weight:800;padding:12px;background:var(--blue);color:#fff;pointer-events:none}
 .nts{display:grid;gap:6px}.nts summary{cursor:pointer;font-weight:700;padding:6px 0}
 .ntx{white-space:pre-wrap;font-size:14.5px;line-height:1.45;background:rgba(127,127,127,.1);border-radius:12px;padding:12px 14px;overflow-wrap:anywhere}
 .moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
@@ -215,9 +228,9 @@ const NOTES = {"af": "REPLACES THE BIO-PLEX SERIES. Bio-Plex is not in the BioGr
 SEED.forEach((j) => { const n = NOTES[j.id] ?? NOTES[j.id.replace(/\d+$/, '')]; if (n) j.notes = n; });
 
 let S;
-const fresh = () => ({ jobs: JSON.parse(JSON.stringify(SEED)), notes: [], role: 'Harnold', view: 'week', anchor: '', weeks: 0, weekend: false, who: 'All', mine: true, pins: {}, stepsDone: {} });
+const fresh = () => ({ jobs: JSON.parse(JSON.stringify(SEED)), notes: [], role: 'Harnold', view: 'week', anchor: '', weeks: 0, weekend: false, who: 'All', mine: true, pins: {}, stepsDone: {}, order: {} });
 try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
-S.pins = S.pins || {}; S.stepsDone = S.stepsDone || {};
+S.pins = S.pins || {}; S.stepsDone = S.stepsDone || {}; S.order = S.order || {};
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -252,6 +265,9 @@ const ICON = {
 
 const job = (id) => S.jobs.find((j) => j.id === id);
 const onDay = (k) => S.jobs.filter((j) => j.dates.includes(k));
+// The crew's own order for a day: what to do first, second and so on. Jobs not yet put in order follow, by time.
+const sortDay = (k, js) => { const o = S.order[k] || []; const r = (j) => { const i = o.indexOf(j.id); return i < 0 ? 999 : i; }; return js.sort((a, b) => r(a) - r(b) || (a.time || '99').localeCompare(b.time || '99')); };
+const canLift = (j, k) => !j.done.includes(k || '') && (boss() || (!j.lock && j.status !== 'waiting'));
 const visibleJob = (j) => {
   if (!boss() && S.mine && !j.who.includes(S.role)) return false;
   if (boss() && S.who !== 'All') return S.who === 'None' ? !j.who.length : j.who.includes(S.who);
@@ -263,6 +279,7 @@ const workDay = (p, k) => CREW[p].includes(dow(k)) && !HOL[k] && !(p !== 'Harnol
 function check(j, from, to, actor) {
   const warns = [];
   if (j.lock && actor !== 'Harnold') return { block: 'This job has a fixed date (spray window or booking). Ask Harnold to move it.', warns };
+  if (to < TODAY && to !== from) return { block: 'Pick today or a later day.', warns };
   if (j.doBy && to > j.doBy) return { block: `Must be done by ${nice(j.doBy)}.`, warns };
   if (j.dates.includes(to) && to !== from) return { block: 'This job is already on that day.', warns };
   if (HOL[to]) warns.push(`${HOL[to]}, public holiday`);
@@ -331,11 +348,10 @@ function statusTags(j) {
 const whoHTML = (j) => j.who.length ? `<span class="who">${j.who.map((p) => `<em title="${p}">${ini(p)}</em>`).join('')}</span>` : '<span>Not assigned</span>';
 const nth = (j, k) => j.dates.length > 1 ? ` · day ${j.dates.indexOf(k) + 1} of ${j.dates.length}` : '';
 
-function card(j, k) {
-  const canDrag = !j.done.includes(k || '') && (boss() || !j.lock);
+function card(j, k, n) {
   const wxBad = k && WX[k] && ((WX[k].rain && /dry/.test(j.wx)) || (WX[k].wind && /calm|dry/.test(j.wx)));
-  return `<div class="card ${j.lock ? 'locked' : ''} ${j.status === 'waiting' ? 'waiting' : ''} ${k && j.done.includes(k) ? 'done' : ''}" style="--gc:${GC[j.group] || '#888'}" draggable="${canDrag}" data-id="${j.id}" data-from="${k || ''}" tabindex="0" role="button" aria-label="${esc(j.title)}">
-    <div class="t">${j.lock ? ICON.lock : ''}<span>${esc(j.title)}</span></div>
+  return `<div class="card ${j.lock ? 'locked' : ''} ${j.status === 'waiting' ? 'waiting' : ''} ${k && j.done.includes(k) ? 'done' : ''}" style="--gc:${GC[j.group] || '#888'}" data-drag="${j.id}" data-id="${j.id}" data-from="${k || ''}" tabindex="0" role="button" aria-label="${esc(j.title)}">
+    <div class="t">${n ? `<span class="ord">${n}</span>` : ''}${j.lock ? ICON.lock : ''}<span>${esc(j.title)}</span></div>
     <div class="m">${j.time ? `<span>${j.time}</span>` : ''}<span>${j.hours} h${k ? nth(j, k) : ''}</span>${j.area ? `<span>${esc(j.area)}</span>` : ''}${whoHTML(j)}${j.doBy && !k ? `<span>by ${nice(j.doBy)}</span>` : ''}</div>
     ${wxBad ? `<div class="st"><span class="s-warn">${esc(WX[k].txt)}</span></div>` : ''}${statusTags(j)}</div>`;
 }
@@ -357,8 +373,8 @@ function weekHTML(start) {
   return `<div class="week" style="grid-template-columns:${cols}">${shown.map((k) => {
     const extra = [1, 5].includes(dow(k));
     const off = [0, 6].includes(dow(k)) || HOL[k] || NOCREW[k];
-    const items = onDay(k).filter(visibleJob).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
-    return `<section class="day ${extra ? 'extra' : ''} ${off ? 'off' : ''} ${k === TODAY ? 'today' : ''}" data-day="${k}" aria-label="${nice(k)}">${dayHead(k)}${items.map((j) => card(j, k)).join('') || `<div class="empty">${extra ? 'Extra day option' : 'Nothing planned'}</div>`}</section>`;
+    const items = sortDay(k, onDay(k).filter(visibleJob));
+    return `<section class="day ${extra ? 'extra' : ''} ${off ? 'off' : ''} ${k === TODAY ? 'today' : ''}" data-day="${k}" aria-label="${nice(k)}">${dayHead(k)}${items.map((j, i) => card(j, k, items.length > 1 ? i + 1 : 0)).join('') || `<div class="empty">${extra ? 'Extra day option' : 'Nothing planned'}</div>`}</section>`;
   }).join('')}</div>`;
 }
 
@@ -373,19 +389,19 @@ function monthHTML() {
   }).join('')}</div>`;
 }
 
-function rowHTML(j, k) {
+function rowHTML(j, k, n) {
   const done = j.done.includes(k);
-  return `<div class="row ${j.status === 'waiting' ? 'waiting' : ''} ${done ? 'done' : ''}" style="--gc:${GC[j.group] || '#888'}"><button class="tick ${done ? 'on' : ''}" data-tick="${j.id}" data-day="${k}" aria-label="Mark done">${done ? ICON.check : ''}</button><button class="body" data-open="${j.id}" data-day="${k}"><span class="t" style="font-weight:700;display:flex;gap:6px">${j.lock ? ICON.lock : ''}${esc(j.title)}</span><span class="m note">${j.time ? j.time + ' · ' : ''}${j.hours} h${nth(j, k)}${j.area ? ' · ' + esc(j.area) : ''}${j.who.length && boss() ? ' · ' + j.who.join(', ') : ''}</span>${statusTags(j)}</button></div>`;
+  return `<div class="row ${j.status === 'waiting' ? 'waiting' : ''} ${done ? 'done' : ''}" style="--gc:${GC[j.group] || '#888'}" data-drag="${j.id}" data-from="${k}"><button class="tick ${done ? 'on' : ''}" data-tick="${j.id}" data-day="${k}" aria-label="Mark done">${done ? ICON.check : ''}</button><button class="body" data-open="${j.id}" data-day="${k}"><span class="t" style="font-weight:700;display:flex;gap:6px">${n ? `<span class="ord">${n}</span>` : ''}${j.lock ? ICON.lock : ''}${esc(j.title)}</span><span class="m note">${j.time ? j.time + ' · ' : ''}${j.hours} h${nth(j, k)}${j.area ? ' · ' + esc(j.area) : ''}${j.who.length && boss() ? ' · ' + j.who.join(', ') : ''}</span>${statusTags(j)}</button></div>`;
 }
 
 function phoneWeek() {
   const start = S.anchor; const days = [...Array(S.weekend ? 14 : 14)].map((_, i) => add(start, i)).filter((k) => S.weekend || ![0, 6].includes(dow(k)));
   return `<div class="list">${days.map((k) => {
-    const js = onDay(k).filter(visibleJob).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+    const js = sortDay(k, onDay(k).filter(visibleJob));
     const mine = boss() ? '' : (workDay(S.role, k) ? '' : ' · not your usual day');
     if (!js.length && !EVENTS[k] && !workDay(boss() ? 'Otto' : S.role, k)) return '';
     const h = boss() ? '' : ` · ${hoursOn(S.role, k)} of ${MAXH} h`;
-    return `<div class="ld"><h3>${k === TODAY ? 'Today, ' : ''}${nice(k)}<span>${h}${mine}${WX[k] ? ' · ' + esc(WX[k].txt) : ''}</span></h3>${EVENTS[k] ? `<div class="flag ev" style="margin-bottom:6px">${esc(EVENTS[k])}</div>` : ''}${HOL[k] || NOCREW[k] ? `<div class="flag hol" style="margin-bottom:6px">${esc(HOL[k] || NOCREW[k])}</div>` : ''}${js.map((j) => rowHTML(j, k)).join('') || '<div class="empty">Nothing planned</div>'}</div>`;
+    return `<div class="ld" data-day="${k}"><h3>${k === TODAY ? 'Today, ' : ''}${nice(k)}<span>${h}${mine}${WX[k] ? ' · ' + esc(WX[k].txt) : ''}</span></h3>${EVENTS[k] ? `<div class="flag ev" style="margin-bottom:6px">${esc(EVENTS[k])}</div>` : ''}${HOL[k] || NOCREW[k] ? `<div class="flag hol" style="margin-bottom:6px">${esc(HOL[k] || NOCREW[k])}</div>` : ''}<div class="ldl"></div>${js.map((j, i) => rowHTML(j, k, js.length > 1 ? i + 1 : 0)).join('') || '<div class="empty">Nothing planned</div>'}</div>`;
   }).join('')}</div>`;
 }
 
@@ -428,7 +444,7 @@ function render() {
   if (S.view === 'needs') main = `<h2>${boss() ? 'Needs you' : 'Messages'}</h2>${notesHTML()}`;
   else if (S.view === 'plan') main = `<h2>To plan</h2><p class="note">Jobs without a day, soonest deadline first. Tap one to give it a day.</p><div class="plan tp">${toPlan().map((j) => card(j)).join('') || '<p class="empty">All planned.</p>'}</div>`;
   else if (S.view === 'month') main = controls() + monthHTML();
-  else if (S.view === 'day') main = controls() + `<div class="week" style="grid-template-columns:minmax(0,1fr)"><section class="day" data-day="${S.anchor}">${dayHead(S.anchor)}${onDay(S.anchor).filter(visibleJob).map((j) => card(j, S.anchor)).join('') || '<div class="empty">Nothing planned</div>'}</section></div>`;
+  else if (S.view === 'day') main = controls() + `<div class="week" style="grid-template-columns:minmax(0,1fr)"><section class="day" data-day="${S.anchor}">${dayHead(S.anchor)}${sortDay(S.anchor, onDay(S.anchor).filter(visibleJob)).map((j, i, a) => card(j, S.anchor, a.length > 1 ? i + 1 : 0)).join('') || '<div class="empty">Nothing planned</div>'}</section></div>`;
   else if (phone) main = controls() + phoneWeek();
   else main = controls() + `<div class="weeks" style="grid-template-columns:repeat(${weeksShown()},minmax(0,1fr))">${[...Array(weeksShown())].map((_, i) => weekHTML(add(S.anchor, i * 7))).join('')}</div>`;
   if (!['needs', 'plan'].includes(S.view)) main = pinnedHTML() + main;
@@ -643,12 +659,119 @@ document.addEventListener('click', (e) => {
   if (d.id) return openJob(d.id, d.from || null);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); if (e.key === 'Enter' && e.target.dataset && e.target.dataset.id) openJob(e.target.dataset.id, e.target.dataset.from || null); });
-let drag = null;
-document.addEventListener('dragstart', (e) => { const c = e.target.closest('.card'); if (!c) return; drag = { id: c.dataset.id, from: c.dataset.from || null }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.dataset.id); });
-document.addEventListener('dragover', (e) => { const d = e.target.closest('.day'); if (!d || !drag) return; e.preventDefault(); document.querySelectorAll('.day.drop').forEach((x) => x !== d && x.classList.remove('drop')); d.classList.add('drop'); });
-document.addEventListener('dragleave', (e) => { const d = e.target.closest('.day'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('drop'); });
-document.addEventListener('drop', (e) => { const d = e.target.closest('.day'); document.querySelectorAll('.day.drop').forEach((x) => x.classList.remove('drop')); if (!d || !drag) return; e.preventDefault(); const g = drag; drag = null; tryMove(g.id, g.from, d.dataset.day); });
-document.addEventListener('dragend', () => { drag = null; document.querySelectorAll('.day.drop').forEach((x) => x.classList.remove('drop')); });
+// Drag to move and to set the order. Touch: long press lifts the job. Mouse: just drag.
+let dr = null, press = null, justDragged = false;
+const daysEls = () => [...document.querySelectorAll('[data-day]')];
+// While a job is lifted, each phone day shows the hours of the people on that job, so you can see where there is room.
+function markDays(j, from) {
+  const who = j.who.length ? j.who : (boss() ? [] : [S.role]);
+  daysEls().forEach((d) => {
+    const k = d.dataset.day; if (k !== from && check(j, from, k, S.role).block) d.classList.add('nodrop');
+    const l = d.querySelector('.ldl'); if (l) l.innerHTML = who.map((p) => { const h = hoursOn(p, k); return `<span class="lchip ${h + (k === from ? 0 : j.hours) > MAXH ? 'over' : ''}">${p} ${h} of ${MAXH} h</span>`; }).join('');
+  });
+}
+const navH = () => (document.querySelector('.nav')?.offsetHeight || 0);
+function lift(el, x, y) {
+  const id = el.dataset.drag, from = el.dataset.from || null, j = job(id);
+  if (!j) return;
+  if (!canLift(j, from)) { toast(j.lock ? 'Fixed date: spray window or booking. Ask Harnold to move it.' : j.status === 'waiting' ? 'Harnold has to check this job before it can move.' : 'This one is done.'); return; }
+  const r = el.getBoundingClientRect();
+  const g = el.cloneNode(true); g.classList.add('dragghost'); g.classList.remove('lifted'); g.style.width = r.width + 'px'; g.insertAdjacentHTML('beforeend', '<span class="gsub"></span>');
+  document.body.append(g); el.classList.add('lifted'); document.body.classList.add('dragging');
+  if (navigator.vibrate) navigator.vibrate(30);
+  dr = { id, from, j, el, g, dx: x - r.left, dy: y - r.top, x, y, target: null, ref: null, edge: 0, edgeSince: 0, cool: 0 };
+  markDays(j, from);
+  place(x, y); requestAnimationFrame(tickEdge);
+}
+function place(x, y) {
+  dr.x = x; dr.y = y;
+  dr.g.style.left = (x - dr.dx) + 'px'; dr.g.style.top = (y - dr.dy) + 'px';
+  document.querySelectorAll('.dropline').forEach((e) => e.remove());
+  document.querySelectorAll('[data-day].drop').forEach((e) => e.classList.remove('drop'));
+  const under = document.elementFromPoint(x, y); const box = under && under.closest('[data-day]');
+  const sub = dr.g.querySelector('.gsub');
+  dr.target = null; dr.ref = null;
+  if (!box) { sub.className = 'gsub'; sub.textContent = 'Drop on a day'; return; }
+  const k = box.dataset.day; const r = k === dr.from ? { block: null, warns: [] } : check(dr.j, dr.from, k, S.role);
+  if (r.block) { sub.className = 'gsub no'; sub.textContent = r.block; return; }
+  dr.target = k; box.classList.add('drop');
+  const items = [...box.querySelectorAll(':scope > [data-drag]')].filter((e) => e !== dr.el);
+  const ref = items.find((e) => { const b = e.getBoundingClientRect(); return y < b.top + b.height / 2; });
+  dr.ref = ref ? ref.dataset.drag : null;
+  const line = document.createElement('div'); line.className = 'dropline';
+  if (ref) ref.before(line); else if (items.length) items[items.length - 1].after(line); else box.append(line);
+  const pos = (ref ? items.indexOf(ref) : items.length) + 1;
+  sub.className = 'gsub' + (r.warns.length ? ' warn' : '');
+  sub.textContent = `${k === dr.from ? 'Order' : nice(k)}: number ${pos}${r.warns.length ? ' · ' + shortWarn(r.warns) : ''}`;
+}
+function band(text, where) {
+  let b = document.querySelector('.edgeband');
+  if (!text) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.className = 'edgeband'; document.body.append(b); }
+  b.textContent = text; b.style.top = where === 'top' ? getComputedStyle(document.documentElement).getPropertyValue('--hh') : 'auto'; b.style.bottom = where === 'bottom' ? navH() + 'px' : 'auto';
+}
+function tickEdge(t) {
+  if (!dr) return;
+  const top = (document.getElementById('hdr').offsetHeight || 0) + 56, bottom = innerHeight - navH() - 56;
+  const edge = dr.y < top ? -1 : dr.y > bottom ? 1 : 0;
+  if (edge !== dr.edge) { dr.edge = edge; dr.edgeSince = t; }
+  if (!edge) band(null);
+  else {
+    const canScroll = edge > 0 ? innerHeight + scrollY < document.documentElement.scrollHeight - 2 : scrollY > 0;
+    if (canScroll) { scrollBy(0, edge * 14); band(null); place(dr.x, dr.y); dr.edgeSince = t; }
+    else {
+      const firstMon = monday(TODAY); const next = add(S.anchor, edge * 7);
+      const last = isPhone() ? add(next, 13) : add(next, 6);
+      if (edge < 0 && next < firstMon) band('This is the earliest week', 'top');
+      else if (edge > 0 && dr.j.doBy && next > dr.j.doBy) band(`Must be done by ${nice(dr.j.doBy)}`, 'bottom');
+      else if (t > dr.cool) {
+        band(edge < 0 ? 'Keep holding: last week' : 'Keep holding: next week', edge < 0 ? 'top' : 'bottom');
+        if (t - dr.edgeSince > 650) {
+          S.anchor = next; render(); dr.el = document.querySelector(`[data-drag="${dr.id}"][data-from="${dr.from || ''}"]`) || dr.el; if (dr.el) dr.el.classList.add('lifted');
+          markDays(dr.j, dr.from);
+          if (edge > 0) { const f = document.querySelector(`[data-day="${add(next, 7)}"]`) || document.querySelector(`[data-day="${last}"]`); if (f && isPhone()) scrollTo(0, Math.max(0, f.getBoundingClientRect().top + scrollY - innerHeight / 2)); } else scrollTo(0, 0);
+          if (navigator.vibrate) navigator.vibrate(20);
+          dr.cool = t + 900; dr.edgeSince = t + 900; place(dr.x, dr.y);
+        }
+      }
+    }
+  }
+  requestAnimationFrame(tickEdge);
+}
+function drop() {
+  const d = dr; dr = null; band(null);
+  d.g.remove(); document.body.classList.remove('dragging');
+  document.querySelectorAll('.dropline').forEach((e) => e.remove());
+  document.querySelectorAll('.nodrop,.drop').forEach((e) => e.classList.remove('nodrop', 'drop'));
+  justDragged = true; setTimeout(() => { justDragged = false; }, 50);
+  if (!d.target) { render(); return; }
+  const k = d.target; const before = JSON.stringify(S.order[k] || null);
+  const list = sortDay(k, onDay(k)).map((j) => j.id).filter((id) => id !== d.id);
+  const at = d.ref ? list.indexOf(d.ref) : -1; list.splice(at < 0 ? list.length : at, 0, d.id);
+  S.order[k] = list;
+  if (k === d.from) { save(); render(); toast('Order saved', () => { S.order[k] = JSON.parse(before) || undefined; save(); render(); }); return; }
+  tryMove(d.id, d.from, k);
+}
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('[data-drag]'); if (!el || e.button > 0 || e.target.closest('.tick')) return;
+  press = { el, x: e.clientX, y: e.clientY, type: e.pointerType, id: e.pointerId, timer: null };
+  if (e.pointerType !== 'mouse') press.timer = setTimeout(() => { if (press) { lift(press.el, press.x, press.y); press = null; } }, 420);
+});
+document.addEventListener('pointermove', (e) => {
+  if (dr) { e.preventDefault(); place(e.clientX, e.clientY); return; }
+  if (!press) return;
+  const far = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8;
+  if (press.type === 'mouse' && far) { const p = press; press = null; lift(p.el, p.x, p.y); if (dr) place(e.clientX, e.clientY); }
+  else if (far) { clearTimeout(press.timer); press = null; }
+  else { press.x = e.clientX; press.y = e.clientY; }
+}, { passive: false });
+const endPress = () => { if (press) { clearTimeout(press.timer); press = null; } if (dr) drop(); };
+document.addEventListener('pointerup', endPress);
+document.addEventListener('pointercancel', () => { if (press) { clearTimeout(press.timer); press = null; } if (dr) { dr.target = null; drop(); } });
+document.addEventListener('touchmove', (e) => { if (dr) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
+document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('[data-drag]')) e.preventDefault(); });
+document.addEventListener('click', (e) => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
 render();
 }
