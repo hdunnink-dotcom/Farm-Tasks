@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CompactTaskCreate } from './compact-task-create';
+import { TEST_PLACES } from './place-test-data';
 
 afterEach(cleanup);
 
@@ -41,5 +42,17 @@ describe('CompactTaskCreate', () => {
       calendarStart: '2026-09-14',
     })));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('CompactTaskCreate Where', () => {
+  it('saves the picked place with its name and pin', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CompactTaskCreate open onOpenChange={vi.fn()} initialDate="2026-12-17" workers={[]} places={TEST_PLACES} onSave={onSave} onContinue={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Clear the culvert' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a place' }));
+    fireEvent.click(screen.getAllByTestId('place-option-g1')[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ task: 'Clear the culvert', placeIds: ['g1'], location: 'Fern gully', latitude: -41.2, longitude: 172.2 })));
   });
 });

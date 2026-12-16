@@ -19,6 +19,7 @@ import { toast } from '@/hooks/use-toast';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { useMe } from '@/hooks/use-me';
+import { usePlaces } from '@/hooks/use-places';
 import { useWindowWidth } from '@/hooks/use-window-width';
 
 export default function PlanPage() {
@@ -50,6 +51,7 @@ export default function PlanPage() {
   const detailTask = detail ? tasks.find((task) => task.id === detail.taskId) : undefined;
   const editingTask = editingId ? tasks.find((task) => task.id === editingId) : undefined;
   const workers = useWorkers(isHarnold).data ?? [];
+  const places = usePlaces(Boolean(member)).data ?? [];
   const pins = usePins(Boolean(member)).data ?? [];
   const myPin = member ? pins.find((pin) => pin.memberId === member.clerkId) : undefined;
   const needsYou = useNeedsYouCount(isHarnold);
@@ -134,6 +136,7 @@ export default function PlanPage() {
       )}
       <TaskDetailsDialog
         task={detailTask}
+        places={places}
         onClose={() => setDetail(null)}
         isHarnold={isHarnold}
         onToggleStep={toggleStep}
@@ -161,6 +164,7 @@ export default function PlanPage() {
           onSave={async (draft) => { if (editingTask) await offline.saveTask(editingTask, draft); setEditingId(null); }}
           workers={workers}
           canAssign
+          places={places}
         />
       )}
     </PlannerShell>

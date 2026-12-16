@@ -16,6 +16,7 @@ import { failedMutationReason } from '@/lib/failed-mutation';
 import { localAucklandDateKey, calendarStartDayKey, formatAucklandDateTimeInput, formatTaskScheduledDates, parseAucklandDateTimeInput, taskScheduledDateKeys } from '@/lib/task-calendar';
 import { orderCrewPlanTasks } from '@/lib/task-sort';
 import { useMe } from '@/hooks/use-me';
+import { usePlaces } from '@/hooks/use-places';
 import { useWorkers, type Worker } from '@/hooks/use-workers';
 import type { FarmTask, TaskInput } from '@workspace/api-client-react';
 
@@ -502,6 +503,7 @@ function BoardCell({
 export default function CrewPlanPage() {
   const { data: me, isLoading: meLoading, isError: meError } = useMe();
   const { data: workers = [], isLoading: workersLoading, isError: workersError } = useWorkers(me?.isHarnold === true);
+  const places = usePlaces(Boolean(me)).data ?? [];
   
   const { tasks, saveTask, removeTask, online, syncing, retrying, pendingCount, failedMutations, conflicts, resolveConflict, retryMutation, discardMutation, syncNow, ensureTaskSynced, readyForScope, sourceUrl } = useOfflineFieldbook(true, me?.clerkId ?? null);
   const plannerSyncStatus = {
@@ -834,6 +836,7 @@ export default function CrewPlanPage() {
         open={compactDialogOpen} 
         onOpenChange={setCompactDialogOpen} 
         workers={activeWorkers} 
+        places={places}
         initialDate={compactDialogData?.date}
         initialAssigneeIds={compactDialogData?.workerIds}
         onSave={async (draft) => { await saveTask(undefined, draft); }}
@@ -845,6 +848,7 @@ export default function CrewPlanPage() {
 
       <TaskDetailsDialog
         task={detailTaskId ? tasks.find((task) => task.id === detailTaskId) : undefined}
+        places={places}
         onClose={() => setDetailTaskId(null)}
         onEdit={(task) => { setDetailTaskId(null); openEditor(task.id); }}
       />

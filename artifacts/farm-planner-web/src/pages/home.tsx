@@ -33,6 +33,7 @@ import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { MonthlyOverview } from '@/components/monthly-overview';
 import { useMe } from '@/hooks/use-me';
+import { usePlaces } from '@/hooks/use-places';
 import { useWorkers } from '@/hooks/use-workers';
 import { trackEvent } from '@/lib/analytics';
 import { buildTodayFocus } from '@/lib/today-focus';
@@ -104,6 +105,7 @@ export default function HomePage() {
 
   const proposalsQuery = useListAssistantProposals(undefined, { query: { queryKey: [...getListAssistantProposalsQueryKey(), accountScope], enabled: Boolean(accountScope) && isOwner } });
   const pendingTasksQuery = useListPendingFarmTasks({ query: { queryKey: [...getListPendingFarmTasksQueryKey(), accountScope], enabled: Boolean(accountScope) && isHarnold } });
+  const places = usePlaces(Boolean(accountScope)).data ?? [];
   const approveFarmTask = useApproveFarmTask({ mutation: { onSuccess: () => { trackEvent('worker_submission_reviewed', { outcome: 'approved' }); void pendingTasksQuery.refetch(); invalidateAll(); setFeedback('Worker submission approved.'); }, onError: () => setFeedback('Could not approve that submission.') } });
   const rejectFarmTask = useRejectFarmTask({ mutation: { onSuccess: () => { trackEvent('worker_submission_reviewed', { outcome: 'rejected' }); void pendingTasksQuery.refetch(); invalidateAll(); setFeedback('Worker submission rejected.'); }, onError: () => setFeedback('Could not reject that submission.') } });
 
@@ -483,8 +485,8 @@ export default function HomePage() {
         {isOwner && <MonthlyOverview accountScope={accountScope} tasks={tasks} />}
       </div>
 
-      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); }} onSave={handleSave} workers={workers} canAssign={isOwner} />
-      <TaskDetailsDialog task={accountScope ? detailTask : undefined} onClose={() => setDetailTask(undefined)} />
+      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); }} onSave={handleSave} workers={workers} canAssign={isOwner} places={places} />
+      <TaskDetailsDialog task={accountScope ? detailTask : undefined} places={places} onClose={() => setDetailTask(undefined)} />
     </PlannerShell>
   );
 }

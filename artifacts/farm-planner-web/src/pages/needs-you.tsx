@@ -5,6 +5,7 @@ import { approveFarmTask, markTaskMoveSeen, rejectFarmTask, undoTaskMove, update
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useMe } from '@/hooks/use-me';
+import { usePlaces } from '@/hooks/use-places';
 import { UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, useUnseenMoves, useWaitingJobs } from '@/hooks/use-moves';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
@@ -77,6 +78,7 @@ export default function NeedsYouPage() {
   const moves = useUnseenMoves(isHarnold);
   const waiting = useWaitingJobs(isHarnold);
   const workers = useWorkers(isHarnold).data ?? [];
+  const places = usePlaces(isHarnold).data ?? [];
   const queryClient = useQueryClient();
   const [changing, setChanging] = useState<FarmTask | undefined>();
 
@@ -114,6 +116,7 @@ export default function NeedsYouPage() {
           onSave={async (draft) => { await updateFarmTask(changing.id, { ...draft, baseUpdatedAt: changing.updatedAt }); setChanging(undefined); refresh(); }}
           workers={workers}
           canAssign
+          places={places}
         />
       )}
     </PlannerShell>

@@ -8,6 +8,7 @@ import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { getTaskWeekGroups, sortWeekTasks, ALL_GROUPS_IN_ORDER, type WeekGroup } from '@/lib/week-logic';
 import { useMe } from '@/hooks/use-me';
+import { usePlaces } from '@/hooks/use-places';
 import { useWorkers } from '@/hooks/use-workers';
 import { trackEvent } from '@/lib/analytics';
 import { RoutePrintSheet } from '@/components/route-print-sheet';
@@ -24,6 +25,7 @@ export default function WeekPage() {
   const workersQuery = useWorkers(member?.role === 'master');
   const workers = workersQuery.data ?? [];
   const accountScope = member?.clerkId === activeIdentity ? member.clerkId : null;
+  const places = usePlaces(Boolean(accountScope)).data ?? [];
   const offline = useOfflineFieldbook(true, accountScope);
   
   const [selectedWeekStart, setSelectedWeekStart] = useState<Date>(startOfWeek(new Date(), { weekStartsOn: 1 }));
@@ -239,7 +241,7 @@ export default function WeekPage() {
         groups={weekTasksByGroup}
         workerLabel={selectedWorkerLabel}
       />
-      <TaskDetailsDialog task={accountScope ? detailTask : undefined} onClose={() => setDetailTask(undefined)} />
+      <TaskDetailsDialog task={accountScope ? detailTask : undefined} places={places} onClose={() => setDetailTask(undefined)} />
     </PlannerShell>
   );
 }

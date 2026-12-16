@@ -23,6 +23,7 @@ vi.mock('@workspace/api-client-react', () => ({
 }));
 
 import { TaskFormDialog } from './task-form-dialog';
+import { TEST_PLACES } from './place-test-data';
 
 afterEach(() => {
   cleanup();
@@ -419,3 +420,40 @@ describe('TaskFormDialog pick on map', () => {
   });
 });
 
+
+describe('TaskFormDialog planning fields and places', () => {
+  it('does not show do-by, hours, fixed date or weather to workers', () => {
+    render(<TaskFormDialog open onClose={vi.fn()} onSave={vi.fn()} initialDraft={{ task: 'Check traps' }} />);
+    for (const id of ['input-task-do-by', 'input-task-hours', 'input-task-fixed', 'input-task-weather']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('lets Harnold set do-by, hours, fixed date and weather', () => {
+    const onSave = vi.fn();
+    render(<TaskFormDialog open canAssign onClose={vi.fn()} onSave={onSave} initialDraft={{ task: 'Olive foliar' }} />);
+    fireEvent.change(screen.getByTestId('input-task-do-by'), { target: { value: '2026-12-22' } });
+    fireEvent.change(screen.getByTestId('input-task-hours'), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByTestId('input-task-fixed'));
+    fireEvent.change(screen.getByTestId('input-task-weather'), { target: { value: 'evening' } });
+    fireEvent.click(screen.getByTestId('button-save-task'));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ doBy: '2026-12-22', estimatedHours: 1.5, fixedDate: true, weatherNeed: 'evening' }), []);
+  });
+
+  it('clears the hours when Harnold empties the box', () => {
+    const onSave = vi.fn();
+    render(<TaskFormDialog open canAssign onClose={vi.fn()} onSave={onSave} initialDraft={{ task: 'Olive foliar', estimatedHours: 2 }} />);
+    fireEvent.change(screen.getByTestId('input-task-hours'), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('button-save-task'));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ estimatedHours: null }), []);
+  });
+
+  it('picking places sets the ids, the Where text and the pin', () => {
+    const onSave = vi.fn();
+    render(<TaskFormDialog open onClose={vi.fn()} onSave={onSave} initialDraft={{ task: 'Weed' }} places={TEST_PLACES} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a place' }));
+    fireEvent.click(screen.getAllByTestId('place-option-o1')[0]);
+    fireEvent.click(screen.getAllByTestId('place-option-g1')[0]);
+    expect((screen.getByTestId('input-task-location') as HTMLInputElement).value).toBe('Apple block, Fern gully');
+    fireEvent.click(screen.getByTestId('button-save-task'));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ placeIds: ['o1', 'g1'], location: 'Apple block, Fern gully', latitude: -41.3, longitude: 172.3 }), []);
+  });
+});

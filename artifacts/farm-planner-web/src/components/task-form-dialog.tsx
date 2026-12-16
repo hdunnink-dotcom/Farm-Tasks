@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, useMemo } from 'react';
 import { Check, Loader2, Plus, X, Trash2, Paperclip, Camera, FileUp, Crosshair, MapPinned, ExternalLink } from 'lucide-react';
 import { useAuth } from '@clerk/react';
-import { useGetFarmSettings, useRequestFarmAttachmentUpload, useCompleteFarmAttachmentUpload, useDeleteFarmAttachment, getGetFarmSettingsQueryKey, getListFarmTasksQueryKey, type FarmAttachment, type FarmTask, type TaskInput, type TaskRecurrence, type TaskSubtask } from '@workspace/api-client-react';
+import { useGetFarmSettings, useRequestFarmAttachmentUpload, useCompleteFarmAttachmentUpload, useDeleteFarmAttachment, getGetFarmSettingsQueryKey, getListFarmTasksQueryKey, type FarmAttachment, type FarmTask, type Place, type TaskInput, type TaskRecurrence, type TaskSubtask } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { FormField } from './farm-planner';
 import { monthChoices, monthLabel } from '@/lib/task-month';
@@ -13,6 +13,8 @@ import { FarmMap } from '@/components/farm-map';
 import { formatCoordinatePair, parseCoordinatePair } from '@/lib/coordinates';
 import { DEFAULT_FARM_GROUPS } from '@/lib/farm-settings-options';
 import { ScheduledDatePicker } from './scheduled-date-picker';
+import { PlacesField } from './where-section';
+import { readRecentPlaces } from '@/lib/recent-places';
 import {
   Select,
   SelectContent,
@@ -33,6 +35,8 @@ type TaskFormDialogProps = {
   workers?: Array<{ clerkId: string; displayName: string; status: string }>;
   canAssign?: boolean;
   initialDraft?: TaskInput;
+  /** Farm places to pick from in the Where section. */
+  places?: Place[];
 };
 
 const blankDraft: TaskDraft = {
@@ -89,7 +93,7 @@ function taskAssignees(task?: Pick<TaskInput, 'assigneeId' | 'assigneeName' | 'a
   return { ids, names };
 }
 
-export function TaskFormDialog({ open, task, pending = false, error, onClose, onSave, workers = [], canAssign = false, initialDraft }: TaskFormDialogProps) {
+export function TaskFormDialog({ open, task, pending = false, error, onClose, onSave, workers = [], canAssign = false, initialDraft, places = [] }: TaskFormDialogProps) {
   const [draft, setDraft] = useState<TaskDraft>(blankDraft);
   const [subtasksText, setSubtasksText] = useState('');
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
@@ -103,6 +107,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
   const [locationStatus, setLocationStatus] = useState('');
   const [capturingLocation, setCapturingLocation] = useState(false);
   const [pickingOnMap, setPickingOnMap] = useState(false);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
   const [coordinateText, setCoordinateText] = useState('');
   const [calendarError, setCalendarError] = useState('');
   const [linkedDate, setLinkedDate] = useState('');
@@ -155,6 +160,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
       setCoordinateText(formatCoordinatePair(next.latitude, next.longitude));
       setCapturingLocation(false);
       setPickingOnMap(false);
+      setRecentIds(readRecentPlaces());
       setCalendarError('');
       setLinkedDate('');
       setSubmitting(false);
@@ -505,6 +511,26 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
             </FormField>
              <FormField label="Where"><><input list="farm-locations" value={draft.location} onChange={(event) => set('location', event.target.value)} data-testid="input-task-location" placeholder="North orchard" className="field-input" /><datalist id="farm-locations">{locations.map((location) => <option key={location} value={location} />)}</datalist></></FormField>
           </div>
+          {places.length > 0 && (
+            <PlacesField
+              places={places}
+              recentIds={recentIds}
+              disabled={pending}
+              value={{ location: draft.location ?? '', latitude: draft.latitude ?? null, longitude: draft.longitude ?? null, locationCapturedAt: draft.locationCapturedAt ?? null, placeIds: draft.placeIds ?? [] }}
+              onChange={(where) => {
+                setDraft((current) => ({ ...current, location: where.location, placeIds: where.placeIds, latitude: where.latitude, longitude: where.longitude, locationCapturedAt: where.locationCapturedAt }));
+                setCoordinateText(formatCoordinatePair(where.latitude, where.longitude));
+              }}
+            />
+          )}
+          {canAssign && (
+            <div className="grid gap-5 sm:grid-cols-2" data-testid="planning-fields">
+              <FormField label="Do by" hint="Crew can move the job to any day up to this date."><input type="date" value={draft.doBy ?? ''} onChange={(event) => set('doBy', event.target.value)} data-testid="input-task-do-by" className="field-input" /></FormField>
+              <FormField label="Hours" hint="Per person per day."><input type="number" min={0.25} max={24} step={0.25} inputMode="decimal" value={draft.estimatedHours ?? ''} onChange={(event) => set('estimatedHours', event.target.value === '' ? null : Number(event.target.value))} data-testid="input-task-hours" className="field-input" /></FormField>
+              <FormField label="Weather"><select value={draft.weatherNeed ?? ''} onChange={(event) => set('weatherNeed', event.target.value)} data-testid="input-task-weather" className="field-input"><option value="">Any weather</option><option value="dry">Needs dry weather</option><option value="calm">Needs calm weather</option><option value="evening">Evening job</option></select></FormField>
+              <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" checked={Boolean(draft.fixedDate)} onChange={(event) => set('fixedDate', event.target.checked)} data-testid="input-task-fixed" className="size-5" />Fixed date (crew can't move it)</label>
+            </div>
+          )}
           <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted)/.28)] p-4">
             <p className="font-mono text-[10px] uppercase tracking-[.12em] text-[hsl(var(--muted-foreground))]">Field pin</p>
             <p className="mt-1 text-xs leading-5 text-[hsl(var(--muted-foreground))]">Add coordinates from a phone-captured pin or map. The block name above remains separate.</p>

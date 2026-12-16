@@ -63,6 +63,8 @@ vi.mock('@clerk/react', () => ({
   useClerk: () => ({ session: { touch: vi.fn() }, openSignIn: vi.fn() }),
 }));
 
+vi.mock('@/hooks/use-places', () => ({ usePlaces: () => ({ data: [] }) }));
+
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({
     invalidateQueries: vi.fn(),
