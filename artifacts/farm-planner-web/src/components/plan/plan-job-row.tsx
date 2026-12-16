@@ -1,0 +1,32 @@
+import type { FarmTask } from '@workspace/api-client-react';
+import { CloudSun, Lock } from 'lucide-react';
+
+const WEATHER: Record<string, string> = { dry: 'Dry', calm: 'Calm', evening: 'Evening' };
+
+/** One job on a day: its number in the day's order, title, hours and any flags. */
+export function PlanJobRow({ task, order, onOpen }: { task: FarmTask; order: number; onOpen: () => void }) {
+  const waiting = task.reviewStatus === 'pending';
+  const movedBy = task.pendingMove?.movedByName;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-testid={`plan-job-${task.id}`}
+      data-task-id={task.id}
+      className={`flex w-full items-start gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1.5 text-left text-sm shadow-sm hover:border-[hsl(var(--primary))] ${task.done ? 'opacity-60' : ''}`}
+    >
+      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--muted))] font-mono text-[11px] font-semibold" data-testid="plan-order">{order}</span>
+      <span className="min-w-0 flex-1">
+        <span className={`block leading-snug ${task.done ? 'line-through' : ''}`}>{task.task}</span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[hsl(var(--muted-foreground))]">
+          {task.estimatedHours != null && <span>{task.estimatedHours} h</span>}
+          {task.weatherNeed && WEATHER[task.weatherNeed] && <span className="inline-flex items-center gap-0.5"><CloudSun size={11} aria-hidden="true" />{WEATHER[task.weatherNeed]}</span>}
+          {task.fixedDate && <span className="inline-flex items-center gap-0.5"><Lock size={11} aria-hidden="true" />Fixed</span>}
+          {task.doBy && <span>by {Number(task.doBy.slice(8, 10))}/{Number(task.doBy.slice(5, 7))}</span>}
+          {movedBy && <span className="rounded bg-[hsl(42_74%_88%)] px-1 text-[hsl(30_50%_30%)]">Moved by {movedBy}</span>}
+          {waiting && <span className="rounded bg-[hsl(var(--muted))] px-1">Waiting for Harnold</span>}
+        </span>
+      </span>
+    </button>
+  );
+}

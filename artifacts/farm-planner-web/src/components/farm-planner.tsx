@@ -26,6 +26,7 @@ import {
   Maximize2,
   Users,
   Pencil,
+  CalendarRange,
 } from 'lucide-react';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { getListFarmTasksQueryKey, type FarmTask, useListFarmTasks } from '@workspace/api-client-react';
@@ -62,6 +63,7 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
 
   const items = [
     { href: '/', label: 'Today', mobileLabel: 'Today', icon: Sunrise },
+    { href: '/plan', label: 'Plan', mobileLabel: 'Plan', icon: CalendarRange },
     { href: '/week', label: 'Weekly route', mobileLabel: 'Week', icon: Map },
     { href: '/tasks', label: 'All tasks', mobileLabel: 'Tasks', icon: ClipboardList },
     ...(me ? [{ href: '/crew-plan', label: 'Crew plan', mobileLabel: 'Crew', icon: Users, managerOnlyOnDesktop: true }] : []),

@@ -1,0 +1,61 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import type { FarmTask } from '@workspace/api-client-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { addDays, assigneesOf, filterByPerson, planColumns, weekStartOf } from '@/lib/plan-layout';
+import { WeekGrid } from './week-grid';
+import { ToPlanList } from './to-plan-list';
+
+/** Names by member id, taken from the jobs themselves so it works for crew and Harnold alike. */
+export function peopleFrom(tasks: FarmTask[]): Record<string, string> {
+  const people: Record<string, string> = {};
+  for (const task of tasks) {
+    const ids = assigneesOf(task);
+    const names = task.assigneeNames?.length ? task.assigneeNames : task.assigneeName ? [task.assigneeName] : [];
+    ids.forEach((id, index) => { if (names[index]) people[id] = names[index]; });
+  }
+  return people;
+}
+
+export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGrid }: {
+  tasks: FarmTask[];
+  isHarnold: boolean;
+  myId: string;
+  today: string;
+  width: number;
+  onOpen: (task: FarmTask, date?: string) => void;
+  aboveGrid?: ReactNode;
+}) {
+  const thisWeek = weekStartOf(today);
+  const [weekStart, setWeekStart] = useState(thisWeek);
+  const [person, setPerson] = useState(isHarnold ? 'all' : myId);
+  const [showWeekend, setShowWeekend] = useState(false);
+  const people = useMemo(() => peopleFrom(tasks), [tasks]);
+  const shown = useMemo(() => filterByPerson(tasks, person), [tasks, person]);
+  const columns = planColumns(width, showWeekend);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-label="Last week" onClick={() => setWeekStart(addDays(weekStart, -7))} className="rounded-lg border border-[hsl(var(--border))] p-2"><ChevronLeft size={16} /></button>
+        <button type="button" onClick={() => setWeekStart(thisWeek)} disabled={weekStart === thisWeek} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-sm disabled:opacity-50">This week</button>
+        <button type="button" aria-label="Next week" onClick={() => setWeekStart(addDays(weekStart, 7))} className="rounded-lg border border-[hsl(var(--border))] p-2"><ChevronRight size={16} /></button>
+        {isHarnold && (
+          <label className="ml-2 flex items-center gap-2 text-sm">
+            <span>Person</span>
+            <select aria-label="Person" value={person} onChange={(event) => setPerson(event.target.value)} className="rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 py-1.5">
+              <option value="all">Everyone</option>
+              {Object.entries(people).sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="ml-auto flex items-center gap-2 text-sm">
+          <input type="checkbox" aria-label="Show weekend" checked={showWeekend} onChange={(event) => setShowWeekend(event.target.checked)} />
+          Weekend
+        </label>
+      </div>
+      {aboveGrid}
+      <WeekGrid weekStart={weekStart} columns={columns} tasks={shown} people={people} today={today} onOpen={onOpen} />
+      <ToPlanList tasks={shown} onOpen={(task) => onOpen(task)} />
+    </div>
+  );
+}
