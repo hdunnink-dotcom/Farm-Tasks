@@ -477,6 +477,7 @@ router.post("/tasks", async (req, res): Promise<void> => {
         || error.message.includes("Hours must")
         || error.message.includes("Do-by must")
         || error.message.includes("Weather need must")
+        || error.message.includes("at most 10 places")
       )
     ) {
       res.status(400).json({ error: error.message });
@@ -723,6 +724,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         || error.message.includes("Hours must")
         || error.message.includes("Do-by must")
         || error.message.includes("Weather need must")
+        || error.message.includes("at most 10 places")
       )
     ) {
       res.status(400).json({ error: error.message });

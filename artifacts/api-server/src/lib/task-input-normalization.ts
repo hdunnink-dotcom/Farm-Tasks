@@ -12,7 +12,16 @@ type LocationTimestampInput = {
   doBy?: string;
   estimatedHours?: number | null;
   weatherNeed?: TaskWeatherNeed;
+  placeIds?: string[];
 };
+
+/** Places on a job: trimmed, no repeats, in the order picked. */
+function normalizePlaceIds(value: string[] | undefined): string[] | undefined {
+  if (value === undefined) return undefined;
+  const ids = [...new Set(value.map((id) => id.trim()).filter(Boolean))];
+  if (ids.length > 10) throw new Error("A job can have at most 10 places.");
+  return ids;
+}
 
 /** Hours per person per day, to the nearest quarter hour. */
 export function normalizeEstimatedHours(value: number | null | undefined): number | null | undefined {
@@ -98,7 +107,8 @@ function aucklandDateKey(value: string): string {
 export function normalizeSheetTaskInput<T extends object>(
   input: T & LocationTimestampInput,
 ): Omit<T, "locationCapturedAt"> & { locationCapturedAt?: string } {
-  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, doBy, estimatedHours, weatherNeed, ...rest } = input;
+  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, doBy, estimatedHours, weatherNeed, placeIds, ...rest } = input;
+  const canonicalPlaces = normalizePlaceIds(placeIds);
   const canonicalDoBy = normalizeDoBy(doBy);
   const canonicalHours = normalizeEstimatedHours(estimatedHours);
   const canonicalWeather = normalizeWeatherNeed(weatherNeed);
@@ -127,6 +137,7 @@ export function normalizeSheetTaskInput<T extends object>(
     ...(canonicalDoBy === undefined ? {} : { doBy: canonicalDoBy }),
     ...(canonicalHours === undefined ? {} : { estimatedHours: canonicalHours }),
     ...(canonicalWeather === undefined ? {} : { weatherNeed: canonicalWeather }),
+    ...(canonicalPlaces === undefined ? {} : { placeIds: canonicalPlaces }),
     ...(canonicalSchedule === undefined
       ? (canonicalStart === undefined ? {} : { calendarStart: canonicalStart })
       : {

@@ -50,4 +50,6 @@ export interface TaskInput {
   estimatedHours?: number | null;
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;
+  /** @maxItems 50 */
+  placeIds?: string[];
 }

@@ -40,6 +40,8 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // already-encoded responses.
 app.use(compression());
 app.use(cors({ origin: true, credentials: true }));
+// Atlas shape imports are larger than any other request.
+app.use("/api/places/import", express.json({ limit: "10mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(

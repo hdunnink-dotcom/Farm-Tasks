@@ -29,6 +29,13 @@
       "when": 1797440971524,
       "tag": "0003_task_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797441150823,
+      "tag": "0004_places",
+      "breakpoints": true
     }
   ]
 }

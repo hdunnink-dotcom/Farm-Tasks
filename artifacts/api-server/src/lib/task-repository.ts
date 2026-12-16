@@ -20,6 +20,7 @@ export function taskFromRow(row: typeof farmTasks.$inferSelect): SheetTask {
     submittedByName: row.submittedByName, reviewNote: row.reviewNote, reviewedAt: row.reviewedAt,
     doBy: row.doBy ?? "", estimatedHours: row.estimatedHours === null || row.estimatedHours === undefined ? null : Number(row.estimatedHours),
     fixedDate: row.fixedDate ?? false, weatherNeed: (row.weatherNeed ?? "") as SheetTask["weatherNeed"],
+    placeIds: row.placeIds ?? [],
     dayOrder: row.dayOrder ?? {},
   };
 }
@@ -46,7 +47,7 @@ export function taskRowValues(input: TaskInput, id: string, current?: SheetTask)
     reviewStatus: merged.reviewStatus ?? "approved", submittedById: merged.submittedById ?? "", submittedByName: merged.submittedByName ?? "",
     reviewNote: merged.reviewNote ?? "", reviewedAt: merged.reviewedAt ?? "",
     doBy: merged.doBy ?? "", estimatedHours: merged.estimatedHours === null || merged.estimatedHours === undefined ? null : String(merged.estimatedHours),
-    fixedDate: merged.fixedDate ?? false, weatherNeed: merged.weatherNeed ?? "",
+    fixedDate: merged.fixedDate ?? false, weatherNeed: merged.weatherNeed ?? "", placeIds: merged.placeIds ?? [],
     dayOrder: prunedDayOrder(merged.dayOrder, taskDays({ scheduledDates: merged.scheduledDates ?? [], calendarStart: merged.calendarStart ?? "" })),
     updatedAt: new Date(),
   };

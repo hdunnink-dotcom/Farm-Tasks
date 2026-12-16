@@ -69,6 +69,8 @@ export interface FarmTask {
   /** Spray windows and bookings. Workers cannot move these. */
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;
+  /** Places from the farm places list, in the order picked. */
+  placeIds?: string[];
   /** Position of the job on each of its days (1 is first), keyed by Pacific/Auckland date. */
   dayOrder?: FarmTaskDayOrder;
   /** The newest worker move Harnold has not seen or undone yet. */

@@ -46,6 +46,8 @@ export const farmTasks = pgTable("farm_tasks", {
   /** "", "dry", "calm" or "evening". */
   weatherNeed: text("weather_need").notNull().default(""),
   /** Position of the job on each of its days, keyed by Auckland date. Shared by the team. */
+  /** Places from the farm places list, in the order picked. */
+  placeIds: jsonb("place_ids").$type<string[]>().notNull().default([]),
   dayOrder: jsonb("day_order").$type<Record<string, number>>().notNull().default({}),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

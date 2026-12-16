@@ -65,3 +65,11 @@ describe("day order", () => {
       .toEqual({ "2026-12-18": 1 });
   });
 });
+
+describe("place ids", () => {
+  it("reads and writes the places on a job", () => {
+    expect(taskFromRow(row({ placeIds: ["p1"] })).placeIds).toEqual(["p1"]);
+    expect(taskFromRow(row({ placeIds: undefined })).placeIds).toEqual([]);
+    expect(taskRowValues({ task: "x", placeIds: ["p2"] }, "id1").placeIds).toEqual(["p2"]);
+  });
+});

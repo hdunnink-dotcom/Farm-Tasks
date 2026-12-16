@@ -131,6 +131,8 @@ export type SheetTask = {
   /** Spray windows and bookings that workers cannot move. */
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;
+  /** Places from the farm places list. */
+  placeIds?: string[];
   /** Position on each day, keyed by Auckland date. */
   dayOrder?: Record<string, number>;
 };

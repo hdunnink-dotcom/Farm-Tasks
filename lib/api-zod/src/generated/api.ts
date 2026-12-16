@@ -83,6 +83,7 @@ export const ListFarmTasksResponse = zod.object({
   "estimatedHours": zod.number().min(listFarmTasksResponseTasksItemEstimatedHoursMin).max(listFarmTasksResponseTasksItemEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -112,6 +113,8 @@ export const createFarmTaskBodyAssigneeNamesMax = 100;
 
 export const createFarmTaskBodyScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const createFarmTaskBodyScheduledDatesMax = 366;
+
+export const createFarmTaskBodyPlaceIdsMax = 50;
 
 
 
@@ -145,7 +148,8 @@ export const CreateFarmTaskBody = zod.object({
   "doBy": zod.string().optional().describe('YYYY-MM-DD or empty. Checked by the server so the error reads plainly.'),
   "estimatedHours": zod.number().nullish().describe('Rounded to 0.25. The server accepts 0.25 to 24.'),
   "fixedDate": zod.boolean().optional(),
-  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional()
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).max(createFarmTaskBodyPlaceIdsMax).optional()
 })
 
 export const createFarmTaskResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
@@ -206,6 +210,7 @@ export const CreateFarmTaskResponse = zod.object({
   "estimatedHours": zod.number().min(createFarmTaskResponseEstimatedHoursMin).max(createFarmTaskResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -307,6 +312,8 @@ export const updateFarmTaskBodyOneAssigneeNamesMax = 100;
 export const updateFarmTaskBodyOneScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const updateFarmTaskBodyOneScheduledDatesMax = 366;
 
+export const updateFarmTaskBodyOnePlaceIdsMax = 50;
+
 
 
 export const UpdateFarmTaskBody = zod.object({
@@ -339,7 +346,8 @@ export const UpdateFarmTaskBody = zod.object({
   "doBy": zod.string().optional().describe('YYYY-MM-DD or empty. Checked by the server so the error reads plainly.'),
   "estimatedHours": zod.number().nullish().describe('Rounded to 0.25. The server accepts 0.25 to 24.'),
   "fixedDate": zod.boolean().optional(),
-  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional()
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).max(updateFarmTaskBodyOnePlaceIdsMax).optional()
 }).and(zod.object({
   "baseUpdatedAt": zod.coerce.date().optional(),
   "clientOperationId": zod.string().optional(),
@@ -404,6 +412,7 @@ export const UpdateFarmTaskResponse = zod.object({
   "estimatedHours": zod.number().min(updateFarmTaskResponseEstimatedHoursMin).max(updateFarmTaskResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -510,6 +519,7 @@ export const ListPendingFarmTasksResponse = zod.object({
   "estimatedHours": zod.number().min(listPendingFarmTasksResponseTasksItemEstimatedHoursMin).max(listPendingFarmTasksResponseTasksItemEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -656,6 +666,7 @@ export const UndoTaskMoveResponse = zod.object({
   "estimatedHours": zod.number().min(undoTaskMoveResponseEstimatedHoursMin).max(undoTaskMoveResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -709,6 +720,123 @@ export const PinMyTaskResponse = zod.object({
  * @summary Take off my pin
  */
 export const UnpinMyTaskResponse = zod.void()
+
+
+/**
+ * @summary The farm places list
+ */
+export const ListPlacesQueryParams = zod.object({
+  "all": zod.coerce.string().optional().describe('Set to true to include hidden places (Harnold only).')
+})
+
+export const ListPlacesResponseItem = zod.object({
+  "id": zod.string(),
+  "group": zod.string(),
+  "subgroup": zod.string(),
+  "name": zod.string(),
+  "geometry": zod.record(zod.string(), zod.unknown()).nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "hidden": zod.boolean(),
+  "hiddenReason": zod.string(),
+  "source": zod.enum(['atlas', 'manual']),
+  "atlasRef": zod.string()
+})
+export const ListPlacesResponse = zod.array(ListPlacesResponseItem)
+
+
+/**
+ * @summary Add a place by hand (Harnold)
+ */
+export const CreatePlaceBody = zod.object({
+  "atlasRef": zod.string().optional(),
+  "name": zod.string(),
+  "group": zod.string(),
+  "subgroup": zod.string().optional(),
+  "geometry": zod.record(zod.string(), zod.unknown()).nullish(),
+  "latitude": zod.number().nullish(),
+  "longitude": zod.number().nullish()
+})
+
+export const CreatePlaceResponse = zod.object({
+  "id": zod.string(),
+  "group": zod.string(),
+  "subgroup": zod.string(),
+  "name": zod.string(),
+  "geometry": zod.record(zod.string(), zod.unknown()).nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "hidden": zod.boolean(),
+  "hiddenReason": zod.string(),
+  "source": zod.enum(['atlas', 'manual']),
+  "atlasRef": zod.string()
+})
+
+
+/**
+ * @summary Rename, move or hide a place (Harnold)
+ */
+export const UpdatePlaceParams = zod.object({
+  "placeId": zod.coerce.string()
+})
+
+export const UpdatePlaceBody = zod.object({
+  "name": zod.string().optional(),
+  "group": zod.string().optional(),
+  "subgroup": zod.string().optional(),
+  "hidden": zod.boolean().optional(),
+  "latitude": zod.number().nullish(),
+  "longitude": zod.number().nullish()
+})
+
+export const UpdatePlaceResponse = zod.object({
+  "id": zod.string(),
+  "group": zod.string(),
+  "subgroup": zod.string(),
+  "name": zod.string(),
+  "geometry": zod.record(zod.string(), zod.unknown()).nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "hidden": zod.boolean(),
+  "hiddenReason": zod.string(),
+  "source": zod.enum(['atlas', 'manual']),
+  "atlasRef": zod.string()
+})
+
+
+/**
+ * @summary Load places from Atlas. Shows the changes unless dryRun is "false" (Harnold).
+ */
+export const ImportPlacesQueryParams = zod.object({
+  "dryRun": zod.coerce.string().optional()
+})
+
+export const importPlacesBodyPlacesMax = 2000;
+
+
+
+export const ImportPlacesBody = zod.object({
+  "places": zod.array(zod.object({
+  "atlasRef": zod.string().optional(),
+  "name": zod.string(),
+  "group": zod.string(),
+  "subgroup": zod.string().optional(),
+  "geometry": zod.record(zod.string(), zod.unknown()).nullish(),
+  "latitude": zod.number().nullish(),
+  "longitude": zod.number().nullish()
+})).max(importPlacesBodyPlacesMax)
+})
+
+export const ImportPlacesResponse = zod.object({
+  "saved": zod.boolean(),
+  "added": zod.array(zod.string()),
+  "renamed": zod.array(zod.string()),
+  "restored": zod.array(zod.string()),
+  "updated": zod.array(zod.string()),
+  "hidden": zod.array(zod.string()),
+  "unchanged": zod.array(zod.string()),
+  "linkedJobs": zod.number()
+})
 
 
 /**
@@ -784,6 +912,7 @@ export const ApproveFarmTaskResponse = zod.object({
   "estimatedHours": zod.number().min(approveFarmTaskResponseEstimatedHoursMin).max(approveFarmTaskResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -873,6 +1002,7 @@ export const RejectFarmTaskResponse = zod.object({
   "estimatedHours": zod.number().min(rejectFarmTaskResponseEstimatedHoursMin).max(rejectFarmTaskResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),

@@ -155,6 +155,8 @@ export interface FarmTask {
   /** Spray windows and bookings. Workers cannot move these. */
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;
+  /** Places from the farm places list, in the order picked. */
+  placeIds?: string[];
   /** Position of the job on each of its days (1 is first), keyed by Pacific/Auckland date. */
   dayOrder?: FarmTaskDayOrder;
   /** The newest worker move Harnold has not seen or undone yet. */
@@ -210,6 +212,69 @@ export interface TaskInput {
   estimatedHours?: number | null;
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;
+  /** @maxItems 50 */
+  placeIds?: string[];
+}
+
+export type PlaceGeometry = { [key: string]: unknown } | null;
+
+export type PlaceSource = typeof PlaceSource[keyof typeof PlaceSource];
+
+
+export const PlaceSource = {
+  atlas: 'atlas',
+  manual: 'manual',
+} as const;
+
+export interface Place {
+  id: string;
+  group: string;
+  subgroup: string;
+  name: string;
+  geometry: PlaceGeometry;
+  latitude: number | null;
+  longitude: number | null;
+  hidden: boolean;
+  hiddenReason: string;
+  source: PlaceSource;
+  atlasRef: string;
+}
+
+export type PlaceInputGeometry = { [key: string]: unknown } | null;
+
+export interface PlaceInput {
+  atlasRef?: string;
+  name: string;
+  group: string;
+  subgroup?: string;
+  geometry?: PlaceInputGeometry;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface PlaceUpdate {
+  name?: string;
+  group?: string;
+  subgroup?: string;
+  hidden?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface PlaceImport {
+  /** @maxItems 2000 */
+  places: PlaceInput[];
+}
+
+export interface PlaceImportResult {
+  saved: boolean;
+  added: string[];
+  renamed: string[];
+  restored: string[];
+  updated: string[];
+  hidden: string[];
+  unchanged: string[];
+  linkedJobs: number;
 }
 
 export interface PinInput {
@@ -875,6 +940,17 @@ month: string;
 
 export type ListTaskMovesParams = {
 unseen?: boolean;
+};
+
+export type ListPlacesParams = {
+/**
+ * Set to true to include hidden places (Harnold only).
+ */
+all?: string;
+};
+
+export type ImportPlacesParams = {
+dryRun?: string;
 };
 
 export type ListAssistantProposalsParams = {

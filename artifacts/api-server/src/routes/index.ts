@@ -10,6 +10,7 @@ import farmSettingsRouter from "./farm-settings";
 import weatherRouter from "./weather";
 import mapConfigRouter from "./map-config";
 import pinsRouter from "./pins";
+import placesRouter from "./places";
 import googleConnectionRouter from "./google-connection";
 import internalRouter from "./internal";
 
@@ -26,6 +27,7 @@ router.use(farmSettingsRouter);
 router.use(weatherRouter);
 router.use(mapConfigRouter);
 router.use(pinsRouter);
+router.use(placesRouter);
 router.use(googleConnectionRouter);
 router.use(internalRouter);
 

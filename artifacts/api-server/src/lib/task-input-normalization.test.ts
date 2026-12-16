@@ -119,3 +119,18 @@ describe("planner fields", () => {
       .toThrow("Weather need must be dry, calm, evening or none.");
   });
 });
+
+describe("place ids", () => {
+  it("drops blanks and repeats and keeps the order picked", () => {
+    expect(normalizeSheetTaskInput({ task: "x", placeIds: [" p2 ", "p1", "p2", ""] }).placeIds).toEqual(["p2", "p1"]);
+  });
+
+  it("allows at most 10 places on a job", () => {
+    const placeIds = Array.from({ length: 11 }, (_, index) => `p${index}`);
+    expect(() => normalizeSheetTaskInput({ task: "x", placeIds })).toThrow("A job can have at most 10 places.");
+  });
+
+  it("leaves place ids out when not sent", () => {
+    expect("placeIds" in normalizeSheetTaskInput({ task: "x" })).toBe(false);
+  });
+});

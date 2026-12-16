@@ -266,6 +266,82 @@ paths:
       responses:
         "204":
           description: Unpinned
+  /places:
+    get:
+      operationId: listPlaces
+      tags: [places]
+      summary: The farm places list
+      parameters:
+        - in: query
+          name: all
+          required: false
+          schema: { type: string }
+          description: Set to true to include hidden places (Harnold only).
+      responses:
+        "200":
+          description: Places
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Place" }
+    post:
+      operationId: createPlace
+      tags: [places]
+      summary: Add a place by hand (Harnold)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlaceInput" }
+      responses:
+        "201":
+          description: The new place
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Place" }
+  /places/{placeId}:
+    patch:
+      operationId: updatePlace
+      tags: [places]
+      summary: Rename, move or hide a place (Harnold)
+      parameters:
+        - in: path
+          name: placeId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlaceUpdate" }
+      responses:
+        "200":
+          description: The place
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Place" }
+  /places/import:
+    post:
+      operationId: importPlaces
+      tags: [places]
+      summary: Load places from Atlas. Shows the changes unless dryRun is "false" (Harnold).
+      parameters:
+        - in: query
+          name: dryRun
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlaceImport" }
+      responses:
+        "200":
+          description: What changed, or would change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaceImportResult" }
   /tasks/{taskId}/approve:
     post:
       operationId: approveFarmTask
@@ -790,6 +866,10 @@ components:
           description: Spray windows and bookings. Workers cannot move these.
         weatherNeed:
           $ref: "#/components/schemas/TaskWeatherNeed"
+        placeIds:
+          type: array
+          items: { type: string }
+          description: Places from the farm places list, in the order picked.
         dayOrder:
           type: object
           additionalProperties: { type: number }
@@ -853,6 +933,10 @@ components:
           type: boolean
         weatherNeed:
           $ref: "#/components/schemas/TaskWeatherNeed"
+        placeIds:
+          type: array
+          maxItems: 50
+          items: { type: string }
       required: [task]
     TaskDoBy:
       type: string
@@ -879,6 +963,67 @@ components:
         seenAt: { type: string, format: date-time, nullable: true }
         undoneAt: { type: string, format: date-time, nullable: true }
       required: [id, taskId, taskTitle, movedById, movedByName, fromDates, toDates, createdAt, seenAt, undoneAt]
+    Place:
+      type: object
+      properties:
+        id: { type: string }
+        group: { type: string }
+        subgroup: { type: string }
+        name: { type: string }
+        geometry:
+          type: object
+          nullable: true
+          additionalProperties: true
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        hidden: { type: boolean }
+        hiddenReason: { type: string }
+        source: { type: string, enum: [atlas, manual] }
+        atlasRef: { type: string }
+      required: [id, group, subgroup, name, geometry, latitude, longitude, hidden, hiddenReason, source, atlasRef]
+    PlaceInput:
+      type: object
+      properties:
+        atlasRef: { type: string }
+        name: { type: string }
+        group: { type: string }
+        subgroup: { type: string }
+        geometry:
+          type: object
+          nullable: true
+          additionalProperties: true
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+      required: [name, group]
+    PlaceUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        group: { type: string }
+        subgroup: { type: string }
+        hidden: { type: boolean }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+    PlaceImport:
+      type: object
+      properties:
+        places:
+          type: array
+          maxItems: 2000
+          items: { $ref: "#/components/schemas/PlaceInput" }
+      required: [places]
+    PlaceImportResult:
+      type: object
+      properties:
+        saved: { type: boolean }
+        added: { type: array, items: { type: string } }
+        renamed: { type: array, items: { type: string } }
+        restored: { type: array, items: { type: string } }
+        updated: { type: array, items: { type: string } }
+        hidden: { type: array, items: { type: string } }
+        unchanged: { type: array, items: { type: string } }
+        linkedJobs: { type: number }
+      required: [saved, added, renamed, restored, updated, hidden, unchanged, linkedJobs]
     PinInput:
       type: object
       properties:

@@ -45,12 +45,19 @@ import type {
   FarmTask,
   GetFarmMonthlySummaryParams,
   HealthStatus,
+  ImportPlacesParams,
   ListAssistantProposalsParams,
   ListFarmTasksParams,
+  ListPlacesParams,
   ListTaskMovesParams,
   MonthlyTaskSummary,
   PendingTaskList,
   PinInput,
+  Place,
+  PlaceImport,
+  PlaceImportResult,
+  PlaceInput,
+  PlaceUpdate,
   TaskInput,
   TaskList,
   TaskMove,
@@ -1216,6 +1223,312 @@ export const useUnpinMyTask = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUnpinMyTaskMutationOptions(options));
+    }
+
+export const getListPlacesUrl = (params?: ListPlacesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/places?${stringifiedParams}` : `/api/places`
+}
+
+/**
+ * @summary The farm places list
+ */
+export const listPlaces = async (params?: ListPlacesParams, options?: Parameters<typeof customFetch>[1]): Promise<Place[]> => {
+
+  return customFetch<Place[]>(getListPlacesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPlacesQueryKey = (params?: ListPlacesParams,) => {
+    return [
+    `/api/places`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPlacesQueryOptions = <TData = Awaited<ReturnType<typeof listPlaces>>, TError = ErrorType<unknown>>(params?: ListPlacesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlaces>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlacesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlaces>>> = ({ signal }) => listPlaces(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlaces>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPlacesQueryResult = NonNullable<Awaited<ReturnType<typeof listPlaces>>>
+export type ListPlacesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The farm places list
+ */
+
+export function useListPlaces<TData = Awaited<ReturnType<typeof listPlaces>>, TError = ErrorType<unknown>>(
+ params?: ListPlacesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlaces>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPlacesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreatePlaceUrl = () => {
+
+
+
+
+  return `/api/places`
+}
+
+/**
+ * @summary Add a place by hand (Harnold)
+ */
+export const createPlace = async (placeInput: PlaceInput, options?: Parameters<typeof customFetch>[1]): Promise<Place> => {
+
+  return customFetch<Place>(getCreatePlaceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(placeInput)
+  }
+);}
+
+
+
+
+
+export const getCreatePlaceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlace>>, TError,{data: BodyType<PlaceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPlace>>, TError,{data: BodyType<PlaceInput>}, TContext> => {
+
+const mutationKey = ['createPlace'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPlace>>, {data: BodyType<PlaceInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPlace(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePlaceMutationResult = NonNullable<Awaited<ReturnType<typeof createPlace>>>
+    export type CreatePlaceMutationBody = BodyType<PlaceInput>
+    export type CreatePlaceMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add a place by hand (Harnold)
+ */
+export const useCreatePlace = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlace>>, TError,{data: BodyType<PlaceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPlace>>,
+        TError,
+        {data: BodyType<PlaceInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePlaceMutationOptions(options));
+    }
+
+export const getUpdatePlaceUrl = (placeId: string,) => {
+
+
+
+
+  return `/api/places/${placeId}`
+}
+
+/**
+ * @summary Rename, move or hide a place (Harnold)
+ */
+export const updatePlace = async (placeId: string,
+    placeUpdate: PlaceUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Place> => {
+
+  return customFetch<Place>(getUpdatePlaceUrl(placeId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(placeUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdatePlaceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlace>>, TError,{placeId: string;data: BodyType<PlaceUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlace>>, TError,{placeId: string;data: BodyType<PlaceUpdate>}, TContext> => {
+
+const mutationKey = ['updatePlace'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlace>>, {placeId: string;data: BodyType<PlaceUpdate>}> = (props) => {
+          const {placeId,data} = props ?? {};
+
+          return  updatePlace(placeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePlaceMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlace>>>
+    export type UpdatePlaceMutationBody = BodyType<PlaceUpdate>
+    export type UpdatePlaceMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Rename, move or hide a place (Harnold)
+ */
+export const useUpdatePlace = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlace>>, TError,{placeId: string;data: BodyType<PlaceUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePlace>>,
+        TError,
+        {placeId: string;data: BodyType<PlaceUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdatePlaceMutationOptions(options));
+    }
+
+export const getImportPlacesUrl = (params?: ImportPlacesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/places/import?${stringifiedParams}` : `/api/places/import`
+}
+
+/**
+ * @summary Load places from Atlas. Shows the changes unless dryRun is "false" (Harnold).
+ */
+export const importPlaces = async (placeImport: PlaceImport,
+    params?: ImportPlacesParams, options?: Parameters<typeof customFetch>[1]): Promise<PlaceImportResult> => {
+
+  return customFetch<PlaceImportResult>(getImportPlacesUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(placeImport)
+  }
+);}
+
+
+
+
+
+export const getImportPlacesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importPlaces>>, TError,{data: BodyType<PlaceImport>;params?: ImportPlacesParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importPlaces>>, TError,{data: BodyType<PlaceImport>;params?: ImportPlacesParams}, TContext> => {
+
+const mutationKey = ['importPlaces'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importPlaces>>, {data: BodyType<PlaceImport>;params?: ImportPlacesParams}> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  importPlaces(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportPlacesMutationResult = NonNullable<Awaited<ReturnType<typeof importPlaces>>>
+    export type ImportPlacesMutationBody = BodyType<PlaceImport>
+    export type ImportPlacesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Load places from Atlas. Shows the changes unless dryRun is "false" (Harnold).
+ */
+export const useImportPlaces = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importPlaces>>, TError,{data: BodyType<PlaceImport>;params?: ImportPlacesParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importPlaces>>,
+        TError,
+        {data: BodyType<PlaceImport>;params?: ImportPlacesParams},
+        TContext
+      > => {
+      return useMutation(getImportPlacesMutationOptions(options));
     }
 
 export const getApproveFarmTaskUrl = (taskId: string,) => {
