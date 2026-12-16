@@ -728,7 +728,9 @@ function tickEdge(t) {
   if (!edge) band(null);
   else {
     const canScroll = edge > 0 ? innerHeight + scrollY < document.documentElement.scrollHeight - 2 : scrollY > 0;
-    if (canScroll) { scrollBy(0, edge * 14); band(null); place(dr.x, dr.y); dr.edgeSince = t; }
+    // Slow near the inner edge of the zone, a bit faster right at the screen edge.
+    const depth = edge > 0 ? Math.min(1, (dr.y - bottom) / 56) : Math.min(1, (top - dr.y) / 56);
+    if (canScroll) { scrollBy(0, edge * Math.round(2 + depth * 5)); band(null); place(dr.x, dr.y); dr.edgeSince = t; }
     else {
       const firstMon = monday(TODAY); const next = add(S.anchor, edge * 7);
       const last = isPhone() ? add(next, 13) : add(next, 6);

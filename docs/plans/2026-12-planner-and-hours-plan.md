@@ -50,7 +50,10 @@ From the test page, which Harnold has tried and liked.
 - Phone opens on "My week". Tapping a job opens a sheet with day buttons and short warnings: rain, full day, extra day, after deadline, fixed date.
 - Phone drag (decided 17 Dec): long press a job, it lifts with a short buzz and can be dragged to another day.
   - While dragging, every day shows its load bar and jobs, so you can see where there is room. Days you can't use (before today, after the do-by) are greyed out.
+  - The lifted job becomes a slim one-line label floating above the finger: job name plus where it lands ("Thu 17, no. 3 · Otto full"). The spot it came from shows faded with a dashed outline.
+  - A labelled gap ("Drop here, no. 2") opens between the jobs where it will land. Top half of a job puts it above, bottom half below. Never on or inside a job. The day being hovered gets a light tint.
   - Hover a day to see its warnings (rain, over 8 h, extra day) before you let go.
+  - Near the top or bottom of the screen the list scrolls slowly (faster the closer to the edge).
   - Hold at the top edge for about half a second to go back a week, at the bottom edge to go forward a week. A band shows "Last week" or "Next week". Never back past this week, never past the do-by.
   - Let go: "Moved to Thu 18. Undo" shows for a few seconds. Harnold is told as with any move.
   - Fixed-date and unchecked jobs don't lift; a short note says why.
