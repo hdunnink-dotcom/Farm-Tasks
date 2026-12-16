@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkWorkerMove, sameDates, type MoveRuleTask } from "./task-move-rules";
+import { checkWorkerMove, sameDates, type MoveRuleTask } from "./move-rules";
 
 const TODAY = "2026-12-16";
 const base: MoveRuleTask = {

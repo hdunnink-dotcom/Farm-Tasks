@@ -79,7 +79,8 @@
     "vite": "catalog:",
     "vitest": "^4.1.11",
     "wouter": "^3.3.5",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@workspace/planner-rules": "workspace:*"
   },
   "dependencies": {
     "@clerk/react": "^6.14.8",
