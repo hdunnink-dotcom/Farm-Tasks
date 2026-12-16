@@ -50,10 +50,12 @@ import type {
   ListTaskMovesParams,
   MonthlyTaskSummary,
   PendingTaskList,
+  PinInput,
   TaskInput,
   TaskList,
   TaskMove,
   TaskMoveList,
+  TaskPin,
   TaskReview,
   TaskSummary,
   TaskUpdate
@@ -995,6 +997,225 @@ export const useUndoTaskMove = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUndoTaskMoveMutationOptions(options));
+    }
+
+export const getListTaskPinsUrl = () => {
+
+
+
+
+  return `/api/pins`
+}
+
+/**
+ * @summary Who is on which job right now
+ */
+export const listTaskPins = async ( options?: Parameters<typeof customFetch>[1]): Promise<TaskPin[]> => {
+
+  return customFetch<TaskPin[]>(getListTaskPinsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTaskPinsQueryKey = () => {
+    return [
+    `/api/pins`
+    ] as const;
+    }
+
+
+export const getListTaskPinsQueryOptions = <TData = Awaited<ReturnType<typeof listTaskPins>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTaskPins>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTaskPinsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTaskPins>>> = ({ signal }) => listTaskPins({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTaskPins>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListTaskPinsQueryResult = NonNullable<Awaited<ReturnType<typeof listTaskPins>>>
+export type ListTaskPinsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Who is on which job right now
+ */
+
+export function useListTaskPins<TData = Awaited<ReturnType<typeof listTaskPins>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTaskPins>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListTaskPinsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPinMyTaskUrl = () => {
+
+
+
+
+  return `/api/pins/me`
+}
+
+/**
+ * @summary Pin "I'm on it" on a job, replacing any earlier pin
+ */
+export const pinMyTask = async (pinInput: PinInput, options?: Parameters<typeof customFetch>[1]): Promise<TaskPin> => {
+
+  return customFetch<TaskPin>(getPinMyTaskUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(pinInput)
+  }
+);}
+
+
+
+
+
+export const getPinMyTaskMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pinMyTask>>, TError,{data: BodyType<PinInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pinMyTask>>, TError,{data: BodyType<PinInput>}, TContext> => {
+
+const mutationKey = ['pinMyTask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pinMyTask>>, {data: BodyType<PinInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  pinMyTask(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PinMyTaskMutationResult = NonNullable<Awaited<ReturnType<typeof pinMyTask>>>
+    export type PinMyTaskMutationBody = BodyType<PinInput>
+    export type PinMyTaskMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Pin "I'm on it" on a job, replacing any earlier pin
+ */
+export const usePinMyTask = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pinMyTask>>, TError,{data: BodyType<PinInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof pinMyTask>>,
+        TError,
+        {data: BodyType<PinInput>},
+        TContext
+      > => {
+      return useMutation(getPinMyTaskMutationOptions(options));
+    }
+
+export const getUnpinMyTaskUrl = () => {
+
+
+
+
+  return `/api/pins/me`
+}
+
+/**
+ * @summary Take off my pin
+ */
+export const unpinMyTask = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getUnpinMyTaskUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnpinMyTaskMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpinMyTask>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unpinMyTask>>, TError,void, TContext> => {
+
+const mutationKey = ['unpinMyTask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unpinMyTask>>, void> = () => {
+
+
+          return  unpinMyTask(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnpinMyTaskMutationResult = NonNullable<Awaited<ReturnType<typeof unpinMyTask>>>
+
+    export type UnpinMyTaskMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Take off my pin
+ */
+export const useUnpinMyTask = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpinMyTask>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unpinMyTask>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getUnpinMyTaskMutationOptions(options));
     }
 
 export const getApproveFarmTaskUrl = (taskId: string,) => {

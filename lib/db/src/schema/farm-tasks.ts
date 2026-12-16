@@ -121,3 +121,10 @@ export const farmTaskStorageState = pgTable("farm_task_storage_state", {
 
 export type FarmTask = typeof farmTasks.$inferSelect;
 export type FarmTaskCompletionEvent = typeof farmTaskCompletionEvents.$inferSelect;
+/** "I'm on it": the one job each person is working on now. Phase 3 clocks hours against it. */
+export const farmTaskPins = pgTable("farm_task_pins", {
+  memberId: text("member_id").primaryKey(),
+  memberName: text("member_name").notNull().default(""),
+  taskId: text("task_id").notNull(),
+  pinnedAt: timestamp("pinned_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("farm_task_pins_task_idx").on(table.taskId)]);

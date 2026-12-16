@@ -230,6 +230,42 @@ paths:
               schema: { $ref: "#/components/schemas/FarmTask" }
         "409":
           description: The job changed after the move, or it was already moved back
+  /pins:
+    get:
+      operationId: listTaskPins
+      tags: [tasks]
+      summary: Who is on which job right now
+      responses:
+        "200":
+          description: One pin per person at most
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TaskPin" }
+  /pins/me:
+    put:
+      operationId: pinMyTask
+      tags: [tasks]
+      summary: Pin "I'm on it" on a job, replacing any earlier pin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PinInput" }
+      responses:
+        "200":
+          description: The pin
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskPin" }
+    delete:
+      operationId: unpinMyTask
+      tags: [tasks]
+      summary: Take off my pin
+      responses:
+        "204":
+          description: Unpinned
   /tasks/{taskId}/approve:
     post:
       operationId: approveFarmTask
@@ -843,6 +879,22 @@ components:
         seenAt: { type: string, format: date-time, nullable: true }
         undoneAt: { type: string, format: date-time, nullable: true }
       required: [id, taskId, taskTitle, movedById, movedByName, fromDates, toDates, createdAt, seenAt, undoneAt]
+    PinInput:
+      type: object
+      properties:
+        taskId: { type: string }
+      required: [taskId]
+    TaskPin:
+      type: object
+      properties:
+        memberId: { type: string }
+        memberName: { type: string }
+        taskId: { type: string }
+        taskTitle: { type: string }
+        pinnedAt: { type: string, format: date-time }
+        stepsDone: { type: number }
+        stepsTotal: { type: number }
+      required: [memberId, memberName, taskId, taskTitle, pinnedAt, stepsDone, stepsTotal]
     DayOrderInput:
       type: object
       properties:

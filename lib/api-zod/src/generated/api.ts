@@ -673,6 +673,45 @@ export const UndoTaskMoveResponse = zod.object({
 
 
 /**
+ * @summary Who is on which job right now
+ */
+export const ListTaskPinsResponseItem = zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "pinnedAt": zod.coerce.date(),
+  "stepsDone": zod.number(),
+  "stepsTotal": zod.number()
+})
+export const ListTaskPinsResponse = zod.array(ListTaskPinsResponseItem)
+
+
+/**
+ * @summary Pin "I'm on it" on a job, replacing any earlier pin
+ */
+export const PinMyTaskBody = zod.object({
+  "taskId": zod.string()
+})
+
+export const PinMyTaskResponse = zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "pinnedAt": zod.coerce.date(),
+  "stepsDone": zod.number(),
+  "stepsTotal": zod.number()
+})
+
+
+/**
+ * @summary Take off my pin
+ */
+export const UnpinMyTaskResponse = zod.void()
+
+
+/**
  * @summary Approve a worker task
  */
 export const ApproveFarmTaskParams = zod.object({

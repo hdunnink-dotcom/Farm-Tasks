@@ -212,6 +212,20 @@ export interface TaskInput {
   weatherNeed?: TaskWeatherNeed;
 }
 
+export interface PinInput {
+  taskId: string;
+}
+
+export interface TaskPin {
+  memberId: string;
+  memberName: string;
+  taskId: string;
+  taskTitle: string;
+  pinnedAt: string;
+  stepsDone: number;
+  stepsTotal: number;
+}
+
 export interface DayOrderInput {
   date: string;
   /** @maxItems 200 */

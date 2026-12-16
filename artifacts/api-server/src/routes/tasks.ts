@@ -48,6 +48,7 @@ import { readMutationReceipt, writeMutationReceipt } from "../lib/task-repositor
 import { checkWorkerMove, sameDates } from "../lib/task-move-rules";
 import { sortDay, taskDays } from "@workspace/planner-rules";
 import { logger } from "../lib/logger";
+import { clearPinsForTask } from "../lib/task-pins";
 
 const AUCKLAND_TIME_ZONE = "Pacific/Auckland";
 
@@ -675,6 +676,12 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     }
     if (!existing.done && task.done) {
       await appendCompletionRecord(completionRecord(task, member, body.data.clientOperationId));
+      try {
+        await clearPinsForTask(task.id);
+      } catch (error) {
+        // Done is saved; a stale pin only lingers until the next pin.
+        req.log.warn({ err: error }, "Could not clear pins for a finished job");
+      }
     }
     if (workerMove) {
       try {
