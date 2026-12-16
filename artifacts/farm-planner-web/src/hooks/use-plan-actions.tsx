@@ -30,18 +30,21 @@ export function usePlanActions({ saveTask, refresh, online }: { saveTask: SaveTa
     }
   }, [saveTask]);
 
-  const moveJob = useCallback(async (task: FarmTask, fromDate: string | null, toDate: string) => {
+  /** True when the move was saved (locally at least). */
+  const moveJob = useCallback(async (task: FarmTask, fromDate: string | null, toDate: string): Promise<boolean> => {
     const previous = taskDays(task);
     const next = movedDates(task, fromDate, toDate);
-    if (sameDates(previous, next)) return;
+    if (sameDates(previous, next)) return false;
     try {
       const moved = await saveTask(task, moveInput(task, next));
       toast({
         title: `Moved to ${dayLabel(toDate)}.`,
         action: <ToastAction altText="Undo the move" onClick={() => void undoMove(moved, previous)}>Undo</ToastAction>,
       });
+      return true;
     } catch (error) {
       toast({ title: serverMessage(error, 'Could not move the job.'), variant: 'destructive' });
+      return false;
     }
   }, [saveTask, undoMove]);
 

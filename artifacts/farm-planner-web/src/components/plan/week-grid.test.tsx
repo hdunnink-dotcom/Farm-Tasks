@@ -61,4 +61,9 @@ describe('WeekGrid', () => {
     render(<WeekGrid weekStart="2026-12-14" columns={planColumns(2400, false)} tasks={[]} people={people} today="2026-12-16" onOpen={vi.fn()} />);
     expect(screen.getByTestId('plan-day-2026-12-25')).toBeTruthy();
   });
+
+  it('stacks the days on a phone', () => {
+    render(<WeekGrid weekStart="2026-12-14" columns={planColumns(390, false)} tasks={[]} people={people} today="2026-12-16" onOpen={vi.fn()} />);
+    expect(screen.getByTestId('plan-week-2026-12-14').getAttribute('data-layout')).toBe('stacked');
+  });
 });

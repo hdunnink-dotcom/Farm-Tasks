@@ -42,8 +42,15 @@ describe('usePlanActions', () => {
 
   it('does nothing when the days do not change', async () => {
     const { actions, saveTask } = setup();
-    await actions.moveJob(testJob('a', { scheduledDates: ['2026-12-17'] }), '2026-12-17', '2026-12-17');
+    expect(await actions.moveJob(testJob('a', { scheduledDates: ['2026-12-17'] }), '2026-12-17', '2026-12-17')).toBe(false);
     expect(saveTask).not.toHaveBeenCalled();
+  });
+
+  it('says whether the move was saved', async () => {
+    const { actions, saveTask } = setup();
+    expect(await actions.moveJob(testJob('a', { scheduledDates: ['2026-12-17'] }), '2026-12-17', '2026-12-18')).toBe(true);
+    saveTask.mockRejectedValueOnce(new Error('nope'));
+    expect(await actions.moveJob(testJob('a', { scheduledDates: ['2026-12-17'] }), '2026-12-17', '2026-12-18')).toBe(false);
   });
 
   it('saves the order of a day and refreshes', async () => {

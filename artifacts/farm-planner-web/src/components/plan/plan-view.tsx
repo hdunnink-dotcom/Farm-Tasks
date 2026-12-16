@@ -1,7 +1,10 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FarmTask } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { addDays, assigneesOf, filterByPerson, planColumns, weekStartOf } from '@/lib/plan-layout';
+import { moveWarnings, sortDay, taskDays } from '@workspace/planner-rules';
+import { addDays, asPlanTask, assigneesOf, filterByPerson, planColumns, weekStartOf } from '@/lib/plan-layout';
+import { usePlanDrag } from '@/hooks/use-plan-drag';
+import { DragLabel } from './drag-label';
 import { WeekGrid } from './week-grid';
 import { ToPlanList } from './to-plan-list';
 
@@ -16,7 +19,7 @@ export function peopleFrom(tasks: FarmTask[]): Record<string, string> {
   return people;
 }
 
-export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGrid }: {
+export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGrid, rainyDays = [], onMove, onReorder, onBlocked }: {
   tasks: FarmTask[];
   isHarnold: boolean;
   myId: string;
@@ -24,6 +27,10 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
   width: number;
   onOpen: (task: FarmTask, date?: string) => void;
   aboveGrid?: ReactNode;
+  rainyDays?: string[];
+  onMove?: (task: FarmTask, from: string | null, to: string, order: string[]) => void;
+  onReorder?: (date: string, order: string[]) => void;
+  onBlocked?: (reason: string) => void;
 }) {
   const thisWeek = weekStartOf(today);
   const [weekStart, setWeekStart] = useState(thisWeek);
@@ -32,6 +39,29 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
   const people = useMemo(() => peopleFrom(tasks), [tasks]);
   const shown = useMemo(() => filterByPerson(tasks, person), [tasks, person]);
   const columns = planColumns(width, showWeekend);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const planTasks = useMemo(() => tasks.map(asPlanTask), [tasks]);
+  const dayIds = useCallback(
+    (date: string) => sortDay(date, shown.filter((task) => task.reviewStatus !== 'rejected' && taskDays(task).includes(date))).map((task) => task.id),
+    [shown],
+  );
+  const warningsFor = useCallback(
+    (task: FarmTask, date: string) => moveWarnings(asPlanTask(task), date, { today, tasks: planTasks, rainyDays, names: people }),
+    [today, planTasks, rainyDays, people],
+  );
+  const { drag, labelRef } = usePlanDrag({
+    containerRef,
+    tasks,
+    isHarnold,
+    today,
+    weekStart,
+    setWeekStart,
+    dayIds,
+    warningsFor,
+    onMove: (task, from, to, order) => onMove?.(task, from, to, order),
+    onReorder: (date, order) => onReorder?.(date, order),
+    onBlocked: (reason) => onBlocked?.(reason),
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -54,8 +84,11 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
         </label>
       </div>
       {aboveGrid}
-      <WeekGrid weekStart={weekStart} columns={columns} tasks={shown} people={people} today={today} onOpen={onOpen} />
-      <ToPlanList tasks={shown} onOpen={(task) => onOpen(task)} />
+      <div ref={containerRef} className="flex flex-col gap-4">
+        <WeekGrid weekStart={weekStart} columns={columns} tasks={shown} people={people} today={today} onOpen={onOpen} liftedId={drag?.taskId} spot={drag?.spot} />
+        <ToPlanList tasks={shown} onOpen={(task) => onOpen(task)} />
+      </div>
+      {drag && <DragLabel drag={drag} labelRef={labelRef} />}
     </div>
   );
 }

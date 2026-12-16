@@ -1,17 +1,19 @@
 import { dayOfWeek, taskDays } from '@workspace/planner-rules';
 
 export type ColumnSize = 'wide' | 'narrow';
-export type PlanColumns = { weeks: 1 | 2; days: { dow: number; size: ColumnSize }[] };
+export type PlanColumns = { weeks: 1 | 2; stacked: boolean; days: { dow: number; size: ColumnSize }[] };
 
 /** Screens this wide and wider show two weeks side by side. */
 export const TWO_WEEK_WIDTH = 2200;
+/** Narrower than this, days stack one under another (phones). */
+export const STACK_WIDTH = 768;
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** Tue to Thu are the crew's days and get the room; Mon and Fri are extra days; the weekend sits behind a toggle. */
 export function planColumns(width: number, showWeekend: boolean): PlanColumns {
   const days: PlanColumns['days'] = [1, 2, 3, 4, 5].map((dow) => ({ dow, size: dow >= 2 && dow <= 4 ? 'wide' : 'narrow' }));
   if (showWeekend) days.push({ dow: 6, size: 'narrow' }, { dow: 0, size: 'narrow' });
-  return { weeks: width >= TWO_WEEK_WIDTH ? 2 : 1, days };
+  return { weeks: width >= TWO_WEEK_WIDTH ? 2 : 1, stacked: width < STACK_WIDTH, days };
 }
 
 export function addDays(date: string, days: number): string {

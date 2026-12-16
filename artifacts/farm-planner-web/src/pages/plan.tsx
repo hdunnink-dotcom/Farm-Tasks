@@ -8,6 +8,7 @@ import { MoveSheet } from '@/components/plan/move-sheet';
 import { FailedChanges } from '@/components/plan/failed-changes';
 import { usePlanActions } from '@/hooks/use-plan-actions';
 import { useRainyDays } from '@/hooks/use-rainy-days';
+import { toast } from '@/hooks/use-toast';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { useMe } from '@/hooks/use-me';
@@ -71,6 +72,17 @@ export default function PlanPage() {
               today={today}
               width={width}
               onOpen={(task, date) => setMoving({ taskId: task.id, fromDate: date ?? null })}
+              rainyDays={rainyDays}
+              onBlocked={(reason) => toast({ title: reason })}
+              onReorder={(date, order) => void actions.reorderDay(date, order)}
+              onMove={async (task, from, to, order) => {
+                if (!(await actions.moveJob(task, from, to))) return;
+                // The new day only knows the job once the move reaches the server.
+                if (order.length > 1) {
+                  await offline.syncNow();
+                  await actions.reorderDay(to, order);
+                }
+              }}
             />
           )}
       </div>

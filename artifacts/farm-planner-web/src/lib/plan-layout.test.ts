@@ -5,6 +5,7 @@ describe('planColumns', () => {
   it('shows Mon to Fri with Tue to Thu wide', () => {
     const layout = planColumns(1400, false);
     expect(layout.weeks).toBe(1);
+    expect(layout.stacked).toBe(false);
     expect(layout.days).toEqual([
       { dow: 1, size: 'narrow' }, { dow: 2, size: 'wide' }, { dow: 3, size: 'wide' }, { dow: 4, size: 'wide' }, { dow: 5, size: 'narrow' },
     ]);
@@ -12,6 +13,11 @@ describe('planColumns', () => {
 
   it('adds the weekend only when asked', () => {
     expect(planColumns(1400, true).days.map((day) => day.dow)).toEqual([1, 2, 3, 4, 5, 6, 0]);
+  });
+
+  it('stacks the days one under another on a phone', () => {
+    expect(planColumns(390, false).stacked).toBe(true);
+    expect(planColumns(1400, false).stacked).toBe(false);
   });
 
   it('shows two weeks on an ultra-wide screen', () => {

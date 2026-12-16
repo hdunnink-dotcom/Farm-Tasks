@@ -15,8 +15,9 @@ export function ToPlanList({ tasks, onOpen }: { tasks: FarmTask[]; onOpen: (task
             type="button"
             data-testid={`to-plan-${task.id}`}
             data-task-id={task.id}
+            data-from=""
             onClick={() => onOpen(task)}
-            className="rounded-lg border border-[hsl(var(--border))] px-2 py-1.5 text-left text-sm hover:border-[hsl(var(--primary))]"
+            className="touch-manipulation select-none rounded-lg border border-[hsl(var(--border))] px-2 py-1.5 text-left text-sm hover:border-[hsl(var(--primary))]"
           >
             <span className="block leading-snug">{task.task}</span>
             <span className="flex gap-2 text-[11px] text-[hsl(var(--muted-foreground))]">

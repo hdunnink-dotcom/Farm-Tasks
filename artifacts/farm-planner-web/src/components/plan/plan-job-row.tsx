@@ -4,7 +4,7 @@ import { CloudSun, Lock } from 'lucide-react';
 const WEATHER: Record<string, string> = { dry: 'Dry', calm: 'Calm', evening: 'Evening' };
 
 /** One job on a day: its number in the day's order, title, hours and any flags. */
-export function PlanJobRow({ task, order, onOpen }: { task: FarmTask; order: number; onOpen: () => void }) {
+export function PlanJobRow({ task, order, from, lifted = false, onOpen }: { task: FarmTask; order: number; from: string; lifted?: boolean; onOpen: () => void }) {
   const waiting = task.reviewStatus === 'pending';
   const movedBy = task.pendingMove?.movedByName;
   return (
@@ -13,7 +13,8 @@ export function PlanJobRow({ task, order, onOpen }: { task: FarmTask; order: num
       onClick={onOpen}
       data-testid={`plan-job-${task.id}`}
       data-task-id={task.id}
-      className={`flex w-full items-start gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 py-1.5 text-left text-sm shadow-sm hover:border-[hsl(var(--primary))] ${task.done ? 'opacity-60' : ''}`}
+      data-from={from}
+      className={`flex w-full touch-manipulation select-none items-start gap-2 rounded-lg border bg-[hsl(var(--card))] px-2 py-1.5 text-left text-sm shadow-sm hover:border-[hsl(var(--primary))] ${lifted ? 'border-dashed border-[hsl(var(--primary))] opacity-40' : 'border-[hsl(var(--border))]'} ${task.done ? 'opacity-60' : ''}`}
     >
       <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--muted))] font-mono text-[11px] font-semibold" data-testid="plan-order">{order}</span>
       <span className="min-w-0 flex-1">
