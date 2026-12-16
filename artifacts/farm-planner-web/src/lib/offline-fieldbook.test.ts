@@ -373,6 +373,38 @@ describe('useOfflineFieldbook', () => {
     expect(result.result.current.tasks[0]).toEqual(expect.objectContaining({ urgency: 'High', updatedAt: savedTask.updatedAt }));
   });
 
+  it('drops a refused move, puts the job back on its day and keeps the server words', async () => {
+    const serverTask = { ...task(), scheduledDates: ['2026-08-20'], calendarStart: '2026-08-20' };
+    listFarmTasks.mockResolvedValue({ tasks: [serverTask], source: 'Database' });
+    setOnline(true);
+    const result = await loadHook();
+    await waitFor(() => expect(result.result.current.serverChecked).toBe(true));
+    await waitFor(() => expect(result.result.current.syncing).toBe(false));
+
+    updateFarmTask.mockRejectedValue({ status: 400, data: { error: 'Pick a day on or before Sat 22.' } });
+    await result.result.current.saveTask(result.result.current.tasks[0], { task: serverTask.task, scheduledDates: ['2026-08-25'], calendarStart: '2026-08-25' });
+
+    await waitFor(() => expect(result.result.current.refusedMoves).toEqual([expect.objectContaining({ taskTitle: 'Check irrigation', message: 'Pick a day on or before Sat 22.' })]));
+    await waitFor(() => expect(result.result.current.pendingCount).toBe(0));
+    expect(result.result.current.failedMutations).toEqual([]);
+    await waitFor(() => expect(result.result.current.tasks[0]).toEqual(expect.objectContaining({ scheduledDates: ['2026-08-20'] })));
+
+    act(() => result.result.current.dismissRefusedMove(result.result.current.refusedMoves[0].id));
+    expect(result.result.current.refusedMoves).toEqual([]);
+  });
+
+  it('still keeps a refused edit that is more than a move for the person to look at', async () => {
+    const serverTask = { ...task(), scheduledDates: ['2026-08-20'], calendarStart: '2026-08-20' };
+    listFarmTasks.mockResolvedValue({ tasks: [serverTask], source: 'Database' });
+    setOnline(true);
+    const result = await loadHook();
+    await waitFor(() => expect(result.result.current.syncing).toBe(false));
+    updateFarmTask.mockRejectedValue({ status: 400, data: { error: 'Nope.' } });
+    await result.result.current.saveTask(result.result.current.tasks[0], { task: serverTask.task, notes: 'New notes' });
+    await waitFor(() => expect(result.result.current.failedMutations).toHaveLength(1));
+    expect(result.result.current.refusedMoves).toEqual([]);
+  });
+
   it('keeps a temporary failure queued with an attempt and retry time', async () => {
     const result = await loadHook();
     await result.result.current.saveTask(undefined, { task: 'Check frost cloth' });

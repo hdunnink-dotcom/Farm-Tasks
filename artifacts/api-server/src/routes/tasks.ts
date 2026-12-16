@@ -381,10 +381,7 @@ router.get("/tasks", async (req, res): Promise<void> => {
 
   try {
     const tasks = await listSheetTasks();
-    const visible = isMaster(member) ? tasks : tasks.filter((task) =>
-      (task.reviewStatus === "approved" && taskAssignedTo(task, member.clerkId))
-      || (task.reviewStatus !== "approved" && task.submittedById === member.clerkId),
-    );
+    const visible = isMaster(member) ? tasks : tasks.filter((task) => workerSees(task, member.clerkId));
     const filtered = query.data.includeDone === false ? visible.filter((task) => !task.done) : visible;
     res.set("Cache-Control", "no-store");
     res.json(ListFarmTasksResponse.parse({
@@ -737,6 +734,12 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
 
 const MOVES_MASTER_ONLY = "Only Harnold can see moves.";
 
+/** Jobs a worker sees: approved jobs given to them, and their own jobs still waiting for Harnold. */
+function workerSees(task: SheetTask, clerkId: string): boolean {
+  return (task.reviewStatus === "approved" && taskAssignedTo(task, clerkId))
+    || (task.reviewStatus !== "approved" && task.submittedById === clerkId);
+}
+
 /**
  * Sets the order jobs are done in on one day. The listed jobs take the spots
  * they already hold, in the new order, so a worker reordering their own jobs
@@ -754,8 +757,8 @@ router.put("/tasks/day-order", async (req, res): Promise<void> => {
   const wanted = [...new Set(body.data.taskIds)];
   try {
     const tasks = await listSheetTasks();
-    const visible = (task: SheetTask) => isMaster(member)
-      || (task.reviewStatus === "approved" && taskAssignedTo(task, member.clerkId));
+    // The same jobs the worker sees in their list, their own waiting ones included.
+    const visible = (task: SheetTask) => isMaster(member) || workerSees(task, member.clerkId);
     const day = sortDay(date, tasks.filter((task) => task.reviewStatus !== "rejected" && taskDays(task).includes(date)));
     const onDay = new Map(day.map((task) => [task.id, task]));
     if (!wanted.length || wanted.some((id) => !onDay.has(id) || !visible(onDay.get(id)!))) {

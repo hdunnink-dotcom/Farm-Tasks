@@ -1,18 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import type { FarmTask } from '@workspace/api-client-react';
 import { aucklandDate } from '@workspace/planner-rules';
 import { ConflictNotice, ErrorState, PageHeader, PlannerShell, RetryPendingChangesButton, SyncNotice, TaskDetailsDialog } from '@/components/farm-planner';
 import { PlanView, peopleFrom, type PlanViewMode } from '@/components/plan/plan-view';
 import { MoveSheet } from '@/components/plan/move-sheet';
-import { FailedChanges } from '@/components/plan/failed-changes';
+import { FailedChanges, RefusedMoves } from '@/components/plan/failed-changes';
 import { PinPanel } from '@/components/plan/pin-panel';
 import { usePins } from '@/hooks/use-pins';
 import { useNeedsYouCount } from '@/hooks/use-moves';
 import { Link, useSearch } from 'wouter';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useWorkers } from '@/hooks/use-workers';
-import { copyInput } from '@/lib/plan-moves';
+import { cardFromDate, copyInput } from '@/lib/plan-moves';
 import { usePlanActions } from '@/hooks/use-plan-actions';
 import { useRainyDays } from '@/hooks/use-rainy-days';
 import { toast } from '@/hooks/use-toast';
@@ -48,7 +48,10 @@ export default function PlanPage() {
   const isHarnold = member?.role === 'master';
   const names = useMemo(() => peopleFrom(tasks), [tasks]);
   const rainyDays = useRainyDays(Boolean(member));
-  const actions = usePlanActions({ saveTask: offline.saveTask, refresh: offline.refresh, online: offline.online });
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
+  const getTask = useCallback((id: string) => tasksRef.current.find((task) => task.id === id), []);
+  const actions = usePlanActions({ saveTask: offline.saveTask, refresh: offline.refresh, online: offline.online, getTask });
   const movingTask = moving ? tasks.find((task) => task.id === moving.taskId) : undefined;
   const detailTask = detail ? tasks.find((task) => task.id === detail.taskId) : undefined;
   const editingTask = editingId ? tasks.find((task) => task.id === editingId) : undefined;
@@ -84,13 +87,14 @@ export default function PlanPage() {
         {isHarnold && needsYou > 0 && (
           <Link href="/needs-you" data-testid="link-needs-you" className="mb-3 inline-flex min-h-11 items-center rounded-xl bg-[hsl(42_74%_88%)] px-3 text-sm font-semibold">Needs you: {needsYou}</Link>
         )}
+        <RefusedMoves moves={offline.refusedMoves ?? []} onDismiss={offline.dismissRefusedMove} />
         <FailedChanges failed={offline.failedMutations ?? []} onDiscard={(id) => void offline.discardMutation(id)} />
         {offline.conflicts?.length ? <ConflictNotice conflicts={offline.conflicts} onResolve={(conflict, choice) => void offline.resolveConflict(conflict, choice)} /> : null}
         {offline.syncError && !tasks.length
           ? <ErrorState onRetry={() => void offline.refresh()} message={offline.syncError} />
           : member && (
             <>
-            <PinPanel pins={pins} tasks={tasks} myId={member.clerkId} isHarnold={isHarnold} onToggleStep={toggleStep} onUnpin={() => void actions.unpin()} onOpen={(task) => setDetail({ taskId: task.id, date: null })} />
+            <PinPanel pins={pins} tasks={tasks} myId={member.clerkId} isHarnold={isHarnold} onToggleStep={toggleStep} onUnpin={() => void actions.unpin()} onOpen={(task) => setDetail({ taskId: task.id, date: cardFromDate(task, today) })} />
             <PlanView
               key={member.clerkId}
               tasks={tasks}
@@ -151,7 +155,7 @@ export default function PlanPage() {
           setDetail(null);
           void offline.saveTask(task, { task: task.task, done: true }).then(() => toast({ title: 'Done.' }), failed('Could not mark the job done.'));
         }}
-        onMove={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? null }); setDetail(null); }}
+        onMove={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? cardFromDate(task, today) }); setDetail(null); }}
         onCopy={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? null, mode: 'copy' }); setDetail(null); }}
         onEdit={(task) => { setDetail(null); setEditingId(task.id); }}
         onDelete={(task) => {

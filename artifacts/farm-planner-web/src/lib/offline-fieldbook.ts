@@ -42,6 +42,25 @@ function refusalMessage(error: unknown): string | undefined {
   return message ? message.slice(0, 240) : undefined;
 }
 
+/** A move the server refused: dropped from the queue so the job goes back, with the server's words. */
+export type RefusedMove = { id: string; taskId: string; taskTitle: string; message: string };
+
+const MOVE_KEYS = new Set(['task', 'scheduledDates', 'calendarStart']);
+
+/** True when a queued update only changes the job's days (a move from the plan). */
+function isMoveOnly(data: unknown): boolean {
+  const keys = Object.keys((data ?? {}) as Record<string, unknown>);
+  return keys.includes('scheduledDates') && keys.every((key) => MOVE_KEYS.has(key));
+}
+
+// Shared by every fieldbook hook for the account, whichever one ran the sync.
+const refusedMoveStore = new Map<string, RefusedMove[]>();
+const refusedMoveListeners = new Set<() => void>();
+function setRefusedMoves(scope: string, update: (current: RefusedMove[]) => RefusedMove[]) {
+  refusedMoveStore.set(scope, update(refusedMoveStore.get(scope) ?? []));
+  refusedMoveListeners.forEach((listener) => listener());
+}
+
 const AUTH_REQUIRED_MESSAGE = 'Your sign-in expired. Renew access to sync pending changes.';
 export type FailedMutation = Pick<QueuedMutation, 'id' | 'kind' | 'taskId' | 'attempts' | 'lastError' | 'serverMessage'> & {
   task?: FarmTask;
@@ -564,6 +583,14 @@ export function useOfflineFieldbook(
   const [authRequired, setAuthRequired] = useState(false);
   const [serverChecked, setServerChecked] = useState(false);
   const [source, setSource] = useState<{ name?: string; url?: string }>({});
+  const [refusedMoves, setRefusedMoveList] = useState<RefusedMove[]>(() => refusedMoveStore.get(scope) ?? []);
+  useEffect(() => {
+    const listener = () => setRefusedMoveList(refusedMoveStore.get(scope) ?? []);
+    listener();
+    refusedMoveListeners.add(listener);
+    return () => { refusedMoveListeners.delete(listener); };
+  }, [scope]);
+  const dismissRefusedMove = useCallback((id: string) => setRefusedMoves(scope, (list) => list.filter((item) => item.id !== id)), [scope]);
   const scopeRef = useRef(scope);
   const foregroundSyncRef = useRef(false);
   const wasAuthReadyRef = useRef(false);
@@ -760,6 +787,16 @@ export function useOfflineFieldbook(
                 mutations: latest.mutations.map((item) => item.id === mutation.id ? { ...item, attempts, nextAttemptAt: Date.now() + Math.min(300000, 2000 * 2 ** attempts), lastError: 'Temporary connection problem' } : item),
               }));
               setRetrying(true);
+              blockedTaskIds.add(mutation.taskId);
+            } else if (mutation.kind === 'update' && isMoveOnly(mutation.data)) {
+              // A refused move is dropped so the job goes back to the server's day.
+              const message = refusalMessage(error) ?? 'The move was not allowed.';
+              const taskTitle = mutation.task?.task ?? current.tasks.find((item) => item.id === mutation.taskId)?.task ?? 'A job';
+              current = await updateState(scope, (latest) => ({
+                ...latest,
+                mutations: latest.mutations.filter((item) => item.id !== mutation.id),
+              }));
+              setRefusedMoves(scope, (list) => [...list, { id: mutation.id, taskId: mutation.taskId, taskTitle, message }]);
               blockedTaskIds.add(mutation.taskId);
             } else {
               const serverMessage = refusalMessage(error);
@@ -1219,5 +1256,7 @@ export function useOfflineFieldbook(
     retryPendingChanges,
     discardMutation,
     resolveConflict,
+    refusedMoves,
+    dismissRefusedMove,
   };
 }

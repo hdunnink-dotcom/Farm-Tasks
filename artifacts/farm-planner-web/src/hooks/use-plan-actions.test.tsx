@@ -13,12 +13,12 @@ vi.mock('@workspace/api-client-react', () => ({
   unpinMyTask: mocks.unpinMyTask,
 }));
 
-function setup(online = true) {
+function setup(online = true, getTask?: (id: string) => unknown) {
   const saveTask = vi.fn(async (task: Record<string, unknown>, data: Record<string, unknown>) => ({ ...task, ...data }));
   const refresh = vi.fn();
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const { result } = renderHook(() => usePlanActions({ saveTask: saveTask as never, refresh, online }), { wrapper });
+  const { result } = renderHook(() => usePlanActions({ saveTask: saveTask as never, refresh, online, getTask: getTask as never }), { wrapper });
   return { actions: result.current, saveTask, refresh };
 }
 
@@ -38,6 +38,16 @@ describe('usePlanActions', () => {
       expect.objectContaining({ scheduledDates: ['2026-12-16', '2026-12-18'] }),
       { task: 'Job a', scheduledDates: ['2026-12-16', '2026-12-17'], calendarStart: '2026-12-16' },
     ));
+  });
+
+  it('undoes from the newest copy of the job, not the one saved at move time', async () => {
+    const synced = testJob('a', { scheduledDates: ['2026-12-18'], updatedAt: '2026-12-16T09:00:05.000Z' });
+    const { actions, saveTask } = setup(true, (id) => (id === 'a' ? synced : undefined));
+    mocks.toast.mockClear();
+    await actions.moveJob(testJob('a', { scheduledDates: ['2026-12-17'] }), '2026-12-17', '2026-12-18');
+    render((mocks.toast.mock.calls[0][0] as { action: ReactElement }).action);
+    fireEvent.click(screen.getByText('Undo'));
+    await vi.waitFor(() => expect(saveTask).toHaveBeenLastCalledWith(synced, expect.objectContaining({ scheduledDates: ['2026-12-17'] })));
   });
 
   it('does nothing when the days do not change', async () => {

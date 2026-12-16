@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { FailedChanges } from './failed-changes';
+import { FailedChanges, RefusedMoves } from './failed-changes';
 import { testJob } from './plan-test-data';
 
 describe('FailedChanges', () => {
@@ -18,5 +18,13 @@ describe('FailedChanges', () => {
   it('shows nothing when all is well', () => {
     const { container } = render(<FailedChanges failed={[]} onDiscard={vi.fn()} />);
     expect(container.textContent).toBe('');
+  });
+
+  it('says a refused move went back, with the server words, and can be dismissed', () => {
+    const onDismiss = vi.fn();
+    render(<RefusedMoves moves={[{ id: 'r1', taskId: 'a', taskTitle: 'Job a', message: 'Pick a day on or before Fri 18.' }]} onDismiss={onDismiss} />);
+    expect(screen.getByRole('alert').textContent).toBe('Job a went back to its day. Pick a day on or before Fri 18.OK');
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(onDismiss).toHaveBeenCalledWith('r1');
   });
 });

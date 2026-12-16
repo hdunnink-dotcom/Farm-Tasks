@@ -194,6 +194,16 @@ describe("PUT /tasks/day-order", () => {
     expect(response.body).toEqual({ date: DAY, taskIds: ["b", "a"] });
   });
 
+  it("lets a worker order a day that holds their own job still waiting for Harnold", async () => {
+    state.requireMember.mockResolvedValue(WORKER);
+    state.tasks = [onDay("a", "otto", { dayOrder: { [DAY]: 1 } }), onDay("p", "otto", { reviewStatus: "pending", submittedById: "otto" })];
+
+    const response = await request("PUT", "/tasks/day-order", { date: DAY, taskIds: ["p", "a"] });
+
+    expect(response.status).toBe(200);
+    expect(state.setDayOrder).toHaveBeenCalledWith(DAY, { p: 1, a: 2 });
+  });
+
   it("refuses jobs that are not on that day or not the worker's", async () => {
     state.requireMember.mockResolvedValue(WORKER);
     for (const taskIds of [["a", "x"], ["a", "c"], ["a", "nope"]]) {

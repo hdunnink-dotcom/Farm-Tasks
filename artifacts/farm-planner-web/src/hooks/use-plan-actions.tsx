@@ -18,7 +18,13 @@ export function serverMessage(error: unknown, fallback: string): string {
 type SaveTask = (task: FarmTask | undefined, data: TaskInput) => Promise<FarmTask>;
 
 /** Moves go through the offline queue; order and pins need a connection. */
-export function usePlanActions({ saveTask, refresh, online }: { saveTask: SaveTask; refresh: () => unknown; online: boolean }) {
+export function usePlanActions({ saveTask, refresh, online, getTask }: {
+  saveTask: SaveTask;
+  refresh: () => unknown;
+  online: boolean;
+  /** The fieldbook's current copy, so Undo is based on what the server last sent. */
+  getTask?: (id: string) => FarmTask | undefined;
+}) {
   const queryClient = useQueryClient();
 
   const undoMove = useCallback(async (task: FarmTask, previousDates: string[]) => {
@@ -39,14 +45,14 @@ export function usePlanActions({ saveTask, refresh, online }: { saveTask: SaveTa
       const moved = await saveTask(task, moveInput(task, next));
       toast({
         title: `Moved to ${dayLabel(toDate)}.`,
-        action: <ToastAction altText="Undo the move" onClick={() => void undoMove(moved, previous)}>Undo</ToastAction>,
+        action: <ToastAction altText="Undo the move" onClick={() => void undoMove(getTask?.(moved.id) ?? moved, previous)}>Undo</ToastAction>,
       });
       return true;
     } catch (error) {
       toast({ title: serverMessage(error, 'Could not move the job.'), variant: 'destructive' });
       return false;
     }
-  }, [saveTask, undoMove]);
+  }, [saveTask, undoMove, getTask]);
 
   const reorderDay = useCallback(async (date: string, taskIds: string[]) => {
     if (!online) {

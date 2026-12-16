@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moveInput, movedDates, rainyDaysFrom, sheetDays } from './plan-moves';
-import { copyInput } from './plan-moves';
+import { cardFromDate, copyInput } from './plan-moves';
 
 describe('movedDates', () => {
   it('moves one day of a linked job and keeps the other', () => {
@@ -56,5 +56,18 @@ describe('copyInput', () => {
     expect(input.subtasks).toEqual([{ id: 's1', title: 'Load trailer', done: false }]);
     expect(input).not.toHaveProperty('dayOrder');
     expect(input).not.toHaveProperty('id');
+  });
+});
+
+describe('moving a job opened without a day', () => {
+  it('moves a one-day job instead of adding a day', () => {
+    expect(movedDates({ scheduledDates: ['2026-12-15'], calendarStart: '2026-12-15' }, null, '2026-12-16')).toEqual(['2026-12-16']);
+  });
+
+  it('picks today when the job is on today, else its first day', () => {
+    const linked = { scheduledDates: ['2026-12-15', '2026-12-17'], calendarStart: '2026-12-15' };
+    expect(cardFromDate(linked, '2026-12-17')).toBe('2026-12-17');
+    expect(cardFromDate(linked, '2026-12-16')).toBe('2026-12-15');
+    expect(cardFromDate({ scheduledDates: [], calendarStart: '' }, '2026-12-16')).toBeNull();
   });
 });

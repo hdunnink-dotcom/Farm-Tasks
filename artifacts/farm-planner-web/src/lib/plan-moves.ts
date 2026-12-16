@@ -8,10 +8,18 @@ export const RAIN_DAY_MM = 2;
 /** The job's days after moving it off `fromDate` (null when it had no day) onto `toDate`. */
 export function movedDates(task: { scheduledDates?: string[]; calendarStart: string }, fromDate: string | null, toDate: string): string[] {
   const current = taskDays(task);
-  const others = current.filter((date) => date !== fromDate);
+  // Opened without a day (pin panel, job card): a one-day job moves off its day.
+  const from = fromDate ?? (current.length === 1 ? current[0] : null);
+  const others = current.filter((date) => date !== from);
   // Dropping onto a day the job already has would drop a day: leave it as it is.
   if (others.includes(toDate)) return current;
   return [...others, toDate].sort();
+}
+
+/** The day a move starts from when the job is opened without one: today if it is on today, else its first day. */
+export function cardFromDate(task: { scheduledDates?: string[]; calendarStart: string }, today: string): string | null {
+  const days = taskDays(task);
+  return days.includes(today) ? today : days[0] ?? null;
 }
 
 /** The update the server needs for a move. */
