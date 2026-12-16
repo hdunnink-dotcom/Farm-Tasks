@@ -94,6 +94,27 @@ The planner screens replace the Week, Crew plan and agenda views only once they 
 - Offline queue, retry, and the "Keep my version / use newer version" conflict notice.
 - Phone app tabs: Home, My week, Tasks with the work map, Plan, Settings; daily plan saved for offline use.
 
+#### Check after Phase 1b (17 Dec)
+
+On the new Plan page now:
+- Task form: the same full form opens from the job card (Harnold), now with farm places, do-by, hours, fixed date and weather.
+- Task card: done, tick steps, edit and delete (Harnold), I'm on it, move, copy to another day.
+- Crew board: move (tap or drag), copy to another day, drag and drop with order.
+- Home: worker submissions to approve (Needs you), today's work (Day view).
+- Offline queue, retry, conflict notice and failed changes.
+- Phone: workers open on My week; Plan has Week, Day and Month.
+
+Still only on the old pages, so Week, Crew plan and the agenda stay for now:
+- Reopen a done job and change priority from the card.
+- Assign people straight from the board (on the Plan page only through Edit).
+- Crew editing their own jobs (Crew plan editor).
+- Daily plan (auto generate) and suggestions to review (Home).
+- Tasks list search and filters (All tasks).
+- Printing: week or month print, route sheet, print to-do.
+- Monthly overview figures (Home). Month view shows job counts per day only.
+- Weather panel with hourly rain and wind. The plan only flags rain days.
+- Settings and the Assistant page are unchanged and stay where they are.
+
 ## Phase 2: the bot as the main way to add jobs
 
 - "+" opens "What needs doing?" with typing or the mic.

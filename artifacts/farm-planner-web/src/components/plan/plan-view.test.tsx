@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { PlanView } from './plan-view';
 import { testJob } from './plan-test-data';
 
@@ -51,5 +51,24 @@ describe('PlanView', () => {
     expect(screen.queryByLabelText('Person')).toBeNull();
     expect(screen.getByTestId('plan-job-otto-job')).toBeTruthy();
     expect(screen.queryByTestId('plan-job-eli-job')).toBeNull();
+  });
+});
+
+describe('PlanView views', () => {
+  afterEach(cleanup);
+
+  it('goes from Month to the Day that was tapped', () => {
+    renderView();
+    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
+    fireEvent.click(screen.getByTestId('month-day-2026-12-17'));
+    expect(screen.getByRole('tab', { name: 'Day' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('day-view').textContent).toContain('Thu 17 Dec');
+    expect(within(screen.getByTestId('day-view')).getByTestId('plan-job-otto-job')).toBeTruthy();
+  });
+
+  it('opens Day on today', () => {
+    renderView();
+    fireEvent.click(screen.getByRole('tab', { name: 'Day' }));
+    expect(screen.getByTestId('day-view').textContent).toContain('Wed 16 Dec');
   });
 });

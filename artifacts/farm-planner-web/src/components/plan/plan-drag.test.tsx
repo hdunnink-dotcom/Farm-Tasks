@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PlanView } from './plan-view';
 import { testJob } from './plan-test-data';
 
@@ -67,5 +67,16 @@ describe('dragging on the plan', () => {
     expect(screen.getByText('Past day')).toBeTruthy();
     pointer('pointerup', document, 40, 40);
     expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it('still drags after going to Day and back to Week', () => {
+    const { onMove } = setup();
+    fireEvent.click(screen.getByRole('tab', { name: 'Day' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
+    pointer('pointerdown', screen.getByTestId('plan-job-a'), 10, 10);
+    hoverDay(FRI);
+    pointer('pointermove', document, 40, 40);
+    pointer('pointerup', document, 40, 40);
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), THU, FRI, ['a']);
   });
 });

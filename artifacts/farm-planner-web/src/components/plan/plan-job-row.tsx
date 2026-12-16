@@ -4,7 +4,7 @@ import { CloudSun, Lock } from 'lucide-react';
 const WEATHER: Record<string, string> = { dry: 'Dry', calm: 'Calm', evening: 'Evening' };
 
 /** One job on a day: its number in the day's order, title, hours and any flags. */
-export function PlanJobRow({ task, order, from, lifted = false, onOpen }: { task: FarmTask; order: number; from: string; lifted?: boolean; onOpen: () => void }) {
+export function PlanJobRow({ task, order, from, lifted = false, pinned = false, onOpen }: { task: FarmTask; order: number; from: string; lifted?: boolean; /** The job I am working on now. */ pinned?: boolean; onOpen: () => void }) {
   const waiting = task.reviewStatus === 'pending';
   const movedBy = task.pendingMove?.movedByName;
   return (
@@ -26,6 +26,7 @@ export function PlanJobRow({ task, order, from, lifted = false, onOpen }: { task
           {task.doBy && <span>by {Number(task.doBy.slice(8, 10))}/{Number(task.doBy.slice(5, 7))}</span>}
           {movedBy && <span className="rounded bg-[hsl(42_74%_88%)] px-1 text-[hsl(30_50%_30%)]">Moved by {movedBy}</span>}
           {waiting && <span className="rounded bg-[hsl(var(--muted))] px-1">Waiting for Harnold</span>}
+          {pinned && <span className="rounded bg-[hsl(var(--primary))] px-1 font-semibold text-[hsl(var(--primary-foreground))]">On it</span>}
         </span>
       </span>
     </button>

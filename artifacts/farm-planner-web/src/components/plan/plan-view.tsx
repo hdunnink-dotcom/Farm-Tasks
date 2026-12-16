@@ -7,6 +7,11 @@ import { usePlanDrag } from '@/hooks/use-plan-drag';
 import { DragLabel } from './drag-label';
 import { WeekGrid } from './week-grid';
 import { ToPlanList } from './to-plan-list';
+import { DayView } from './day-view';
+import { MonthGrid } from './month-grid';
+
+export type PlanViewMode = 'week' | 'day' | 'month';
+const MODES: Array<[PlanViewMode, string]> = [['week', 'Week'], ['day', 'Day'], ['month', 'Month']];
 
 /** Names by member id, taken from the jobs themselves so it works for crew and Harnold alike. */
 export function peopleFrom(tasks: FarmTask[]): Record<string, string> {
@@ -19,7 +24,7 @@ export function peopleFrom(tasks: FarmTask[]): Record<string, string> {
   return people;
 }
 
-export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGrid, rainyDays = [], onMove, onReorder, onBlocked }: {
+export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGrid, rainyDays = [], onMove, onReorder, onBlocked, initialView = 'week', pinnedTaskId }: {
   tasks: FarmTask[];
   isHarnold: boolean;
   myId: string;
@@ -31,11 +36,17 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
   onMove?: (task: FarmTask, from: string | null, to: string, order: string[]) => void;
   onReorder?: (date: string, order: string[]) => void;
   onBlocked?: (reason: string) => void;
+  initialView?: PlanViewMode;
+  /** The job I am on, shown first in the Day view. */
+  pinnedTaskId?: string;
 }) {
   const thisWeek = weekStartOf(today);
   const [weekStart, setWeekStart] = useState(thisWeek);
   const [person, setPerson] = useState(isHarnold ? 'all' : myId);
   const [showWeekend, setShowWeekend] = useState(false);
+  const [view, setView] = useState<PlanViewMode>(initialView);
+  const [day, setDay] = useState(today);
+  const [month, setMonth] = useState(today.slice(0, 7));
   const people = useMemo(() => peopleFrom(tasks), [tasks]);
   const shown = useMemo(() => filterByPerson(tasks, person), [tasks, person]);
   const columns = planColumns(width, showWeekend);
@@ -65,10 +76,17 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
 
   return (
     <div className="flex flex-col gap-4">
+      <div role="tablist" aria-label="Plan view" className="flex w-fit rounded-xl border border-[hsl(var(--border))] p-0.5">
+        {MODES.map(([mode, label]) => (
+          <button key={mode} type="button" role="tab" aria-selected={view === mode} onClick={() => { setView(mode); if (mode === 'day') setDay(today); }} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${view === mode ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : ''}`}>{label}</button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
+        {view === 'week' && <>
         <button type="button" aria-label="Last week" onClick={() => setWeekStart(addDays(weekStart, -7))} className="rounded-lg border border-[hsl(var(--border))] p-2"><ChevronLeft size={16} /></button>
         <button type="button" onClick={() => setWeekStart(thisWeek)} disabled={weekStart === thisWeek} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-sm disabled:opacity-50">This week</button>
         <button type="button" aria-label="Next week" onClick={() => setWeekStart(addDays(weekStart, 7))} className="rounded-lg border border-[hsl(var(--border))] p-2"><ChevronRight size={16} /></button>
+        </>}
         {isHarnold && (
           <label className="ml-2 flex items-center gap-2 text-sm">
             <span>Person</span>
@@ -78,13 +96,18 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
             </select>
           </label>
         )}
-        <label className="ml-auto flex items-center gap-2 text-sm">
-          <input type="checkbox" aria-label="Show weekend" checked={showWeekend} onChange={(event) => setShowWeekend(event.target.checked)} />
-          Weekend
-        </label>
+        {view === 'week' && (
+          <label className="ml-auto flex items-center gap-2 text-sm">
+            <input type="checkbox" aria-label="Show weekend" checked={showWeekend} onChange={(event) => setShowWeekend(event.target.checked)} />
+            Weekend
+          </label>
+        )}
       </div>
       {aboveGrid}
-      <div ref={containerRef} className="flex flex-col gap-4">
+      {view === 'day' && <DayView date={day} tasks={shown} pinnedTaskId={pinnedTaskId} today={today} onOpen={onOpen} onDate={setDay} />}
+      {view === 'month' && <MonthGrid month={month} tasks={shown} today={today} onMonth={setMonth} onPickDay={(date) => { setDay(date); setView('day'); }} />}
+      {/* Stays mounted in Day and Month so the drag listeners stay on it. */}
+      <div ref={containerRef} hidden={view !== 'week'} className="flex flex-col gap-4">
         <WeekGrid weekStart={weekStart} columns={columns} tasks={shown} people={people} today={today} onOpen={onOpen} liftedId={drag?.taskId} spot={drag?.spot} />
         <ToPlanList tasks={shown} onOpen={(task) => onOpen(task)} />
       </div>

@@ -34,6 +34,7 @@ import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { MonthlyOverview } from '@/components/monthly-overview';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
+import { usePhoneStart } from '@/hooks/use-phone-start';
 import { useWorkers } from '@/hooks/use-workers';
 import { trackEvent } from '@/lib/analytics';
 import { buildTodayFocus } from '@/lib/today-focus';
@@ -106,6 +107,7 @@ export default function HomePage() {
   const proposalsQuery = useListAssistantProposals(undefined, { query: { queryKey: [...getListAssistantProposalsQueryKey(), accountScope], enabled: Boolean(accountScope) && isOwner } });
   const pendingTasksQuery = useListPendingFarmTasks({ query: { queryKey: [...getListPendingFarmTasksQueryKey(), accountScope], enabled: Boolean(accountScope) && isHarnold } });
   const places = usePlaces(Boolean(accountScope)).data ?? [];
+  usePhoneStart(accountScope ? member : null);
   const approveFarmTask = useApproveFarmTask({ mutation: { onSuccess: () => { trackEvent('worker_submission_reviewed', { outcome: 'approved' }); void pendingTasksQuery.refetch(); invalidateAll(); setFeedback('Worker submission approved.'); }, onError: () => setFeedback('Could not approve that submission.') } });
   const rejectFarmTask = useRejectFarmTask({ mutation: { onSuccess: () => { trackEvent('worker_submission_reviewed', { outcome: 'rejected' }); void pendingTasksQuery.refetch(); invalidateAll(); setFeedback('Worker submission rejected.'); }, onError: () => setFeedback('Could not reject that submission.') } });
 

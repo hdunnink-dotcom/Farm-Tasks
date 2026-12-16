@@ -3,13 +3,13 @@ import { useAuth } from '@clerk/react';
 import type { FarmTask } from '@workspace/api-client-react';
 import { aucklandDate } from '@workspace/planner-rules';
 import { ConflictNotice, ErrorState, PageHeader, PlannerShell, RetryPendingChangesButton, SyncNotice, TaskDetailsDialog } from '@/components/farm-planner';
-import { PlanView, peopleFrom } from '@/components/plan/plan-view';
+import { PlanView, peopleFrom, type PlanViewMode } from '@/components/plan/plan-view';
 import { MoveSheet } from '@/components/plan/move-sheet';
 import { FailedChanges } from '@/components/plan/failed-changes';
 import { PinPanel } from '@/components/plan/pin-panel';
 import { usePins } from '@/hooks/use-pins';
 import { useNeedsYouCount } from '@/hooks/use-moves';
-import { Link } from 'wouter';
+import { Link, useSearch } from 'wouter';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useWorkers } from '@/hooks/use-workers';
 import { copyInput } from '@/lib/plan-moves';
@@ -31,6 +31,8 @@ export default function PlanPage() {
   const accountScope = member?.clerkId ?? null;
   const offline = useOfflineFieldbook(true, accountScope);
   const width = useWindowWidth();
+  const viewParam = new URLSearchParams(useSearch()).get('view');
+  const initialView: PlanViewMode = viewParam === 'day' || viewParam === 'month' ? viewParam : 'week';
   const [today, setToday] = useState(() => aucklandDate(new Date()));
   const [detail, setDetail] = useState<{ taskId: string; date: string | null } | null>(null);
   const [moving, setMoving] = useState<{ taskId: string; fromDate: string | null; mode?: 'move' | 'copy' } | null>(null);
@@ -97,6 +99,8 @@ export default function PlanPage() {
               today={today}
               width={width}
               onOpen={(task, date) => setMoving({ taskId: task.id, fromDate: date ?? null })}
+              initialView={initialView}
+              pinnedTaskId={myPin?.taskId}
               rainyDays={rainyDays}
               onBlocked={(reason) => toast({ title: reason })}
               onReorder={(date, order) => void actions.reorderDay(date, order)}
