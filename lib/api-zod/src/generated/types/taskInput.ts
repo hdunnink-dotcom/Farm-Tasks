@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TaskCategory } from './taskCategory';
-import type { TaskDoBy } from './taskDoBy';
 import type { TaskInputUrgency } from './taskInputUrgency';
 import type { TaskRecurrence } from './taskRecurrence';
 import type { TaskSubtask } from './taskSubtask';
@@ -45,11 +44,9 @@ export interface TaskInput {
   recurrence?: TaskRecurrence;
   /** @deprecated */
   repeatWeekly?: boolean;
-  doBy?: TaskDoBy;
-  /**
-     * @minimum 0.25
-     * @maximum 24
-     */
+  /** YYYY-MM-DD or empty. Checked by the server so the error reads plainly. */
+  doBy?: string;
+  /** Rounded to 0.25. The server accepts 0.25 to 24. */
   estimatedHours?: number | null;
   fixedDate?: boolean;
   weatherNeed?: TaskWeatherNeed;

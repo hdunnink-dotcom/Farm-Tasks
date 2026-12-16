@@ -2,6 +2,7 @@ import { GoogleConnectors } from "./google-connectors";
 import { withTaskCreationLock } from "./task-idempotency";
 import { normalizeConfiguredTaskCategory } from "./task-categories";
 import { logger } from "./logger";
+import type { TaskWeatherNeed } from "./task-weather";
 import {
   appendAuthoritativeCompletion,
   createAuthoritativeTask,
@@ -131,8 +132,7 @@ export type SheetTask = {
   weatherNeed?: TaskWeatherNeed;
 };
 
-export const TASK_WEATHER_NEEDS = ["", "dry", "calm", "evening"] as const;
-export type TaskWeatherNeed = typeof TASK_WEATHER_NEEDS[number];
+export { TASK_WEATHER_NEEDS, type TaskWeatherNeed } from "./task-weather";
 
 export type CompletionRecord = {
   eventId: string;

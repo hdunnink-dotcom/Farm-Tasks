@@ -86,3 +86,36 @@ describe("partial edits of repeating tasks", () => {
       .toThrow("Weekly tasks require a scheduled calendar start.");
   });
 });
+
+describe("planner fields", () => {
+  it("rounds hours to a quarter and keeps null", () => {
+    expect(normalizeSheetTaskInput({ task: "Mulch", estimatedHours: 2.6 }).estimatedHours).toBe(2.5);
+    expect(normalizeSheetTaskInput({ task: "Mulch", estimatedHours: 0.3 }).estimatedHours).toBe(0.25);
+    expect(normalizeSheetTaskInput({ task: "Mulch", estimatedHours: 24 }).estimatedHours).toBe(24);
+    expect(normalizeSheetTaskInput({ task: "Mulch", estimatedHours: null }).estimatedHours).toBeNull();
+    expect("estimatedHours" in normalizeSheetTaskInput({ task: "Mulch" })).toBe(false);
+  });
+
+  it("refuses hours outside 0.25 to 24", () => {
+    for (const hours of [0, -1, 0.1, 24.5, Number.NaN]) {
+      expect(() => normalizeSheetTaskInput({ task: "Mulch", estimatedHours: hours })).toThrow("Hours must be between 0.25 and 24.");
+    }
+  });
+
+  it("trims the do-by date and allows empty", () => {
+    expect(normalizeSheetTaskInput({ task: "Mulch", doBy: " 2027-02-28 " }).doBy).toBe("2027-02-28");
+    expect(normalizeSheetTaskInput({ task: "Mulch", doBy: "" }).doBy).toBe("");
+  });
+
+  it("refuses a do-by that is not a date", () => {
+    for (const doBy of ["next week", "2027-02-30", "28/02/2027"]) {
+      expect(() => normalizeSheetTaskInput({ task: "Mulch", doBy })).toThrow("Do-by must be a date.");
+    }
+  });
+
+  it("refuses an unknown weather need", () => {
+    expect(normalizeSheetTaskInput({ task: "Spray", weatherNeed: "calm" }).weatherNeed).toBe("calm");
+    expect(() => normalizeSheetTaskInput({ task: "Spray", weatherNeed: "windy" as never }))
+      .toThrow("Weather need must be dry, calm, evening or none.");
+  });
+});

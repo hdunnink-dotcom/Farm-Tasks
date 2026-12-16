@@ -270,6 +270,38 @@ describe("worker moves", () => {
     expect(response.body.scheduledDates).toEqual(["2026-12-22"]);
   });
 
+  it("ignores planner fields a worker sends", async () => {
+    const response = await request("PATCH", "/tasks/mulch", {
+      task: "Job mulch", done: true, fixedDate: true, doBy: "not a date", estimatedHours: 99, weatherNeed: "dry",
+    });
+
+    expect(response.status).toBe(200);
+    const changes = state.updateTask.mock.calls[0]?.[1] as Record<string, unknown>;
+    for (const field of ["fixedDate", "doBy", "estimatedHours", "weatherNeed"]) expect(changes).not.toHaveProperty(field);
+  });
+
+  it("lets Harnold set the planner fields", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+
+    const response = await request("PATCH", "/tasks/mulch", {
+      task: "Job mulch", fixedDate: true, doBy: "2026-12-23", estimatedHours: 3.1, weatherNeed: "dry",
+    });
+
+    expect(response.status).toBe(200);
+    expect(state.updateTask).toHaveBeenCalledWith("mulch", expect.objectContaining({
+      fixedDate: true, doBy: "2026-12-23", estimatedHours: 3, weatherNeed: "dry",
+    }), undefined);
+  });
+
+  it("gives Harnold a plain error for bad hours", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", estimatedHours: 30 });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("Hours must be between 0.25 and 24.");
+  });
+
   it("shows a pending move on the task list", async () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     const move = {

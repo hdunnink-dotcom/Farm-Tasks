@@ -1,5 +1,6 @@
 import { normalizeTaskCategory } from "./task-categories";
 import type { TaskRecurrence } from "./farm-sheet";
+import { TASK_WEATHER_NEEDS, type TaskWeatherNeed } from "./task-weather";
 
 type LocationTimestampInput = {
   locationCapturedAt?: string | null;
@@ -8,7 +9,32 @@ type LocationTimestampInput = {
   scheduledDates?: string[];
   recurrence?: TaskRecurrence;
   repeatWeekly?: boolean;
+  doBy?: string;
+  estimatedHours?: number | null;
+  weatherNeed?: TaskWeatherNeed;
 };
+
+/** Hours per person per day, to the nearest quarter hour. */
+export function normalizeEstimatedHours(value: number | null | undefined): number | null | undefined {
+  if (value === undefined || value === null) return value;
+  const rounded = Math.round(value * 4) / 4;
+  if (!Number.isFinite(rounded) || rounded < 0.25 || rounded > 24) throw new Error("Hours must be between 0.25 and 24.");
+  return rounded;
+}
+
+/** The last day a job may be done on, or empty for no deadline. */
+export function normalizeDoBy(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (trimmed && !(/^\d{4}-\d{2}-\d{2}$/.test(trimmed) && validDatePart(trimmed))) throw new Error("Do-by must be a date.");
+  return trimmed;
+}
+
+function normalizeWeatherNeed(value: string | undefined): TaskWeatherNeed | undefined {
+  if (value === undefined) return undefined;
+  if (!(TASK_WEATHER_NEEDS as readonly string[]).includes(value)) throw new Error("Weather need must be dry, calm, evening or none.");
+  return value as TaskWeatherNeed;
+}
 
 function validDatePart(value: string): boolean {
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/);
@@ -72,7 +98,10 @@ function aucklandDateKey(value: string): string {
 export function normalizeSheetTaskInput<T extends object>(
   input: T & LocationTimestampInput,
 ): Omit<T, "locationCapturedAt"> & { locationCapturedAt?: string } {
-  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, ...rest } = input;
+  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, doBy, estimatedHours, weatherNeed, ...rest } = input;
+  const canonicalDoBy = normalizeDoBy(doBy);
+  const canonicalHours = normalizeEstimatedHours(estimatedHours);
+  const canonicalWeather = normalizeWeatherNeed(weatherNeed);
   const normalized = "group" in rest
     ? { ...rest, group: normalizeTaskCategory(rest.group) }
     : rest;
@@ -95,6 +124,9 @@ export function normalizeSheetTaskInput<T extends object>(
   }
   return {
     ...withLocation,
+    ...(canonicalDoBy === undefined ? {} : { doBy: canonicalDoBy }),
+    ...(canonicalHours === undefined ? {} : { estimatedHours: canonicalHours }),
+    ...(canonicalWeather === undefined ? {} : { weatherNeed: canonicalWeather }),
     ...(canonicalSchedule === undefined
       ? (canonicalStart === undefined ? {} : { calendarStart: canonicalStart })
       : {

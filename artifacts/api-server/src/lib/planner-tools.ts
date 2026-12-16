@@ -27,6 +27,10 @@ const taskFields = {
   assignees: { type: "array", items: { type: "string" }, description: "Team member names (or ids from farm_list_team). Empty array unassigns." },
   recurrence: { type: "string", enum: RECURRENCE, description: "Repeat after completion. Needs exactly one date." },
   steps: { type: "array", items: { type: "string" }, description: "Checklist steps (replaces existing steps)" },
+  doBy: { type: "string", description: "Last day the job may be done on, YYYY-MM-DD. Empty string removes it. Workers can move the job to any day up to this." },
+  estimatedHours: { type: ["number", "null"], description: "Hours per person per day, 0.25 to 24. Null removes it." },
+  fixedDate: { type: "boolean", description: "True for spray windows, bookings and visits. Workers cannot move these." },
+  weatherNeed: { type: "string", enum: ["", "dry", "calm", "evening"], description: "Weather the job needs. Empty means any." },
 };
 
 export const plannerTools = [
@@ -169,7 +173,7 @@ function scheduleFields(args: Json): Json | { error: string } {
 
 async function taskBody(args: Json, existingSteps?: Array<{ id: string; title: string; done: boolean }>): Promise<Json | { error: string }> {
   const body: Json = {};
-  for (const field of ["task", "group", "urgency", "notes", "location", "recurrence", "done"]) {
+  for (const field of ["task", "group", "urgency", "notes", "location", "recurrence", "done", "doBy", "estimatedHours", "fixedDate", "weatherNeed"]) {
     if (args[field] !== undefined) body[field] = args[field];
   }
   if (body.recurrence !== undefined) body.repeatWeekly = body.recurrence === "weekly";
@@ -206,6 +210,11 @@ function summarise(task: any, full = false): Json {
     source: task.source,
     ...(task.recurrence && task.recurrence !== "none" ? { recurrence: task.recurrence } : {}),
     ...(task.location ? { location: task.location } : {}),
+    ...(task.doBy ? { doBy: task.doBy } : {}),
+    ...(typeof task.estimatedHours === "number" ? { estimatedHours: task.estimatedHours } : {}),
+    ...(task.fixedDate ? { fixedDate: true } : {}),
+    ...(task.weatherNeed ? { weatherNeed: task.weatherNeed } : {}),
+    ...(task.pendingMove ? { movedBy: task.pendingMove.movedByName, movedFrom: task.pendingMove.fromDates } : {}),
     ...(task.reviewStatus && task.reviewStatus !== "approved" ? { reviewStatus: task.reviewStatus } : {}),
     notes: full ? task.notes : String(task.notes ?? "").slice(0, 160),
     ...(full ? { steps: (task.subtasks ?? []).map((step: any) => `${step.done ? "[x]" : "[ ]"} ${step.title}`), updatedAt: task.updatedAt } : {}),

@@ -112,10 +112,6 @@ export const createFarmTaskBodyAssigneeNamesMax = 100;
 export const createFarmTaskBodyScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const createFarmTaskBodyScheduledDatesMax = 366;
 
-export const createFarmTaskBodyDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
-export const createFarmTaskBodyEstimatedHoursMin = 0.25;
-export const createFarmTaskBodyEstimatedHoursMax = 24;
-
 
 
 export const CreateFarmTaskBody = zod.object({
@@ -145,8 +141,8 @@ export const CreateFarmTaskBody = zod.object({
   "scheduledDates": zod.array(zod.string().regex(createFarmTaskBodyScheduledDatesItemRegExp)).max(createFarmTaskBodyScheduledDatesMax).optional(),
   "recurrence": zod.enum(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']).optional().describe('Manual task recurrence interval. Imported calendar tasks must use none.'),
   "repeatWeekly": zod.boolean().optional(),
-  "doBy": zod.string().regex(createFarmTaskBodyDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
-  "estimatedHours": zod.number().min(createFarmTaskBodyEstimatedHoursMin).max(createFarmTaskBodyEstimatedHoursMax).nullish(),
+  "doBy": zod.string().optional().describe('YYYY-MM-DD or empty. Checked by the server so the error reads plainly.'),
+  "estimatedHours": zod.number().nullish().describe('Rounded to 0.25. The server accepts 0.25 to 24.'),
   "fixedDate": zod.boolean().optional(),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional()
 })
@@ -309,10 +305,6 @@ export const updateFarmTaskBodyOneAssigneeNamesMax = 100;
 export const updateFarmTaskBodyOneScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
 export const updateFarmTaskBodyOneScheduledDatesMax = 366;
 
-export const updateFarmTaskBodyOneDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
-export const updateFarmTaskBodyOneEstimatedHoursMin = 0.25;
-export const updateFarmTaskBodyOneEstimatedHoursMax = 24;
-
 
 
 export const UpdateFarmTaskBody = zod.object({
@@ -342,8 +334,8 @@ export const UpdateFarmTaskBody = zod.object({
   "scheduledDates": zod.array(zod.string().regex(updateFarmTaskBodyOneScheduledDatesItemRegExp)).max(updateFarmTaskBodyOneScheduledDatesMax).optional(),
   "recurrence": zod.enum(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']).optional().describe('Manual task recurrence interval. Imported calendar tasks must use none.'),
   "repeatWeekly": zod.boolean().optional(),
-  "doBy": zod.string().regex(updateFarmTaskBodyOneDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
-  "estimatedHours": zod.number().min(updateFarmTaskBodyOneEstimatedHoursMin).max(updateFarmTaskBodyOneEstimatedHoursMax).nullish(),
+  "doBy": zod.string().optional().describe('YYYY-MM-DD or empty. Checked by the server so the error reads plainly.'),
+  "estimatedHours": zod.number().nullish().describe('Rounded to 0.25. The server accepts 0.25 to 24.'),
   "fixedDate": zod.boolean().optional(),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional()
 }).and(zod.object({

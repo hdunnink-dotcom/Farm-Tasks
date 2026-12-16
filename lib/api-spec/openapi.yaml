@@ -785,12 +785,12 @@ components:
           type: boolean
           deprecated: true
         doBy:
-          $ref: "#/components/schemas/TaskDoBy"
+          type: string
+          description: YYYY-MM-DD or empty. Checked by the server so the error reads plainly.
         estimatedHours:
           type: number
           nullable: true
-          minimum: 0.25
-          maximum: 24
+          description: Rounded to 0.25. The server accepts 0.25 to 24.
         fixedDate:
           type: boolean
         weatherNeed:

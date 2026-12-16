@@ -469,6 +469,9 @@ router.post("/tasks", async (req, res): Promise<void> => {
         || error.message.includes("at most")
         || error.message.includes("Weekly tasks")
         || error.message.includes("Recurring tasks")
+        || error.message.includes("Hours must")
+        || error.message.includes("Do-by must")
+        || error.message.includes("Weather need must")
       )
     ) {
       res.status(400).json({ error: error.message });
@@ -545,6 +548,13 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     // either. Treating it as one wiped one-off tasks' dates on completion and
     // refused completions of recurring tasks.
     if (incoming.scheduledDates?.length === 0 && incoming.calendarStart === undefined) delete incoming.scheduledDates;
+    // Only Harnold sets these; a worker's phone may still send them back unchanged.
+    if (!isMaster(member)) {
+      delete incoming.doBy;
+      delete incoming.estimatedHours;
+      delete incoming.fixedDate;
+      delete incoming.weatherNeed;
+    }
     const sheetInput = existing.source === "Google Calendar"
       ? withoutClearedCalendarDate(normalizeSheetTaskInput(incoming))
       : normalizeSheetTaskInput(incoming);
@@ -699,6 +709,9 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         || error.message.includes("at most")
         || error.message.includes("Weekly tasks")
         || error.message.includes("Recurring tasks")
+        || error.message.includes("Hours must")
+        || error.message.includes("Do-by must")
+        || error.message.includes("Weather need must")
       )
     ) {
       res.status(400).json({ error: error.message });
