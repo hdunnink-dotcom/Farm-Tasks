@@ -6,6 +6,10 @@ import { ConflictNotice, ErrorState, PageHeader, PlannerShell, RetryPendingChang
 import { PlanView, peopleFrom } from '@/components/plan/plan-view';
 import { MoveSheet } from '@/components/plan/move-sheet';
 import { FailedChanges } from '@/components/plan/failed-changes';
+import { PinPanel } from '@/components/plan/pin-panel';
+import { usePins } from '@/hooks/use-pins';
+import { useNeedsYouCount } from '@/hooks/use-moves';
+import { Link } from 'wouter';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useWorkers } from '@/hooks/use-workers';
 import { copyInput } from '@/lib/plan-moves';
@@ -46,6 +50,12 @@ export default function PlanPage() {
   const detailTask = detail ? tasks.find((task) => task.id === detail.taskId) : undefined;
   const editingTask = editingId ? tasks.find((task) => task.id === editingId) : undefined;
   const workers = useWorkers(isHarnold).data ?? [];
+  const pins = usePins(Boolean(member)).data ?? [];
+  const myPin = member ? pins.find((pin) => pin.memberId === member.clerkId) : undefined;
+  const needsYou = useNeedsYouCount(isHarnold);
+  const toggleStep = (task: FarmTask, stepId: string, done: boolean) => {
+    void offline.saveTask(task, { task: task.task, subtasks: task.subtasks.map((step) => step.id === stepId ? { ...step, done } : step) }).catch(failed('Could not save the step.'));
+  };
   const failed = (fallback: string) => (cause: unknown) => toast({ title: cause instanceof Error ? cause.message : fallback });
 
   return (
@@ -67,11 +77,16 @@ export default function PlanPage() {
           <SyncNotice syncing={offline.syncing} message={!offline.online ? `Offline · ${offline.pendingCount} pending` : undefined} />
           <RetryPendingChangesButton pendingCount={offline.pendingCount} syncing={offline.syncing} onRetry={async () => { await offline.retryPendingChanges(); }} testId="button-retry-pending-plan" />
         </div>
+        {isHarnold && needsYou > 0 && (
+          <Link href="/needs-you" data-testid="link-needs-you" className="mb-3 inline-flex min-h-11 items-center rounded-xl bg-[hsl(42_74%_88%)] px-3 text-sm font-semibold">Needs you: {needsYou}</Link>
+        )}
         <FailedChanges failed={offline.failedMutations ?? []} onDiscard={(id) => void offline.discardMutation(id)} />
         {offline.conflicts?.length ? <ConflictNotice conflicts={offline.conflicts} onResolve={(conflict, choice) => void offline.resolveConflict(conflict, choice)} /> : null}
         {offline.syncError && !tasks.length
           ? <ErrorState onRetry={() => void offline.refresh()} message={offline.syncError} />
           : member && (
+            <>
+            <PinPanel pins={pins} tasks={tasks} myId={member.clerkId} isHarnold={isHarnold} onToggleStep={toggleStep} onUnpin={() => void actions.unpin()} onOpen={(task) => setDetail({ taskId: task.id, date: null })} />
             <PlanView
               key={member.clerkId}
               tasks={tasks}
@@ -92,6 +107,7 @@ export default function PlanPage() {
                 }
               }}
             />
+            </>
           )}
       </div>
       {movingTask && moving && (
@@ -120,9 +136,8 @@ export default function PlanPage() {
         task={detailTask}
         onClose={() => setDetail(null)}
         isHarnold={isHarnold}
-        onToggleStep={(task, stepId, done) => {
-          void offline.saveTask(task, { task: task.task, subtasks: task.subtasks.map((step) => step.id === stepId ? { ...step, done } : step) }).catch(failed('Could not save the step.'));
-        }}
+        onToggleStep={toggleStep}
+        pinned={Boolean(detailTask && myPin?.taskId === detailTask.id)}
         onPin={(task) => void actions.pin(task.id)}
         onUnpin={() => void actions.unpin()}
         onDone={(task) => {

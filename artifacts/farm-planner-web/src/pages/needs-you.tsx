@@ -1,0 +1,121 @@
+import { useState } from 'react';
+import { useAuth } from '@clerk/react';
+import { useQueryClient } from '@tanstack/react-query';
+import { approveFarmTask, markTaskMoveSeen, rejectFarmTask, undoTaskMove, updateFarmTask, type FarmTask, type TaskMove } from '@workspace/api-client-react';
+import { PageHeader, PlannerShell } from '@/components/farm-planner';
+import { TaskFormDialog } from '@/components/task-form-dialog';
+import { useMe } from '@/hooks/use-me';
+import { UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, useUnseenMoves, useWaitingJobs } from '@/hooks/use-moves';
+import { serverMessage } from '@/hooks/use-plan-actions';
+import { toast } from '@/hooks/use-toast';
+import { useWorkers } from '@/hooks/use-workers';
+import { AUTH_DISABLED } from '@/lib/auth-config';
+import { dayLabel } from '@/lib/plan-layout';
+
+const days = (dates: string[]) => dates.length ? dates.map(dayLabel).join(' and ') : 'no day';
+const buttonClass = 'min-h-11 rounded-xl border border-[hsl(var(--border))] px-3 text-sm font-semibold hover:bg-[hsl(var(--muted))]';
+
+function MoveRow({ move, onSeen, onUndo }: { move: TaskMove; onSeen: (move: TaskMove) => void; onUndo: (move: TaskMove) => Promise<unknown> }) {
+  const [error, setError] = useState('');
+  return (
+    <li data-testid={`needs-move-${move.id}`} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
+      <p className="text-sm">{move.movedByName} moved {move.taskTitle} from {days(move.fromDates)} to {days(move.toDates)}</p>
+      {error && <p role="alert" className="mt-2 rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">{error}</p>}
+      <div className="mt-2 flex gap-2">
+        <button type="button" className={buttonClass} onClick={() => onSeen(move)}>Seen</button>
+        <button type="button" className={buttonClass} onClick={() => { setError(''); onUndo(move).catch((cause: unknown) => setError(serverMessage(cause, 'Could not undo the move.'))); }}>Undo</button>
+      </div>
+    </li>
+  );
+}
+
+/** Crew moves to check and crew jobs waiting for Harnold. */
+export function NeedsYouView({ moves, waiting, onSeen, onUndo, onApprove, onChange, onReject }: {
+  moves: TaskMove[];
+  waiting: FarmTask[];
+  onSeen: (move: TaskMove) => void;
+  onUndo: (move: TaskMove) => Promise<unknown>;
+  onApprove: (task: FarmTask) => void;
+  onChange: (task: FarmTask) => void;
+  onReject: (task: FarmTask) => void;
+}) {
+  if (!moves.length && !waiting.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
+  return (
+    <div className="space-y-6">
+      {moves.length > 0 && (
+        <section>
+          <h2 className="detail-label mb-2">Moved by the crew</h2>
+          <ul className="space-y-2">{moves.map((move) => <MoveRow key={move.id} move={move} onSeen={onSeen} onUndo={onUndo} />)}</ul>
+        </section>
+      )}
+      {waiting.length > 0 && (
+        <section>
+          <h2 className="detail-label mb-2">Waiting for you</h2>
+          <ul className="space-y-2">
+            {waiting.map((task) => (
+              <li key={task.id} data-testid={`needs-waiting-${task.id}`} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
+                <p className="font-semibold">{task.task}</p>
+                {task.submittedByName && <p className="text-xs text-[hsl(var(--muted-foreground))]">From {task.submittedByName}</p>}
+                <div className="mt-2 flex gap-2">
+                  <button type="button" className={`${buttonClass} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`} onClick={() => onApprove(task)}>Approve</button>
+                  <button type="button" className={buttonClass} onClick={() => onChange(task)}>Change</button>
+                  <button type="button" className={`${buttonClass} text-[hsl(5_61%_42%)]`} onClick={() => onReject(task)}>Reject</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default function NeedsYouPage() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const me = useMe(AUTH_DISABLED || Boolean(isLoaded && isSignedIn)).data;
+  const isHarnold = Boolean(me?.isHarnold);
+  const moves = useUnseenMoves(isHarnold);
+  const waiting = useWaitingJobs(isHarnold);
+  const workers = useWorkers(isHarnold).data ?? [];
+  const queryClient = useQueryClient();
+  const [changing, setChanging] = useState<FarmTask | undefined>();
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: UNSEEN_MOVES_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: WAITING_JOBS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ['/api/tasks'] });
+  };
+  const failed = (fallback: string) => (cause: unknown) => toast({ title: serverMessage(cause, fallback), variant: 'destructive' });
+
+  return (
+    <PlannerShell>
+      <div className="page-enter mx-auto w-full max-w-2xl px-4 py-5 md:px-8 md:py-8">
+        <PageHeader eyebrow="Plan" title="Needs you" />
+        {!me ? null : !isHarnold ? <p className="text-sm">Only Harnold sees this page.</p> : (
+          <NeedsYouView
+            moves={moves.data?.moves ?? []}
+            waiting={waiting.data?.tasks ?? []}
+            onSeen={(move) => { markTaskMoveSeen(move.id).then(refresh, failed('Could not mark it seen.')); }}
+            onUndo={async (move) => { await undoTaskMove(move.id); toast({ title: 'Moved back.' }); refresh(); }}
+            onApprove={(task) => { approveFarmTask(task.id).then(() => { toast({ title: 'Approved.' }); refresh(); }, failed('Could not approve that job.')); }}
+            onChange={setChanging}
+            onReject={(task) => {
+              const reviewNote = window.prompt('Reason for rejecting this job:')?.trim();
+              if (reviewNote) rejectFarmTask(task.id, { reviewNote }).then(() => { toast({ title: 'Rejected.' }); refresh(); }, failed('Could not reject that job.'));
+            }}
+          />
+        )}
+      </div>
+      {changing && (
+        <TaskFormDialog
+          open
+          task={changing}
+          onClose={() => setChanging(undefined)}
+          onSave={async (draft) => { await updateFarmTask(changing.id, { ...draft, baseUpdatedAt: changing.updatedAt }); setChanging(undefined); refresh(); }}
+          workers={workers}
+          canAssign
+        />
+      )}
+    </PlannerShell>
+  );
+}

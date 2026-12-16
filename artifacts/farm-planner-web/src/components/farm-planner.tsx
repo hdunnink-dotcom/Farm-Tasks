@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'wouter';
 import { useAuth, UserButton } from '@clerk/react';
 import { useMe } from '@/hooks/use-me';
+import { useNeedsYouCount } from '@/hooks/use-moves';
 import { JobCardActionBar, JobCardBadges, JobCardBiogro, JobCardFacts, type JobCardActions, type PlaceName } from '@/components/job-card-parts';
 import {
   ArrowUpRight,
@@ -28,6 +29,7 @@ import {
   Users,
   Pencil,
   CalendarRange,
+  Inbox,
 } from 'lucide-react';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { getListFarmTasksQueryKey, type FarmTask, useListFarmTasks } from '@workspace/api-client-react';
@@ -61,10 +63,13 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
   const [location] = useLocation();
   const { isLoaded, isSignedIn } = useAuth();
   const { data: me } = useMe(Boolean(isLoaded && isSignedIn));
+  const needsYou = useNeedsYouCount(Boolean(me?.isHarnold));
 
-  const items = [
+  const items: Array<{ href: string; label: string; mobileLabel: string; icon: typeof Sunrise; managerOnlyOnDesktop?: boolean; harnoldDesktopOnly?: boolean; badge?: number }> = [
     { href: '/', label: 'Today', mobileLabel: 'Today', icon: Sunrise },
-    { href: '/plan', label: 'Plan', mobileLabel: 'Plan', icon: CalendarRange },
+    // On phones the Needs you count rides on the Plan tab; the page opens from the Plan screen.
+    { href: '/plan', label: 'Plan', mobileLabel: 'Plan', icon: CalendarRange, badge: mobile ? needsYou : 0 },
+    ...(me?.isHarnold ? [{ href: '/needs-you', label: 'Needs you', mobileLabel: 'Needs you', icon: Inbox, harnoldDesktopOnly: true, badge: needsYou }] : []),
     { href: '/week', label: 'Weekly route', mobileLabel: 'Week', icon: Map },
     { href: '/tasks', label: 'All tasks', mobileLabel: 'Tasks', icon: ClipboardList },
     ...(me ? [{ href: '/crew-plan', label: 'Crew plan', mobileLabel: 'Crew', icon: Users, managerOnlyOnDesktop: true }] : []),
@@ -75,8 +80,9 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
   return (
     <nav className={mobile ? 'mobile-nav fixed bottom-0 left-0 right-0 z-40 border-t border-[hsl(var(--border))] bg-[hsl(42_45%_97%/.96)] px-2 pb-[max(.65rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md' : 'mt-14 space-y-2'} aria-label="Main navigation">
       <div className={mobile ? 'mx-auto flex w-full max-w-md items-center justify-around' : 'space-y-2'}>
-        {items.map(({ href, label, mobileLabel, icon: Icon, managerOnlyOnDesktop }) => {
+        {items.map(({ href, label, mobileLabel, icon: Icon, managerOnlyOnDesktop, harnoldDesktopOnly, badge }) => {
           if (!mobile && managerOnlyOnDesktop && !me?.isHarnold) return null;
+          if (mobile && harnoldDesktopOnly) return null;
           const active = href === '/' ? location === '/' : location.startsWith(href);
           return (
             <Link
@@ -88,7 +94,10 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
                 ? `flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1 text-[10px] font-medium transition-colors ${active ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'}`
                 : `group flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${active ? 'bg-[hsl(var(--sidebar-accent))] text-[hsl(var(--sidebar-accent-foreground))]' : 'text-[hsl(42_20%_70%)] hover:bg-[hsl(var(--sidebar-accent))] hover:text-[hsl(var(--sidebar-accent-foreground))]'}`}
             >
-              <Icon size={mobile ? 20 : 18} strokeWidth={active ? 2.2 : 1.7} />
+              <span className="relative">
+                <Icon size={mobile ? 20 : 18} strokeWidth={active ? 2.2 : 1.7} />
+                {badge ? <span data-testid={`nav-badge-${href.slice(1)}`} aria-label={`${badge} need you`} className="absolute -right-2.5 -top-2 min-w-4 rounded-full bg-[hsl(var(--accent))] px-1 text-center text-[9px] font-bold leading-4 text-white">{badge}</span> : null}
+              </span>
               <span>{mobile ? mobileLabel : label}</span>
               {!mobile && active && <span className="ml-auto size-1.5 rounded-full bg-[hsl(var(--sidebar-primary))]" />}
             </Link>
