@@ -151,12 +151,12 @@ async function request(
 
 
 
-const WORKER = { clerkId: "otto", displayName: "Otto", role: "worker", status: "active" };
+const WORKER = { clerkId: "kit", displayName: "Kit", role: "worker", status: "active" };
 
 describe("finishing a pinned job", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    state.tasks = [{ ...task("a", "otto", "approved", "Job a"), assigneeIds: ["otto"], scheduledDates: ["2026-12-17"], calendarStart: "2026-12-17" }];
+    state.tasks = [{ ...task("a", "kit", "approved", "Job a"), assigneeIds: ["kit"], scheduledDates: ["2026-12-17"], calendarStart: "2026-12-17" }];
     state.listTasks.mockImplementation(async () => state.tasks);
     state.findTask.mockImplementation(async (id: string) => state.tasks.find((item) => item.id === id));
     state.listAttachments.mockResolvedValue(new Map());

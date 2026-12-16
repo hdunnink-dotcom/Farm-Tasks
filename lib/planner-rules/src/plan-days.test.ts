@@ -74,8 +74,8 @@ describe("moveWarnings", () => {
 
   it("warns when a person would pass 8 hours", () => {
     const other = job({ id: "o", scheduledDates: ["2026-12-17"], estimatedHours: 6 });
-    const warnings = moveWarnings(job({ id: "a", estimatedHours: 3 }), "2026-12-17", { ...ctx, tasks: [other], names: { m1: "Otto" } });
-    expect(warnings.find((w) => w.kind === "full")?.text).toBe("Otto over 8 h (9 h)");
+    const warnings = moveWarnings(job({ id: "a", estimatedHours: 3 }), "2026-12-17", { ...ctx, tasks: [other], names: { m1: "Kit" } });
+    expect(warnings.find((w) => w.kind === "full")?.text).toBe("Kit over 8 h (9 h)");
   });
 
   it("does not count the job itself twice", () => {

@@ -43,22 +43,22 @@ async function request(method: "GET" | "PUT" | "DELETE", path: string, body?: un
   }
 }
 
-const OTTO = { clerkId: "otto", displayName: "Otto", role: "worker", status: "active" };
+const KIT = { clerkId: "kit", displayName: "Kit", role: "worker", status: "active" };
 const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master", status: "active" };
 
 function job(id: string, extra: Record<string, unknown> = {}) {
   return {
-    id, task: `Job ${id}`, done: false, reviewStatus: "approved", assigneeId: "otto", assigneeIds: ["otto"],
+    id, task: `Job ${id}`, done: false, reviewStatus: "approved", assigneeId: "kit", assigneeIds: ["kit"],
     subtasks: [{ id: "s1", title: "One", done: true }, { id: "s2", title: "Two", done: false }], ...extra,
   };
 }
 
 describe("pins", () => {
-  const tasks = [job("a"), job("b"), job("eli", { assigneeId: "eli", assigneeIds: ["eli"] }), job("wait", { reviewStatus: "pending" }), job("done", { done: true })];
+  const tasks = [job("a"), job("b"), job("lou", { assigneeId: "lou", assigneeIds: ["lou"] }), job("wait", { reviewStatus: "pending" }), job("done", { done: true })];
 
   beforeEach(() => {
     vi.clearAllMocks();
-    state.requireMember.mockResolvedValue(OTTO);
+    state.requireMember.mockResolvedValue(KIT);
     state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
     state.findTask.mockImplementation(async (id: string) => tasks.find((task) => task.id === id));
     state.listTasks.mockResolvedValue(tasks);
@@ -70,12 +70,12 @@ describe("pins", () => {
   it("pins a worker's own job", async () => {
     const response = await request("PUT", "/pins/me", { taskId: "a" });
     expect(response.status).toBe(200);
-    expect(state.setPin).toHaveBeenCalledWith("otto", "Otto", "a");
-    expect(response.body).toMatchObject({ memberId: "otto", taskId: "a", stepsDone: 1, stepsTotal: 2 });
+    expect(state.setPin).toHaveBeenCalledWith("kit", "Kit", "a");
+    expect(response.body).toMatchObject({ memberId: "kit", taskId: "a", stepsDone: 1, stepsTotal: 2 });
   });
 
   it("stops a worker pinning someone else's job", async () => {
-    const response = await request("PUT", "/pins/me", { taskId: "eli" });
+    const response = await request("PUT", "/pins/me", { taskId: "lou" });
     expect(response.status).toBe(403);
     expect(response.body.error).toBe("You can only pin your own jobs.");
     expect(state.setPin).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe("pins", () => {
 
   it("lets Harnold pin any job", async () => {
     state.requireMember.mockResolvedValue(HARNOLD);
-    const response = await request("PUT", "/pins/me", { taskId: "eli" });
+    const response = await request("PUT", "/pins/me", { taskId: "lou" });
     expect(response.status).toBe(200);
   });
 
@@ -102,15 +102,15 @@ describe("pins", () => {
   });
 
   it("lists who is on what with step counts", async () => {
-    state.listPins.mockResolvedValue([{ memberId: "otto", memberName: "Otto", taskId: "a", pinnedAt: "2026-12-17T20:00:00.000Z" }]);
+    state.listPins.mockResolvedValue([{ memberId: "kit", memberName: "Kit", taskId: "a", pinnedAt: "2026-12-17T20:00:00.000Z" }]);
     const response = await request("GET", "/pins");
     expect(response.status).toBe(200);
-    expect(response.body).toEqual([{ memberId: "otto", memberName: "Otto", taskId: "a", taskTitle: "Job a", pinnedAt: "2026-12-17T20:00:00.000Z", stepsDone: 1, stepsTotal: 2 }]);
+    expect(response.body).toEqual([{ memberId: "kit", memberName: "Kit", taskId: "a", taskTitle: "Job a", pinnedAt: "2026-12-17T20:00:00.000Z", stepsDone: 1, stepsTotal: 2 }]);
   });
 
   it("unpins", async () => {
     const response = await request("DELETE", "/pins/me");
     expect(response.status).toBe(204);
-    expect(state.clearPin).toHaveBeenCalledWith("otto");
+    expect(state.clearPin).toHaveBeenCalledWith("kit");
   });
 });

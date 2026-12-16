@@ -5,10 +5,10 @@ import { NeedsYouView } from './needs-you';
 import { testJob } from '@/components/plan/plan-test-data';
 
 const move: TaskMove = {
-  id: 'm1', taskId: 'a', taskTitle: 'Mulch young trees', movedById: 'otto', movedByName: 'Otto',
+  id: 'm1', taskId: 'a', taskTitle: 'Mulch young trees', movedById: 'kit', movedByName: 'Kit',
   fromDates: ['2026-12-15'], toDates: ['2026-12-17'], createdAt: '2026-12-14T20:00:00.000Z', seenAt: null, undoneAt: null,
 };
-const waiting = testJob('w', { task: 'Fix the gate', reviewStatus: 'pending', submittedByName: 'Eli' } as never);
+const waiting = testJob('w', { task: 'Fix the gate', reviewStatus: 'pending', submittedByName: 'Lou' } as never);
 
 function renderView(extra: Partial<Parameters<typeof NeedsYouView>[0]> = {}) {
   const props = { moves: [move], waiting: [waiting], onSeen: vi.fn(), onUndo: vi.fn().mockResolvedValue(undefined), onApprove: vi.fn(), onChange: vi.fn(), onReject: vi.fn(), ...extra };
@@ -22,7 +22,7 @@ describe('NeedsYouView', () => {
   it('lists unseen moves with Seen and Undo', () => {
     const props = renderView();
     const row = screen.getByTestId('needs-move-m1');
-    expect(row.textContent).toContain('Otto moved Mulch young trees from Tue 15 to Thu 17');
+    expect(row.textContent).toContain('Kit moved Mulch young trees from Tue 15 to Thu 17');
     fireEvent.click(within(row).getByRole('button', { name: 'Seen' }));
     expect(props.onSeen).toHaveBeenCalledWith(move);
     fireEvent.click(within(row).getByRole('button', { name: 'Undo' }));
@@ -33,7 +33,7 @@ describe('NeedsYouView', () => {
     const props = renderView();
     const row = screen.getByTestId('needs-waiting-w');
     expect(row.textContent).toContain('Fix the gate');
-    expect(row.textContent).toContain('From Eli');
+    expect(row.textContent).toContain('From Lou');
     fireEvent.click(within(row).getByRole('button', { name: 'Approve' }));
     fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
     fireEvent.click(within(row).getByRole('button', { name: 'Reject' }));

@@ -947,6 +947,10 @@ export type ListPlacesParams = {
  * Set to true to include hidden places (Harnold only).
  */
 all?: string;
+/**
+ * Set to true to include each place's shape. Without it geometry is null.
+ */
+shapes?: string;
 };
 
 export type ImportPlacesParams = {

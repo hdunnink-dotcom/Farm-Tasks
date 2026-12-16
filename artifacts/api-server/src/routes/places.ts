@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import express, { Router, type IRouter } from "express";
 import { CreatePlaceBody, ImportPlacesBody, UpdatePlaceBody } from "@workspace/api-zod";
 import { diffPlaceImport, normalisePlaceGroup } from "@workspace/planner-rules";
 import { isMaster, requireMember } from "../lib/farm-access";
@@ -6,13 +6,17 @@ import { applyPlaceImport, createPlace, listPlaces, updatePlace } from "../lib/p
 
 const router: IRouter = Router();
 const HARNOLD_ONLY = "Only Harnold can change places.";
+// Atlas shape imports are larger than any other request. Read only after the sign-in check.
+const importBody = express.json({ limit: "10mb" });
 
 router.get("/places", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member) return;
   try {
     const all = req.query.all === "true" && isMaster(member);
-    const places = await listPlaces();
+    // Shapes are heavy and the pickers only need the point, so they come only on request.
+    const shapes = req.query.shapes === "true";
+    const places = (await listPlaces()).map((place) => (shapes ? place : { ...place, geometry: null }));
     res.set("Cache-Control", "private, no-store");
     res.json(all ? places : places.filter((place) => !place.hidden));
   } catch (error) {
@@ -60,10 +64,12 @@ router.patch("/places/:placeId", async (req, res): Promise<void> => {
 });
 
 /** Loads places from Atlas. Shows the changes and saves nothing unless dryRun is "false". */
-router.post("/places/import", async (req, res): Promise<void> => {
+router.post("/places/import", async (req, res, next): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member) return;
   if (!isMaster(member)) { res.status(403).json({ error: HARNOLD_ONLY }); return; }
+  next();
+}, importBody, async (req, res): Promise<void> => {
   const body = ImportPlacesBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Send a list of places." }); return; }
   if (body.data.places.some((place) => !place.atlasRef?.trim() || !place.name.trim())) {

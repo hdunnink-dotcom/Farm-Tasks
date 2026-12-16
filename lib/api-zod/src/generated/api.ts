@@ -726,7 +726,8 @@ export const UnpinMyTaskResponse = zod.void()
  * @summary The farm places list
  */
 export const ListPlacesQueryParams = zod.object({
-  "all": zod.coerce.string().optional().describe('Set to true to include hidden places (Harnold only).')
+  "all": zod.coerce.string().optional().describe('Set to true to include hidden places (Harnold only).'),
+  "shapes": zod.coerce.string().optional().describe('Set to true to include each place\'s shape. Without it geometry is null.')
 })
 
 export const ListPlacesResponseItem = zod.object({

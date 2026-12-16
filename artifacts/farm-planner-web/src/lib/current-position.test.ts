@@ -3,8 +3,8 @@ import { getCurrentPosition } from './current-position';
 
 describe('getCurrentPosition', () => {
   it('rounds to six decimals and reports when the fix was taken', async () => {
-    const fake = { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: -41.21045812, longitude: 172.90732419 }, timestamp: Date.UTC(2026, 0, 2) } as GeolocationPosition) };
-    await expect(getCurrentPosition(fake)).resolves.toEqual({ latitude: -41.210458, longitude: 172.907324, capturedAt: '2026-01-02T00:00:00.000Z' });
+    const fake = { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: -40.12345678, longitude: 170.98765432 }, timestamp: Date.UTC(2026, 0, 2) } as GeolocationPosition) };
+    await expect(getCurrentPosition(fake)).resolves.toEqual({ latitude: -40.123457, longitude: 170.987654, capturedAt: '2026-01-02T00:00:00.000Z' });
   });
 
   it('rejects with a readable message when permission is refused', async () => {

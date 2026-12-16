@@ -4,13 +4,13 @@ import { WeekGrid } from './week-grid';
 import { planColumns } from '@/lib/plan-layout';
 import { testJob } from './plan-test-data';
 
-const people = { otto: 'Otto', eli: 'Eli' };
+const people = { kit: 'Kit', lou: 'Lou' };
 const THU = '2026-12-17';
 
 function renderGrid(tasks = [
   testJob('late', { scheduledDates: [THU], calendarStart: `${THU}T15:00`, estimatedHours: 4 }),
   testJob('second', { scheduledDates: [THU], dayOrder: { [THU]: 2 }, estimatedHours: 3 }),
-  testJob('first', { scheduledDates: [THU], dayOrder: { [THU]: 1 }, assigneeIds: ['eli'], assigneeId: 'eli', assigneeNames: ['Eli'] }),
+  testJob('first', { scheduledDates: [THU], dayOrder: { [THU]: 1 }, assigneeIds: ['lou'], assigneeId: 'lou', assigneeNames: ['Lou'] }),
 ], onOpen = vi.fn()) {
   render(<WeekGrid weekStart="2026-12-14" columns={planColumns(1400, false)} tasks={tasks} people={people} today="2026-12-16" onOpen={onOpen} />);
   return onOpen;
@@ -30,8 +30,8 @@ describe('WeekGrid', () => {
   it('shows the hours line per person, with ? for jobs with no estimate', () => {
     renderGrid();
     const line = within(screen.getByTestId(`plan-day-${THU}`)).getByTestId('plan-load');
-    expect(line.textContent).toContain('Otto 7h');
-    expect(line.textContent).toContain('Eli ?');
+    expect(line.textContent).toContain('Kit 7h');
+    expect(line.textContent).toContain('Lou ?');
   });
 
   it('marks Tue to Thu wide and greys past days', () => {
@@ -44,10 +44,10 @@ describe('WeekGrid', () => {
 
   it('shows Moved by and Waiting for Harnold', () => {
     renderGrid([
-      testJob('moved', { scheduledDates: [THU], pendingMove: { id: 'm', taskId: 'moved', taskTitle: 'x', movedById: 'otto', movedByName: 'Otto', fromDates: [], toDates: [THU], createdAt: '', seenAt: null, undoneAt: null } }),
+      testJob('moved', { scheduledDates: [THU], pendingMove: { id: 'm', taskId: 'moved', taskTitle: 'x', movedById: 'kit', movedByName: 'Kit', fromDates: [], toDates: [THU], createdAt: '', seenAt: null, undoneAt: null } }),
       testJob('wait', { scheduledDates: [THU], reviewStatus: 'pending' }),
     ]);
-    expect(screen.getByTestId('plan-job-moved').textContent).toContain('Moved by Otto');
+    expect(screen.getByTestId('plan-job-moved').textContent).toContain('Moved by Kit');
     expect(screen.getByTestId('plan-job-wait').textContent).toContain('Waiting for Harnold');
   });
 

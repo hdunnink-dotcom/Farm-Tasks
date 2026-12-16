@@ -7,6 +7,7 @@ import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { jsonBodies } from "./lib/json-bodies";
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
@@ -40,9 +41,8 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // already-encoded responses.
 app.use(compression());
 app.use(cors({ origin: true, credentials: true }));
-// Atlas shape imports are larger than any other request.
-app.use("/api/places/import", express.json({ limit: "10mb" }));
-app.use(express.json());
+// The places import reads its own larger body after the sign-in check.
+app.use(jsonBodies(["/api/places/import"]));
 app.use(express.urlencoded({ extended: true }));
 app.use(
   clerkMiddleware((req) => ({

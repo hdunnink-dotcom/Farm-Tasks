@@ -44,10 +44,10 @@ describe('dates', () => {
 
 describe('loadText', () => {
   it('shows hours, and unknown jobs as ?', () => {
-    expect(loadText('Otto', { hours: 7, unknown: 0 })).toBe('Otto 7h');
-    expect(loadText('Eli', { hours: 3, unknown: 1 })).toBe('Eli 3h + ?');
-    expect(loadText('Eli', { hours: 0, unknown: 2 })).toBe('Eli ?');
-    expect(loadText('Otto', { hours: 2.5, unknown: 0 })).toBe('Otto 2.5h');
+    expect(loadText('Kit', { hours: 7, unknown: 0 })).toBe('Kit 7h');
+    expect(loadText('Lou', { hours: 3, unknown: 1 })).toBe('Lou 3h + ?');
+    expect(loadText('Lou', { hours: 0, unknown: 2 })).toBe('Lou ?');
+    expect(loadText('Kit', { hours: 2.5, unknown: 0 })).toBe('Kit 2.5h');
   });
 });
 
@@ -69,14 +69,14 @@ describe('toPlanList', () => {
 
 describe('filterByPerson', () => {
   const tasks = [
-    { id: 'a', assigneeIds: ['otto'], assigneeId: 'otto' },
-    { id: 'b', assigneeIds: ['eli'], assigneeId: 'eli' },
-    { id: 'c', assigneeIds: [], assigneeId: 'otto' },
+    { id: 'a', assigneeIds: ['kit'], assigneeId: 'kit' },
+    { id: 'b', assigneeIds: ['lou'], assigneeId: 'lou' },
+    { id: 'c', assigneeIds: [], assigneeId: 'kit' },
   ];
   it('keeps everyone for all', () => {
     expect(filterByPerson(tasks, 'all').map((task) => task.id)).toEqual(['a', 'b', 'c']);
   });
   it('keeps one person, using the old single assignee too', () => {
-    expect(filterByPerson(tasks, 'otto').map((task) => task.id)).toEqual(['a', 'c']);
+    expect(filterByPerson(tasks, 'kit').map((task) => task.id)).toEqual(['a', 'c']);
   });
 });

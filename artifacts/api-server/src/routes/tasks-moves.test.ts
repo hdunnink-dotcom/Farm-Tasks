@@ -144,12 +144,12 @@ async function request(
 
 
 
-const WORKER = { clerkId: "otto", displayName: "Otto", role: "worker", status: "active" };
+const WORKER = { clerkId: "kit", displayName: "Kit", role: "worker", status: "active" };
 const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master", status: "active" };
 
 function move(id: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    id, taskId: "mulch", taskTitle: "Job mulch", movedById: "otto", movedByName: "Otto",
+    id, taskId: "mulch", taskTitle: "Job mulch", movedById: "kit", movedByName: "Kit",
     fromDates: ["2026-12-17"], toDates: ["2026-12-22"], createdAt: "2026-12-16T01:00:00.000Z",
     seenAt: null, undoneAt: null, ...extra,
   };
@@ -158,7 +158,7 @@ function move(id: string, extra: Record<string, unknown> = {}): Record<string, u
 describe("Harnold's moves list", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    state.tasks = [{ ...task("mulch", "otto", "approved", "Job mulch"), scheduledDates: ["2026-12-22"], calendarStart: "2026-12-22" }];
+    state.tasks = [{ ...task("mulch", "kit", "approved", "Job mulch"), scheduledDates: ["2026-12-22"], calendarStart: "2026-12-22" }];
     state.listTasks.mockImplementation(async () => state.tasks);
     state.findTask.mockImplementation(async (id: string) => state.tasks.find((item) => item.id === id));
     state.listAttachments.mockResolvedValue(new Map());

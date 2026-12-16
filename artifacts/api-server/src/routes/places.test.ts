@@ -19,10 +19,11 @@ vi.mock("../lib/places", () => ({
 }));
 
 import router from "./places";
+import { jsonBodies } from "../lib/json-bodies";
 
 async function request(method: "GET" | "POST" | "PATCH", path: string, body?: unknown) {
   const app = express();
-  app.use(express.json());
+  app.use(jsonBodies(["/places/import"]));
   app.use((req, _res, next) => {
     req.log = { error: vi.fn(), warn: vi.fn() } as unknown as typeof req.log;
     next();
@@ -46,7 +47,7 @@ async function request(method: "GET" | "POST" | "PATCH", path: string, body?: un
   }
 }
 
-const WORKER = { clerkId: "otto", displayName: "Otto", role: "worker", status: "active" };
+const WORKER = { clerkId: "kit", displayName: "Kit", role: "worker", status: "active" };
 const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master", status: "active" };
 
 function place(id: string, name: string, extra: Record<string, unknown> = {}) {
@@ -71,6 +72,16 @@ describe("places", () => {
     const response = await request("GET", "/places?all=true");
     expect(response.status).toBe(200);
     expect(response.body.map((p: { name: string }) => p.name)).toEqual(["Block A"]);
+  });
+
+  it("leaves the shapes out of the list unless asked, so phones load it quickly", async () => {
+    const shape = { type: "Polygon", coordinates: [[[1, 2], [3, 4], [5, 6], [1, 2]]] };
+    state.listPlaces.mockResolvedValue([place("a1", "Block A", { geometry: shape, latitude: 3, longitude: 4 })]);
+    const list = await request("GET", "/places");
+    expect(list.body[0].geometry).toBeNull();
+    expect(list.body[0].latitude).toBe(3);
+    const withShapes = await request("GET", "/places?shapes=true");
+    expect(withShapes.body[0].geometry).toEqual(shape);
   });
 
   it("gives Harnold hidden places too when he asks", async () => {
@@ -117,6 +128,15 @@ describe("places", () => {
     const response = await request("PATCH", "/places/zz", { name: "x" });
     expect(response.status).toBe(404);
     expect(response.body.error).toBe("Place not found.");
+  });
+
+  it("does not read a big import until it knows the sender is Harnold", async () => {
+    const big = { places: [{ atlasRef: "a1", name: "Block A", group: "Orchards", geometry: { note: "x".repeat(2_000_000) } }] };
+    const refused = await request("POST", "/places/import", big);
+    expect(refused.status).toBe(403);
+    state.requireMember.mockResolvedValue(HARNOLD);
+    const read = await request("POST", "/places/import", big);
+    expect(read.status).toBe(200);
   });
 
   it("shows what an import would change without saving by default", async () => {

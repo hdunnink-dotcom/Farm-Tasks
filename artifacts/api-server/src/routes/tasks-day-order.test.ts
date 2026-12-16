@@ -146,7 +146,7 @@ async function request(
 
 
 
-const WORKER = { clerkId: "otto", displayName: "Otto", role: "worker", status: "active" };
+const WORKER = { clerkId: "kit", displayName: "Kit", role: "worker", status: "active" };
 const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master", status: "active" };
 const DAY = "2026-12-17";
 
@@ -157,7 +157,7 @@ function onDay(id: string, worker: string, extra: Record<string, unknown> = {}):
 describe("PUT /tasks/day-order", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    state.tasks = [onDay("a", "otto"), onDay("b", "otto"), onDay("c", "eli"), onDay("x", "otto", { scheduledDates: ["2026-12-18"], calendarStart: "2026-12-18" })];
+    state.tasks = [onDay("a", "kit"), onDay("b", "kit"), onDay("c", "lou"), onDay("x", "kit", { scheduledDates: ["2026-12-18"], calendarStart: "2026-12-18" })];
     state.listTasks.mockImplementation(async () => state.tasks);
     state.listAttachments.mockResolvedValue(new Map());
     state.listMoves.mockResolvedValue([]);
@@ -175,7 +175,7 @@ describe("PUT /tasks/day-order", () => {
   });
 
   it("keeps a job left out in its spot", async () => {
-    state.tasks = [onDay("a", "otto", { dayOrder: { [DAY]: 1 } }), onDay("b", "otto", { dayOrder: { [DAY]: 2 } }), onDay("c", "eli", { dayOrder: { [DAY]: 3 } })];
+    state.tasks = [onDay("a", "kit", { dayOrder: { [DAY]: 1 } }), onDay("b", "kit", { dayOrder: { [DAY]: 2 } }), onDay("c", "lou", { dayOrder: { [DAY]: 3 } })];
 
     await request("PUT", "/tasks/day-order", { date: DAY, taskIds: ["c", "a"] });
 
@@ -185,7 +185,7 @@ describe("PUT /tasks/day-order", () => {
 
   it("lets a worker reorder their own jobs inside the spots they hold", async () => {
     state.requireMember.mockResolvedValue(WORKER);
-    state.tasks = [onDay("a", "otto", { dayOrder: { [DAY]: 1 } }), onDay("c", "eli", { dayOrder: { [DAY]: 2 } }), onDay("b", "otto", { dayOrder: { [DAY]: 3 } })];
+    state.tasks = [onDay("a", "kit", { dayOrder: { [DAY]: 1 } }), onDay("c", "lou", { dayOrder: { [DAY]: 2 } }), onDay("b", "kit", { dayOrder: { [DAY]: 3 } })];
 
     const response = await request("PUT", "/tasks/day-order", { date: DAY, taskIds: ["b", "a"] });
 
@@ -196,7 +196,7 @@ describe("PUT /tasks/day-order", () => {
 
   it("lets a worker order a day that holds their own job still waiting for Harnold", async () => {
     state.requireMember.mockResolvedValue(WORKER);
-    state.tasks = [onDay("a", "otto", { dayOrder: { [DAY]: 1 } }), onDay("p", "otto", { reviewStatus: "pending", submittedById: "otto" })];
+    state.tasks = [onDay("a", "kit", { dayOrder: { [DAY]: 1 } }), onDay("p", "kit", { reviewStatus: "pending", submittedById: "kit" })];
 
     const response = await request("PUT", "/tasks/day-order", { date: DAY, taskIds: ["p", "a"] });
 

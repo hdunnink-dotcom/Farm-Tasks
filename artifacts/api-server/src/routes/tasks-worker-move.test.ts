@@ -136,13 +136,13 @@ async function request(
 }
 
 
-const WORKER = { clerkId: "otto", displayName: "Otto", role: "worker", status: "active" };
+const WORKER = { clerkId: "kit", displayName: "Kit", role: "worker", status: "active" };
 const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master", status: "active" };
 
 function job(id: string, dates: string[], extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    ...task(id, "otto", "approved", `Job ${id}`),
-    assigneeName: "Otto",
+    ...task(id, "kit", "approved", `Job ${id}`),
+    assigneeName: "Kit",
     scheduledDates: dates,
     calendarStart: dates[0] ?? "",
     ...extra,
@@ -157,7 +157,7 @@ describe("worker moves", () => {
       job("mulch", ["2026-12-17"]),
       job("spray", ["2026-12-17"], { fixedDate: true }),
       job("plant", ["2027-01-05", "2027-01-06", "2027-01-07"]),
-      { ...job("fence", ["2026-12-17"]), assigneeId: "eli", assigneeIds: ["eli"], submittedById: "eli" },
+      { ...job("fence", ["2026-12-17"]), assigneeId: "lou", assigneeIds: ["lou"], submittedById: "lou" },
     ];
     state.listTasks.mockImplementation(async () => state.tasks);
     state.listAttachments.mockResolvedValue(new Map());
@@ -193,8 +193,8 @@ describe("worker moves", () => {
     expect(state.recordMove).toHaveBeenCalledWith({
       taskId: "mulch",
       taskTitle: "Job mulch",
-      movedById: "otto",
-      movedByName: "Otto",
+      movedById: "kit",
+      movedByName: "Kit",
       fromDates: ["2026-12-17"],
       toDates: ["2026-12-22"],
     });
@@ -305,7 +305,7 @@ describe("worker moves", () => {
   it("shows a pending move on the task list", async () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     const move = {
-      id: "move-1", taskId: "mulch", taskTitle: "Job mulch", movedById: "otto", movedByName: "Otto",
+      id: "move-1", taskId: "mulch", taskTitle: "Job mulch", movedById: "kit", movedByName: "Kit",
       fromDates: ["2026-12-17"], toDates: ["2026-12-22"], createdAt: "2026-12-16T00:00:00.000Z", seenAt: null, undoneAt: null,
     };
     state.listMoves.mockResolvedValue([move]);

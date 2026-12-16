@@ -41,7 +41,7 @@ function hoursText(hours: number): string {
   return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(2))}h`;
 }
 
-/** "Otto 7h", "Eli 3h + ?" or "Eli ?" when no job that day has an estimate. */
+/** "Kit 7h", "Lou 3h + ?" or "Lou ?" when no job that day has an estimate. */
 export function loadText(name: string, load: { hours: number; unknown: number }): string {
   if (!load.hours && load.unknown) return `${name} ?`;
   return `${name} ${hoursText(load.hours)}${load.unknown ? ' + ?' : ''}`;

@@ -28,15 +28,15 @@ describe('PinPanel', () => {
   });
 
   it('shows nothing for a worker with no pin', () => {
-    render(<PinPanel pins={[pin('otto', 'Otto', 'b', 'Weed rows', 0, 0)]} tasks={[]} myId="me" isHarnold={false} onToggleStep={vi.fn()} onUnpin={vi.fn()} onOpen={vi.fn()} />);
+    render(<PinPanel pins={[pin('kit', 'Kit', 'b', 'Weed rows', 0, 0)]} tasks={[]} myId="me" isHarnold={false} onToggleStep={vi.fn()} onUnpin={vi.fn()} onOpen={vi.fn()} />);
     expect(screen.queryByTestId('pin-panel')).toBeNull();
   });
 
   it('tells Harnold what each person is on', () => {
-    render(<PinPanel pins={[pin('otto', 'Otto', 'b', 'Mulch young trees', 2, 5), pin('eli', 'Eli', 'c', 'Check troughs', 0, 0)]} tasks={[]} myId="harnold" isHarnold onToggleStep={vi.fn()} onUnpin={vi.fn()} onOpen={vi.fn()} />);
+    render(<PinPanel pins={[pin('kit', 'Kit', 'b', 'Mulch young trees', 2, 5), pin('lou', 'Lou', 'c', 'Check troughs', 0, 0)]} tasks={[]} myId="harnold" isHarnold onToggleStep={vi.fn()} onUnpin={vi.fn()} onOpen={vi.fn()} />);
     const text = screen.getByTestId('pin-panel').textContent;
-    expect(text).toContain('Otto is on: Mulch young trees (step 3 of 5)');
-    expect(text).toContain('Eli is on: Check troughs');
+    expect(text).toContain('Kit is on: Mulch young trees (step 3 of 5)');
+    expect(text).toContain('Lou is on: Check troughs');
     expect(text).not.toContain('Check troughs (');
   });
 });

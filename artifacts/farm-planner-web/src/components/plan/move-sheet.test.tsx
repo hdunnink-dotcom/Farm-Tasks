@@ -11,7 +11,7 @@ function renderSheet(task: FarmTask, extra: { isHarnold?: boolean; rainyDays?: s
   const onPick = vi.fn();
   render(
     <MoveSheet task={task} fromDate="2026-12-17" tasks={extra.tasks ?? [task]} today={TODAY} rainyDays={extra.rainyDays ?? []}
-      names={{ otto: 'Otto' }} isHarnold={extra.isHarnold ?? false} onPick={onPick} onClose={vi.fn()} onOpenCard={openCard} mode={extra.mode} />,
+      names={{ kit: 'Kit' }} isHarnold={extra.isHarnold ?? false} onPick={onPick} onClose={vi.fn()} onOpenCard={openCard} mode={extra.mode} />,
   );
   return onPick;
 }
@@ -48,7 +48,7 @@ describe('MoveSheet', () => {
   it('shows a full day', () => {
     const other = testJob('o', { scheduledDates: ['2026-12-22'], estimatedHours: 7 });
     renderSheet(testJob('a', { scheduledDates: ['2026-12-17'], estimatedHours: 2 }), { tasks: [other] });
-    expect(day('2026-12-22').textContent).toContain('Otto over 8 h (9 h)');
+    expect(day('2026-12-22').textContent).toContain('Kit over 8 h (9 h)');
   });
 
   it('tells crew a fixed job cannot move', () => {

@@ -14,7 +14,7 @@ function pointer(type: string, target: EventTarget, x: number, y: number) {
 
 function setup(tasks = [testJob('a', { scheduledDates: [THU] }), testJob('b', { scheduledDates: [THU] })], isHarnold = false) {
   const handlers = { onMove: vi.fn(), onReorder: vi.fn(), onBlocked: vi.fn() };
-  render(<PlanView tasks={tasks} isHarnold={isHarnold} myId="otto" today="2026-12-16" width={1400} onOpen={vi.fn()} {...handlers} />);
+  render(<PlanView tasks={tasks} isHarnold={isHarnold} myId="kit" today="2026-12-16" width={1400} onOpen={vi.fn()} {...handlers} />);
   return handlers;
 }
 

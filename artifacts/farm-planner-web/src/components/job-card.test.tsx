@@ -63,9 +63,9 @@ describe('Full job card', () => {
   });
 
   it('shows who moved it, waiting and checked badges', () => {
-    const move = { id: 'm1', taskId: 'job-1', taskTitle: 'Plant the swale', movedById: 'w2', movedByName: 'Otto', fromDates: ['2026-12-16'], toDates: ['2026-12-17'], createdAt: '2026-12-15T00:00:00.000Z' };
+    const move = { id: 'm1', taskId: 'job-1', taskTitle: 'Plant the swale', movedById: 'w2', movedByName: 'Kit', fromDates: ['2026-12-16'], toDates: ['2026-12-17'], createdAt: '2026-12-15T00:00:00.000Z' };
     const { unmount } = render(<TaskDetailsDialog task={job({ pendingMove: move } as Partial<FarmTask>)} onClose={vi.fn()} />);
-    expect(screen.getByText('Moved by Otto')).toBeTruthy();
+    expect(screen.getByText('Moved by Kit')).toBeTruthy();
     unmount();
     const second = render(<TaskDetailsDialog task={job({ reviewStatus: 'pending' } as Partial<FarmTask>)} onClose={vi.fn()} />);
     expect(screen.getByText('Waiting for Harnold')).toBeTruthy();
