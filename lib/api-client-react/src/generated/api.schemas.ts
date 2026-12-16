@@ -843,6 +843,10 @@ export type GetFarmMonthlySummaryParams = {
 month: string;
 };
 
+export type ListTaskMovesParams = {
+unseen?: boolean;
+};
+
 export type ListAssistantProposalsParams = {
 status?: ListAssistantProposalsStatus;
 };

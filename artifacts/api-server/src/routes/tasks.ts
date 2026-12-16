@@ -8,6 +8,9 @@ import {
   GetFarmTaskSummaryResponse,
   ListFarmTasksQueryParams,
   ListFarmTasksResponse,
+  ListTaskMovesResponse,
+  MarkTaskMoveSeenResponse,
+  UndoTaskMoveResponse,
   UpdateFarmTaskBody,
   UpdateFarmTaskParams,
   UpdateFarmTaskResponse,
@@ -21,7 +24,10 @@ import {
   findSheetTask,
   listSheetTasks,
   listCompletionRecords,
+  findTaskMove,
   listTaskMoves,
+  markTaskMoveSeen,
+  markTaskMoveUndone,
   recordTaskMove,
   updateSheetTask,
   type TaskMoveRecord,
@@ -700,6 +706,71 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     }
     req.log.error({ err: error }, "Could not update Google Sheets task");
     res.status(502).json({ error: "Could not update this task in the connected Google Sheet." });
+  }
+});
+
+const MOVES_MASTER_ONLY = "Only Harnold can see moves.";
+
+router.get("/tasks/moves", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  if (!isMaster(member)) { res.status(403).json({ error: MOVES_MASTER_ONLY }); return; }
+  try {
+    // Read the flag by hand: a coerced boolean would treat "false" as true.
+    const unseenOnly = req.query.unseen === "true";
+    const moves = await listTaskMoves({ unseenOnly });
+    const unseenCount = unseenOnly
+      ? moves.length
+      : moves.filter((move) => move.seenAt === null && move.undoneAt === null).length;
+    res.set("Cache-Control", "no-store");
+    res.json(ListTaskMovesResponse.parse({ moves, unseenCount }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not read task moves");
+    res.status(502).json({ error: "Could not read job moves." });
+  }
+});
+
+router.post("/tasks/moves/:moveId/seen", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  if (!isMaster(member)) { res.status(403).json({ error: MOVES_MASTER_ONLY }); return; }
+  try {
+    const move = await markTaskMoveSeen(String(req.params.moveId));
+    if (!move) { res.status(404).json({ error: "Move not found." }); return; }
+    res.json(MarkTaskMoveSeenResponse.parse(move));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not mark task move seen");
+    res.status(502).json({ error: "Could not update this move." });
+  }
+});
+
+router.post("/tasks/moves/:moveId/undo", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  if (!isMaster(member)) { res.status(403).json({ error: MOVES_MASTER_ONLY }); return; }
+  try {
+    const move = await findTaskMove(String(req.params.moveId));
+    if (!move) { res.status(404).json({ error: "Move not found." }); return; }
+    if (move.undoneAt) { res.status(409).json({ error: "Already moved back." }); return; }
+    const existing = await findSheetTask(move.taskId);
+    if (!existing) { res.status(404).json({ error: "Task not found." }); return; }
+    if (!sameDates(currentTaskDates(existing), move.toDates)) {
+      res.status(409).json({ error: "This job changed after the move. Check it and move it by hand." });
+      return;
+    }
+    const task = await updateSheetTask(move.taskId, {
+      task: existing.task,
+      scheduledDates: move.fromDates,
+      calendarStart: move.fromDates[0] ?? "",
+    });
+    if (!task) { res.status(404).json({ error: "Task not found." }); return; }
+    // A second tap at the same moment finds it already undone; the dates are the same either way.
+    await markTaskMoveUndone(move.id);
+    queueDailyPlanRefresh(`task-move-undo:${member.clerkId}`);
+    res.json(UndoTaskMoveResponse.parse((await withAttachments([task]))[0]));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not undo task move");
+    res.status(502).json({ error: "Could not move this job back." });
   }
 });
 

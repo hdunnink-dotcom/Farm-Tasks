@@ -162,6 +162,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PendingTaskList"
+  /tasks/moves:
+    get:
+      operationId: listTaskMoves
+      tags: [tasks]
+      summary: List job moves made by workers, for Harnold
+      parameters:
+        - in: query
+          name: unseen
+          required: false
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Worker moves, newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskMoveList" }
+  /tasks/moves/{moveId}/seen:
+    post:
+      operationId: markTaskMoveSeen
+      tags: [tasks]
+      summary: Mark a worker move as seen
+      parameters:
+        - in: path
+          name: moveId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The move
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskMove" }
+  /tasks/moves/{moveId}/undo:
+    post:
+      operationId: undoTaskMove
+      tags: [tasks]
+      summary: Move a job back to the days it had before a worker moved it
+      parameters:
+        - in: path
+          name: moveId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The job, back on its old days
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FarmTask" }
+        "409":
+          description: The job changed after the move, or it was already moved back
   /tasks/{taskId}/approve:
     post:
       operationId: approveFarmTask

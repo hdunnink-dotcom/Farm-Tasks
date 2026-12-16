@@ -64,6 +64,7 @@ export * from './healthStatus';
 export * from './listAssistantProposalsParams';
 export * from './listAssistantProposalsStatus';
 export * from './listFarmTasksParams';
+export * from './listTaskMovesParams';
 export * from './monthlyCompletionBucket';
 export * from './monthlyCompletionWorker';
 export * from './monthlyTaskSummary';

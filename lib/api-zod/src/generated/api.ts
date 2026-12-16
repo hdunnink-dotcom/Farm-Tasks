@@ -533,6 +533,131 @@ export const ListPendingFarmTasksResponse = zod.object({
 
 
 /**
+ * @summary List job moves made by workers, for Harnold
+ */
+export const ListTaskMovesQueryParams = zod.object({
+  "unseen": zod.coerce.boolean().optional()
+})
+
+export const ListTaskMovesResponse = zod.object({
+  "moves": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+})),
+  "unseenCount": zod.number()
+})
+
+
+/**
+ * @summary Mark a worker move as seen
+ */
+export const MarkTaskMoveSeenParams = zod.object({
+  "moveId": zod.coerce.string()
+})
+
+export const MarkTaskMoveSeenResponse = zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Move a job back to the days it had before a worker moved it
+ */
+export const UndoTaskMoveParams = zod.object({
+  "moveId": zod.coerce.string()
+})
+
+export const undoTaskMoveResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+export const undoTaskMoveResponseScheduledDatesMax = 366;
+
+export const undoTaskMoveResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const undoTaskMoveResponseEstimatedHoursMin = 0.25;
+export const undoTaskMoveResponseEstimatedHoursMax = 24;
+
+
+
+export const UndoTaskMoveResponse = zod.object({
+  "id": zod.string(),
+  "group": zod.string(),
+  "task": zod.string(),
+  "done": zod.boolean(),
+  "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
+  "month": zod.string(),
+  "location": zod.string(),
+  "latitude": zod.number().nullish(),
+  "longitude": zod.number().nullish(),
+  "locationCapturedAt": zod.string().nullish(),
+  "atlasLink": zod.string().optional(),
+  "notes": zod.string(),
+  "link": zod.string(),
+  "subtasks": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "done": zod.boolean()
+})),
+  "attachments": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "name": zod.string(),
+  "contentType": zod.string(),
+  "size": zod.number(),
+  "downloadUrl": zod.string()
+})),
+  "source": zod.enum(['Manual', 'Google Calendar']),
+  "calendarEventId": zod.string(),
+  "calendarRecurringEventId": zod.string(),
+  "calendarStart": zod.string(),
+  "scheduledDates": zod.array(zod.string().regex(undoTaskMoveResponseScheduledDatesItemRegExp)).max(undoTaskMoveResponseScheduledDatesMax).describe('Canonical sorted, unique Pacific\/Auckland calendar date keys for one linked task. calendarStart remains the primary (first) date for backwards compatibility.'),
+  "recurrence": zod.enum(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']).optional().describe('Manual task recurrence interval. Imported calendar tasks must use none.'),
+  "repeatWeekly": zod.boolean().optional(),
+  "calendarUpdated": zod.string(),
+  "updatedAt": zod.coerce.date(),
+  "assigneeId": zod.string(),
+  "assigneeName": zod.string(),
+  "assigneeIds": zod.array(zod.string()).optional().describe('Canonical list of assigned farm member or pending invitation IDs.'),
+  "assigneeNames": zod.array(zod.string()).optional().describe('Display names corresponding by index to assigneeIds.'),
+  "reviewStatus": zod.enum(['approved', 'pending', 'rejected']).optional(),
+  "submittedById": zod.string().optional(),
+  "submittedByName": zod.string().optional(),
+  "reviewNote": zod.string().optional(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(undoTaskMoveResponseDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(undoTaskMoveResponseEstimatedHoursMin).max(undoTaskMoveResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
+})
+
+
+/**
  * @summary Approve a worker task
  */
 export const ApproveFarmTaskParams = zod.object({

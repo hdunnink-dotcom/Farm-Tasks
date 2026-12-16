@@ -45,10 +45,13 @@ import type {
   HealthStatus,
   ListAssistantProposalsParams,
   ListFarmTasksParams,
+  ListTaskMovesParams,
   MonthlyTaskSummary,
   PendingTaskList,
   TaskInput,
   TaskList,
+  TaskMove,
+  TaskMoveList,
   TaskReview,
   TaskSummary,
   TaskUpdate
@@ -694,6 +697,232 @@ export function useListPendingFarmTasks<TData = Awaited<ReturnType<typeof listPe
 
 
 
+
+export const getListTaskMovesUrl = (params?: ListTaskMovesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/tasks/moves?${stringifiedParams}` : `/api/tasks/moves`
+}
+
+/**
+ * @summary List job moves made by workers, for Harnold
+ */
+export const listTaskMoves = async (params?: ListTaskMovesParams, options?: Parameters<typeof customFetch>[1]): Promise<TaskMoveList> => {
+
+  return customFetch<TaskMoveList>(getListTaskMovesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTaskMovesQueryKey = (params?: ListTaskMovesParams,) => {
+    return [
+    `/api/tasks/moves`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTaskMovesQueryOptions = <TData = Awaited<ReturnType<typeof listTaskMoves>>, TError = ErrorType<unknown>>(params?: ListTaskMovesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTaskMoves>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTaskMovesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTaskMoves>>> = ({ signal }) => listTaskMoves(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTaskMoves>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListTaskMovesQueryResult = NonNullable<Awaited<ReturnType<typeof listTaskMoves>>>
+export type ListTaskMovesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List job moves made by workers, for Harnold
+ */
+
+export function useListTaskMoves<TData = Awaited<ReturnType<typeof listTaskMoves>>, TError = ErrorType<unknown>>(
+ params?: ListTaskMovesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTaskMoves>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListTaskMovesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMarkTaskMoveSeenUrl = (moveId: string,) => {
+
+
+
+
+  return `/api/tasks/moves/${moveId}/seen`
+}
+
+/**
+ * @summary Mark a worker move as seen
+ */
+export const markTaskMoveSeen = async (moveId: string, options?: Parameters<typeof customFetch>[1]): Promise<TaskMove> => {
+
+  return customFetch<TaskMove>(getMarkTaskMoveSeenUrl(moveId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkTaskMoveSeenMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markTaskMoveSeen>>, TError,{moveId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markTaskMoveSeen>>, TError,{moveId: string}, TContext> => {
+
+const mutationKey = ['markTaskMoveSeen'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markTaskMoveSeen>>, {moveId: string}> = (props) => {
+          const {moveId} = props ?? {};
+
+          return  markTaskMoveSeen(moveId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkTaskMoveSeenMutationResult = NonNullable<Awaited<ReturnType<typeof markTaskMoveSeen>>>
+
+    export type MarkTaskMoveSeenMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark a worker move as seen
+ */
+export const useMarkTaskMoveSeen = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markTaskMoveSeen>>, TError,{moveId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markTaskMoveSeen>>,
+        TError,
+        {moveId: string},
+        TContext
+      > => {
+      return useMutation(getMarkTaskMoveSeenMutationOptions(options));
+    }
+
+export const getUndoTaskMoveUrl = (moveId: string,) => {
+
+
+
+
+  return `/api/tasks/moves/${moveId}/undo`
+}
+
+/**
+ * @summary Move a job back to the days it had before a worker moved it
+ */
+export const undoTaskMove = async (moveId: string, options?: Parameters<typeof customFetch>[1]): Promise<FarmTask> => {
+
+  return customFetch<FarmTask>(getUndoTaskMoveUrl(moveId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoTaskMoveMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoTaskMove>>, TError,{moveId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoTaskMove>>, TError,{moveId: string}, TContext> => {
+
+const mutationKey = ['undoTaskMove'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoTaskMove>>, {moveId: string}> = (props) => {
+          const {moveId} = props ?? {};
+
+          return  undoTaskMove(moveId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoTaskMoveMutationResult = NonNullable<Awaited<ReturnType<typeof undoTaskMove>>>
+
+    export type UndoTaskMoveMutationError = ErrorType<void>
+
+    /**
+ * @summary Move a job back to the days it had before a worker moved it
+ */
+export const useUndoTaskMove = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoTaskMove>>, TError,{moveId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof undoTaskMove>>,
+        TError,
+        {moveId: string},
+        TContext
+      > => {
+      return useMutation(getUndoTaskMoveMutationOptions(options));
+    }
 
 export const getApproveFarmTaskUrl = (taskId: string,) => {
 
