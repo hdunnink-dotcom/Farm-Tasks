@@ -182,6 +182,14 @@ One list of named places on the farm, used by the task form, the bot (Claude pla
 - Harnold can add, rename or hide a place by hand. When he says "shapes updated", Claude refreshes the list from Atlas and shows what changed before saving.
 - Old jobs keep their typed location text. Where it matches a place, they are linked to it.
 
+### Where section on the job form (decided 17 Dec)
+
+One "Where" section, the same on quick add and the full form. It combines PR #8 (closed) and the map from PR #9.
+- Pick a place: the grouped list above.
+- Use my location: the phone's GPS (from PR #8).
+- Pick on map: tap the spot (from PR #9).
+- Picking a named place also drops the pin. The job card shows the place name and a small map.
+
 ### Map layers (decided 12 Dec)
 
 - Claude pulls the layers straight from Atlas with an export, which was tested and works on 12 Dec. Harnold doesn't need to export anything. After he edits shapes in Atlas, he says "shapes updated" and Claude refreshes them.
