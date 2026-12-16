@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'wouter';
 import { useAuth, UserButton } from '@clerk/react';
 import { useMe } from '@/hooks/use-me';
+import { JobCardActionBar, JobCardBadges, JobCardBiogro, JobCardFacts, type JobCardActions, type PlaceName } from '@/components/job-card-parts';
 import {
   ArrowUpRight,
   CalendarDays,
@@ -474,7 +475,17 @@ export function TaskCard({ task, onToggle, onEdit, onDelete, onOpen, onToggleSub
   );
 }
 
-export function TaskDetailsDialog({ task, onClose, onEdit }: { task?: FarmTask; onClose: () => void; /** Shows an Edit button that hands over to the full task form. */ onEdit?: (task: FarmTask) => void }) {
+export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, onToggleStep, ...actions }: {
+  task?: FarmTask;
+  onClose: () => void;
+  /** Shows an Edit button that hands over to the full task form (Harnold only when isHarnold is given). */
+  onEdit?: (task: FarmTask) => void;
+  /** Left out by older screens, which keep Edit for everyone. */
+  isHarnold?: boolean;
+  places?: PlaceName[];
+  /** Makes the steps tick boxes. */
+  onToggleStep?: (task: FarmTask, stepId: string, done: boolean) => void;
+} & JobCardActions) {
   const [fullScreenPhoto, setFullScreenPhoto] = useState<string | null>(null);
   const photoTriggerRef = useRef<HTMLButtonElement | null>(null);
   if (!task) return null;
@@ -490,16 +501,19 @@ export function TaskDetailsDialog({ task, onClose, onEdit }: { task?: FarmTask; 
         <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl outline-none lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:max-w-2xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[1.75rem]">
         <div className="sticky top-0 z-10 flex items-start justify-between border-b border-[hsl(var(--border))] bg-[hsl(42_45%_97%/.95)] px-5 py-4 backdrop-blur-md lg:px-7">
           <div><p className="font-mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--muted-foreground))]">Task details</p><Dialog.Title className="mt-1 font-serif text-3xl leading-tight text-[hsl(var(--foreground))]">{task.task}</Dialog.Title></div>
-          <div className="flex shrink-0 items-center gap-1">{onEdit && <button type="button" onClick={() => onEdit(task)} data-testid="button-edit-task-details" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] px-3 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Pencil size={14} aria-hidden="true" /> Edit</button>}
+          <div className="flex shrink-0 items-center gap-1">{onEdit && isHarnold !== false && <button type="button" onClick={() => onEdit(task)} data-testid="button-edit-task-details" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] px-3 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Pencil size={14} aria-hidden="true" /> Edit</button>}
           <Dialog.Close asChild><button type="button" aria-label="Close task details" data-testid="button-close-task-details" className="flex size-11 shrink-0 items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><X size={19} /></button></Dialog.Close></div>
         </div>
         <Dialog.Description className="sr-only">Task information, attachments, location, and schedule.</Dialog.Description>
         <div className="space-y-6 px-5 py-6 lg:px-7">
-          <div className="flex flex-wrap gap-2"><UrgencyPill urgency={task.urgency} /><span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 text-xs font-semibold">{task.group}</span>{assigneeNames.map((name, index) => <span key={`${name}-${index}`} className="rounded-full bg-[hsl(76_35%_92%/.7)] px-3 py-1.5 text-xs font-semibold">Assigned to {name}</span>)}</div>
+          <div className="flex flex-wrap gap-2"><UrgencyPill urgency={task.urgency} /><span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 text-xs font-semibold">{task.group}</span>{assigneeNames.map((name, index) => <span key={`${name}-${index}`} className="rounded-full bg-[hsl(76_35%_92%/.7)] px-3 py-1.5 text-xs font-semibold">Assigned to {name}</span>)}<JobCardBadges task={task} /></div>
+          <JobCardActionBar task={task} isHarnold={isHarnold === true} actions={actions} />
+          <JobCardFacts task={task} places={places} />
            <div className="grid gap-4 text-sm sm:grid-cols-2"><Detail label="Location" value={task.location || 'Not specified'} />{hasTaskCoordinates(task) && <Detail label="GPS pin" value={formatCoordinatePair(task.latitude, task.longitude)} />}<Detail label="Scheduled" value={scheduledLabel || 'Not scheduled'} /><Detail label="Month" value={task.month || 'Not selected'} /><Detail label="Status" value={task.done ? 'Completed' : 'Open'} /><Detail label="Source" value={task.source} /></div>
           {(mapsUrl || isSafeExternalUrl(task.atlasLink)) && <div className="flex flex-wrap gap-2">{mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer" data-testid={`open-task-map-${task.id}`} className="inline-flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-3 py-2 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--secondary))]"><MapPin size={14} />Open in Google Maps</a>}{isSafeExternalUrl(task.atlasLink) && <a href={task.atlasLink} target="_blank" rel="noreferrer" data-testid={`open-task-atlas-${task.id}`} className="inline-flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-3 py-2 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--secondary))]"><ArrowUpRight size={14} />Open Atlas map</a>}</div>}
+          <JobCardBiogro task={task} />
           {task.notes && <div><p className="detail-label">Notes</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[hsl(var(--foreground))]">{task.notes}</p></div>}
-          {task.subtasks.length > 0 && <div><p className="detail-label">Steps</p><ul className="mt-2 space-y-2">{task.subtasks.map((step) => <li key={step.id} className="flex items-center gap-2 text-sm"><span className={`flex size-5 items-center justify-center rounded-full border ${step.done ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-white' : 'border-[hsl(var(--border))]'}`}>{step.done && <Check size={12} />}</span><span className={step.done ? 'text-[hsl(var(--muted-foreground))] line-through' : ''}>{step.title}</span></li>)}</ul></div>}
+          {task.subtasks.length > 0 && <div><p className="detail-label">Steps</p><ul className="mt-2 space-y-2">{task.subtasks.map((step) => <li key={step.id}><label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={step.done} disabled={!onToggleStep || task.done} onChange={(event) => onToggleStep?.(task, step.id, event.target.checked)} className="size-5 accent-[hsl(var(--primary))]" /><span className={step.done ? 'text-[hsl(var(--muted-foreground))] line-through' : ''}>{step.title}</span></label></li>)}</ul></div>}
           {task.link && <div><p className="detail-label">Reference link</p><a href={task.link} target="_blank" rel="noreferrer" className="mt-2 block break-all text-sm font-medium text-[hsl(var(--primary))] hover:underline">{task.link}</a></div>}
           {task.attachments.length > 0 && <div><p className="detail-label">Photos & files</p>{photos.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{photos.map((file) => <button type="button" key={file.id} aria-label={`Open full-screen photo: ${file.name}`} onClick={(event) => { photoTriggerRef.current = event.currentTarget; setFullScreenPhoto(file.downloadUrl); }} className="group relative aspect-square overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]" data-testid={`button-preview-photo-${file.id}`}><img src={`${file.downloadUrl}?size=thumb`} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform group-hover:scale-105" /><span className="absolute bottom-2 right-2 rounded-full bg-black/60 p-1.5 text-white"><Maximize2 size={13} /></span></button>)}</div>}{files.length > 0 && <ul className="mt-3 space-y-2">{files.map((file) => <li key={file.id}><a href={file.downloadUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm text-[hsl(var(--primary))] hover:underline"><Paperclip size={14} />{file.name}<span className="ml-auto text-xs text-[hsl(var(--muted-foreground))]">Open file</span></a></li>)}</ul>}</div>}
           {task.attachments.length === 0 && <p className="text-sm text-[hsl(var(--muted-foreground))]">No photos or files attached.</p>}

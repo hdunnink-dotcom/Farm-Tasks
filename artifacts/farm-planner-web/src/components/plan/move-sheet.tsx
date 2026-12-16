@@ -11,7 +11,7 @@ function blocks(warning: MoveWarning, isHarnold: boolean): boolean {
 }
 
 /** Tap a job, pick a day. Each day shows its warnings before you choose. */
-export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHarnold, onPick, onClose, onOpenCard }: {
+export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHarnold, onPick, onClose, onOpenCard, mode = 'move' }: {
   task: FarmTask;
   fromDate: string | null;
   tasks: FarmTask[];
@@ -22,11 +22,15 @@ export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHa
   onPick: (date: string) => void;
   onClose: () => void;
   onOpenCard?: () => void;
+  /** Copy makes a new job, so the fixed-date and waiting locks do not apply. */
+  mode?: 'move' | 'copy';
 }) {
   const job = asPlanTask(task);
   const planTasks = tasks.map(asPlanTask);
   const current = taskDays(task);
-  const lock = !isHarnold && (task.fixedDate || task.source === 'Google Calendar')
+  const copying = mode === 'copy';
+  const freeOfLocks = isHarnold || copying;
+  const lock = copying ? '' : !isHarnold && (task.fixedDate || task.source === 'Google Calendar')
     ? 'This job has a fixed date. Ask Harnold to move it.'
     : !isHarnold && task.reviewStatus === 'pending'
       ? 'Harnold has to check this job before it can move.'
@@ -36,13 +40,13 @@ export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHa
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 md:items-center" onClick={onClose}>
       <div
         role="dialog"
-        aria-label={`Move ${task.task}`}
+        aria-label={copying ? `Copy ${task.task} to another day` : `Move ${task.task}`}
         className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-[hsl(var(--card))] p-4 shadow-xl md:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[.15em] text-[hsl(var(--muted-foreground))]">Move{fromDate ? ` from ${dayLabel(fromDate)}` : ''}</p>
+            <p className="font-mono text-[10px] uppercase tracking-[.15em] text-[hsl(var(--muted-foreground))]">{copying ? 'Copy to another day' : `Move${fromDate ? ` from ${dayLabel(fromDate)}` : ''}`}</p>
             <h2 className="font-serif text-lg font-semibold leading-tight">{task.task}</h2>
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg bg-[hsl(var(--muted))] p-2"><X size={16} /></button>
@@ -55,7 +59,7 @@ export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHa
           {sheetDays(today).map((date) => {
             const isNow = current.includes(date);
             const warnings = moveWarnings(job, date, { today, tasks: planTasks, rainyDays, names })
-              .filter((warning) => !(isHarnold && (warning.kind === 'fixed' || warning.kind === 'pending')));
+              .filter((warning) => !(freeOfLocks && (warning.kind === 'fixed' || warning.kind === 'pending')));
             const disabled = Boolean(lock) || isNow || warnings.some((warning) => blocks(warning, isHarnold));
             return (
               <button

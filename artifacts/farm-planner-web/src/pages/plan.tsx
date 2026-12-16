@@ -6,6 +6,9 @@ import { ConflictNotice, ErrorState, PageHeader, PlannerShell, RetryPendingChang
 import { PlanView, peopleFrom } from '@/components/plan/plan-view';
 import { MoveSheet } from '@/components/plan/move-sheet';
 import { FailedChanges } from '@/components/plan/failed-changes';
+import { TaskFormDialog } from '@/components/task-form-dialog';
+import { useWorkers } from '@/hooks/use-workers';
+import { copyInput } from '@/lib/plan-moves';
 import { usePlanActions } from '@/hooks/use-plan-actions';
 import { useRainyDays } from '@/hooks/use-rainy-days';
 import { toast } from '@/hooks/use-toast';
@@ -24,8 +27,9 @@ export default function PlanPage() {
   const offline = useOfflineFieldbook(true, accountScope);
   const width = useWindowWidth();
   const [today, setToday] = useState(() => aucklandDate(new Date()));
-  const [detailTask, setDetailTask] = useState<FarmTask | undefined>();
-  const [moving, setMoving] = useState<{ taskId: string; fromDate: string | null } | null>(null);
+  const [detail, setDetail] = useState<{ taskId: string; date: string | null } | null>(null);
+  const [moving, setMoving] = useState<{ taskId: string; fromDate: string | null; mode?: 'move' | 'copy' } | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Roll over to the new day if the page is left open past midnight.
   useEffect(() => {
@@ -39,6 +43,10 @@ export default function PlanPage() {
   const rainyDays = useRainyDays(Boolean(member));
   const actions = usePlanActions({ saveTask: offline.saveTask, refresh: offline.refresh, online: offline.online });
   const movingTask = moving ? tasks.find((task) => task.id === moving.taskId) : undefined;
+  const detailTask = detail ? tasks.find((task) => task.id === detail.taskId) : undefined;
+  const editingTask = editingId ? tasks.find((task) => task.id === editingId) : undefined;
+  const workers = useWorkers(isHarnold).data ?? [];
+  const failed = (fallback: string) => (cause: unknown) => toast({ title: cause instanceof Error ? cause.message : fallback });
 
   return (
     <PlannerShell
@@ -96,11 +104,50 @@ export default function PlanPage() {
           names={names}
           isHarnold={isHarnold}
           onClose={() => setMoving(null)}
-          onOpenCard={() => { setMoving(null); setDetailTask(movingTask); }}
-          onPick={(date) => { setMoving(null); void actions.moveJob(movingTask, moving.fromDate, date); }}
+          mode={moving.mode}
+          onOpenCard={moving.mode === 'copy' ? undefined : () => { setMoving(null); setDetail({ taskId: movingTask.id, date: moving.fromDate }); }}
+          onPick={(date) => {
+            setMoving(null);
+            if (moving.mode === 'copy') {
+              void offline.saveTask(undefined, copyInput(movingTask, date)).then(() => toast({ title: 'Copied.' }), failed('Could not copy the job.'));
+            } else {
+              void actions.moveJob(movingTask, moving.fromDate, date);
+            }
+          }}
         />
       )}
-      <TaskDetailsDialog task={detailTask} onClose={() => setDetailTask(undefined)} />
+      <TaskDetailsDialog
+        task={detailTask}
+        onClose={() => setDetail(null)}
+        isHarnold={isHarnold}
+        onToggleStep={(task, stepId, done) => {
+          void offline.saveTask(task, { task: task.task, subtasks: task.subtasks.map((step) => step.id === stepId ? { ...step, done } : step) }).catch(failed('Could not save the step.'));
+        }}
+        onPin={(task) => void actions.pin(task.id)}
+        onUnpin={() => void actions.unpin()}
+        onDone={(task) => {
+          setDetail(null);
+          void offline.saveTask(task, { task: task.task, done: true }).then(() => toast({ title: 'Done.' }), failed('Could not mark the job done.'));
+        }}
+        onMove={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? null }); setDetail(null); }}
+        onCopy={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? null, mode: 'copy' }); setDetail(null); }}
+        onEdit={(task) => { setDetail(null); setEditingId(task.id); }}
+        onDelete={(task) => {
+          if (!window.confirm(`Delete "${task.task}"?`)) return;
+          setDetail(null);
+          void offline.removeTask(task).then(() => toast({ title: 'Deleted.' }), failed('Could not delete the job.'));
+        }}
+      />
+      {isHarnold && (
+        <TaskFormDialog
+          open={Boolean(editingTask)}
+          task={editingTask}
+          onClose={() => setEditingId(null)}
+          onSave={async (draft) => { if (editingTask) await offline.saveTask(editingTask, draft); setEditingId(null); }}
+          workers={workers}
+          canAssign
+        />
+      )}
     </PlannerShell>
   );
 }

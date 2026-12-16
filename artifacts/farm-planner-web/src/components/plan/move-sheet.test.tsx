@@ -7,11 +7,11 @@ import { testJob } from './plan-test-data';
 const TODAY = '2026-12-16';
 const openCard = vi.fn();
 
-function renderSheet(task: FarmTask, extra: { isHarnold?: boolean; rainyDays?: string[]; tasks?: FarmTask[] } = {}) {
+function renderSheet(task: FarmTask, extra: { isHarnold?: boolean; rainyDays?: string[]; tasks?: FarmTask[]; mode?: 'move' | 'copy' } = {}) {
   const onPick = vi.fn();
   render(
     <MoveSheet task={task} fromDate="2026-12-17" tasks={extra.tasks ?? [task]} today={TODAY} rainyDays={extra.rainyDays ?? []}
-      names={{ otto: 'Otto' }} isHarnold={extra.isHarnold ?? false} onPick={onPick} onClose={vi.fn()} onOpenCard={openCard} />,
+      names={{ otto: 'Otto' }} isHarnold={extra.isHarnold ?? false} onPick={onPick} onClose={vi.fn()} onOpenCard={openCard} mode={extra.mode} />,
   );
   return onPick;
 }
@@ -67,5 +67,12 @@ describe('MoveSheet', () => {
     renderSheet(testJob('a', { scheduledDates: ['2026-12-17'] }));
     fireEvent.click(screen.getByRole('button', { name: 'Open job card' }));
     expect(openCard).toHaveBeenCalled();
+  });
+  it('copies a fixed job for crew, without the move lock', () => {
+    const onPick = renderSheet(testJob('a', { fixedDate: true, scheduledDates: ['2026-12-17'] }), { mode: 'copy' });
+    expect(screen.getByRole('dialog').getAttribute('aria-label')).toBe('Copy Job a to another day');
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(day('2026-12-18'));
+    expect(onPick).toHaveBeenCalledWith('2026-12-18');
   });
 });

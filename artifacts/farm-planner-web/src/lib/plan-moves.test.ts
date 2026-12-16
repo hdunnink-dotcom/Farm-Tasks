@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moveInput, movedDates, rainyDaysFrom, sheetDays } from './plan-moves';
+import { copyInput } from './plan-moves';
 
 describe('movedDates', () => {
   it('moves one day of a linked job and keeps the other', () => {
@@ -39,5 +40,21 @@ describe('rainyDaysFrom', () => {
   it('counts 2 mm or more as a rain day', () => {
     expect(rainyDaysFrom({ days: [{ date: '2026-12-17', totalRainMm: 1.9 }, { date: '2026-12-18', totalRainMm: 2 }] })).toEqual(['2026-12-18']);
     expect(rainyDaysFrom(undefined)).toEqual([]);
+  });
+});
+
+describe('copyInput', () => {
+  it('makes a fresh job on the picked day with its steps undone', () => {
+    const source = {
+      task: 'Mulch young trees', group: 'Plantings', urgency: 'Medium', month: 'December', location: 'Swale', notes: 'Use the old hay',
+      link: '', atlasLink: '', subtasks: [{ id: 's1', title: 'Load trailer', done: true }], assigneeId: 'w1', assigneeName: 'Sam',
+      assigneeIds: ['w1'], assigneeNames: ['Sam'], scheduledDates: ['2026-12-15', '2026-12-16'], calendarStart: '2026-12-15',
+      estimatedHours: 3, weatherNeed: 'dry', placeIds: ['p1'], dayOrder: { '2026-12-15': 1 }, done: true,
+    };
+    const input = copyInput(source as never, '2026-12-22');
+    expect(input).toMatchObject({ task: 'Mulch young trees', notes: 'Use the old hay', done: false, scheduledDates: ['2026-12-22'], calendarStart: '2026-12-22', assigneeIds: ['w1'], estimatedHours: 3, weatherNeed: 'dry', placeIds: ['p1'] });
+    expect(input.subtasks).toEqual([{ id: 's1', title: 'Load trailer', done: false }]);
+    expect(input).not.toHaveProperty('dayOrder');
+    expect(input).not.toHaveProperty('id');
   });
 });
