@@ -406,3 +406,16 @@ describe('TaskFormDialog attachment deletion recovery', () => {
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['/api/tasks'] });
   });
 });
+
+describe('TaskFormDialog pick on map', () => {
+  it('opens and closes the map panel from the field pin section', () => {
+    render(<TaskFormDialog open onClose={vi.fn()} onSave={vi.fn()} />);
+
+    expect(screen.queryByTestId('pick-on-map-panel')).toBeNull();
+    fireEvent.click(screen.getByTestId('button-pick-on-map'));
+    expect(screen.getByTestId('pick-on-map-panel')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('button-pick-on-map'));
+    expect(screen.queryByTestId('pick-on-map-panel')).toBeNull();
+  });
+});
+

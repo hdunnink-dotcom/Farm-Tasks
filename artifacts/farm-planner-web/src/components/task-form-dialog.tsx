@@ -9,6 +9,7 @@ import { calendarStartDayKey, isValidAucklandDateKey, normalizeTaskSchedule, tas
 import { attachmentErrorMessage, MAX_ATTACHMENT_SIZE, uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { FARM_MAP_START_URL } from '@/lib/task-map-links';
+import { FarmMap } from '@/components/farm-map';
 import { formatCoordinatePair, parseCoordinatePair } from '@/lib/coordinates';
 import { DEFAULT_FARM_GROUPS } from '@/lib/farm-settings-options';
 import { ScheduledDatePicker } from './scheduled-date-picker';
@@ -101,6 +102,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
   } | null>(null);
   const [locationStatus, setLocationStatus] = useState('');
   const [capturingLocation, setCapturingLocation] = useState(false);
+  const [pickingOnMap, setPickingOnMap] = useState(false);
   const [coordinateText, setCoordinateText] = useState('');
   const [calendarError, setCalendarError] = useState('');
   const [linkedDate, setLinkedDate] = useState('');
@@ -152,6 +154,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
       setLocationStatus('');
       setCoordinateText(formatCoordinatePair(next.latitude, next.longitude));
       setCapturingLocation(false);
+      setPickingOnMap(false);
       setCalendarError('');
       setLinkedDate('');
       setSubmitting(false);
@@ -188,6 +191,15 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
+  };
+  const placePinOnMap = (latitude: number, longitude: number) => {
+    const lat = Number(latitude.toFixed(6));
+    const lng = Number(longitude.toFixed(6));
+    set('latitude', lat);
+    set('longitude', lng);
+    set('locationCapturedAt', new Date().toISOString());
+    setCoordinateText(formatCoordinatePair(lat, lng));
+    setLocationStatus('Pin placed on the map.');
   };
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -503,7 +515,21 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
               <a href={FARM_MAP_START_URL} target="_blank" rel="noreferrer" data-testid="link-open-farm-map" className="inline-flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2.5 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--secondary))]">
                 <MapPinned size={14} /> Open farm map <ExternalLink size={12} />
               </a>
+              <button type="button" onClick={() => setPickingOnMap((value) => !value)} aria-pressed={pickingOnMap} data-testid="button-pick-on-map" className="inline-flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2.5 text-xs font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]">
+                <MapPinned size={14} /> {pickingOnMap ? 'Close map' : 'Pick on map'}
+              </button>
             </div>
+            {pickingOnMap && (
+              <div className="mt-3" data-testid="pick-on-map-panel">
+                <FarmMap
+                  height={260}
+                  ariaLabel="Tap the map to place the pin"
+                  pins={typeof draft.latitude === 'number' && typeof draft.longitude === 'number' ? [{ id: 'this-task', lat: draft.latitude, lng: draft.longitude, label: draft.task || 'This task', number: 1, done: false }] : []}
+                  onPick={placePinOnMap}
+                />
+                <p className="mt-1.5 text-[11px] text-[hsl(var(--muted-foreground))]">Tap the map to place the pin. Tap again to move it.</p>
+              </div>
+            )}
             {locationStatus && <p className="mt-2 text-xs leading-5 text-[hsl(var(--primary))]" role="status">{locationStatus}</p>}
              <div className="mt-3"><FormField label="Coordinates" hint="Paste from Google Maps (-41.210458, 172.907324) or use degrees, minutes, seconds (41°12'59.40&quot;S 172°54'26.16&quot;E)."><input ref={(element) => { fieldRefs.current.coordinates = element; }} value={coordinateText} onChange={(event) => { setCoordinateText(event.target.value); setValidationError(''); }} data-testid="input-task-coordinates" inputMode="text" placeholder="-41.210458, 172.907324" className="field-input" /></FormField></div>
             <div className="mt-3"><FormField label="Atlas shared map link" hint="Optional. Paste a shared Atlas link to make it available from this task."><input ref={(element) => { fieldRefs.current.atlasLink = element; }} type="url" value={draft.atlasLink ?? ''} onChange={(event) => { set('atlasLink', event.target.value); setValidationError(''); }} data-testid="input-task-atlas-link" placeholder="https://…" className="field-input" /></FormField></div>
