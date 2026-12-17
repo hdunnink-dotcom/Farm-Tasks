@@ -117,4 +117,18 @@ describe('HoursPage', () => {
     expect(state.setMyOtherHours.mock.calls[1][0]).toEqual({ date: today, hours: 0, category: 'Admin', activity: 'General admin' });
     expect(state.setMyTaskHours).not.toHaveBeenCalled();
   });
+
+  it('prints the month timesheets, then clears the print view after printing', async () => {
+    const print = vi.fn();
+    window.print = print;
+    state.listHours.mockImplementation(async (params: { from: string; to: string }) => ({ ...params, entries: [entry({ memberId: 'kit' })], history: [] }));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Month' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Print timesheets' }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('timesheet-summary')).toBeTruthy();
+    expect(screen.getByTestId('timesheet-page-kit')).toBeTruthy();
+    window.dispatchEvent(new Event('afterprint'));
+    await waitFor(() => expect(screen.queryByTestId('timesheet-summary')).toBeNull());
+  });
 });

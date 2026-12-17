@@ -1089,3 +1089,53 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     display: table-header-group;
   }
 }
+
+@page timesheet {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+@media print {
+  body:has(.print-timesheets) .planner-sidebar,
+  body:has(.print-timesheets) .mobile-topbar,
+  body:has(.print-timesheets) .mobile-nav {
+    display: none !important;
+  }
+
+  body:has(.print-timesheets) .planner-shell,
+  body:has(.print-timesheets) .planner-main {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has(.print-timesheets) .planner-main > .page-enter {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-timesheets {
+    page: timesheet;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-timesheets .timesheet-page + .timesheet-page {
+    break-before: page;
+  }
+
+  .print-timesheets tr {
+    break-inside: avoid;
+  }
+
+  .print-timesheets thead {
+    display: table-header-group;
+  }
+
+  .print-timesheets .timesheet-note {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+}
+

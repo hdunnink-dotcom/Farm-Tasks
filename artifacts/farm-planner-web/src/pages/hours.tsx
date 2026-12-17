@@ -9,6 +9,7 @@ import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { HoursView, type HoursChange } from '@/components/hours/hours-view';
 import { HoursWide } from '@/components/hours/hours-wide';
 import { OtherHoursForm, type OtherHoursInput } from '@/components/hours/other-hours-form';
+import { TimesheetPrint } from '@/components/hours/timesheet-print';
 import { useMe } from '@/hooks/use-me';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
@@ -33,7 +34,8 @@ export default function HoursPage() {
   const wide = useWideScreen() && isHarnold;
   const [mode, setMode] = useState<HoursMode>('week');
   const [start, setStart] = useState(() => weekStart(today));
-  const [, setPrinting] = useState<string | null>(null);
+  /** 'all' or a member id while the timesheets are printing. */
+  const [printing, setPrinting] = useState<string | null>(null);
   const { from, to } = periodRange(mode, start);
   const params = { from, to };
   const period = useQuery({ queryKey: getListHoursQueryKey(params), queryFn: () => listHours(params), enabled: Boolean(me) });
@@ -47,6 +49,14 @@ export default function HoursPage() {
       setStart(weekStart(today));
     }
   }, [wide, mode, today]);
+
+  useEffect(() => {
+    if (!printing) return;
+    const done = () => setPrinting(null);
+    window.addEventListener('afterprint', done);
+    window.print();
+    return () => window.removeEventListener('afterprint', done);
+  }, [printing]);
 
   const switchMode = (next: HoursMode) => {
     if (next === mode) return;
@@ -103,6 +113,10 @@ export default function HoursPage() {
   return (
     <PlannerShell>
       <div className={`page-enter mx-auto w-full px-4 py-5 md:px-8 md:py-8 ${wide ? 'max-w-[2400px]' : 'max-w-3xl'}`}>
+        {printing && mode === 'month' && (
+          <TimesheetPrint monthStart={start} entries={period.data?.entries ?? []} memberId={printing === 'all' ? null : printing} preparedOn={today} />
+        )}
+        <div className="print:hidden">
         <PageHeader eyebrow="Timesheet" title="Hours" />
         {!me ? null : period.isError ? (
           <p role="alert" className="rounded-lg bg-[hsl(42_74%_88%)] p-3 text-sm">{serverMessage(period.error, 'Could not load the hours.')}</p>
@@ -118,7 +132,7 @@ export default function HoursPage() {
               onMode={switchMode}
               onPeriod={(by) => setStart((current) => shiftPeriod(mode, current, by))}
               onEdit={edit}
-              onPrint={setPrinting}
+              onPrint={(memberId) => setPrinting(memberId ?? 'all')}
             />
             <div className="xl:ml-auto xl:w-1/3">{otherHours}</div>
           </div>
@@ -137,6 +151,7 @@ export default function HoursPage() {
             {otherHours}
           </div>
         )}
+        </div>
       </div>
     </PlannerShell>
   );
