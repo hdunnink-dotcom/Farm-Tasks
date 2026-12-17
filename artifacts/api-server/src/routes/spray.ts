@@ -1,13 +1,14 @@
 import { Router, type IRouter } from "express";
 import {
+  ApplySavedMixResponse, ListSavedMixesResponse, SaveSavedMixBody, SaveSavedMixResponse,
   GetSpraySetupResponse, ImportSprayProductsResponse, ListSprayRecordsQueryParams, ListSprayRecordsResponse, MarkSprayRecordNotAppliedResponse,
   SaveSprayRecordBody, SaveSprayRecordResponse, SendSprayRecordBody, SendSprayRecordResponse, SetSprayProductsBody, SetSprayProductsResponse,
   SetSprayRulesBody, SetSprayRulesResponse,
 } from "@workspace/api-zod";
 import { aucklandDate, type SprayRule } from "@workspace/planner-rules";
 import { isMaster, requireMember } from "../lib/farm-access";
-import { findSheetTask } from "../lib/farm-sheet";
-import { copperRowsFor, diaryRowsFor, productsFromRegister, recentFromRecords } from "../lib/spray-records";
+import { findSheetTask, listSheetTasks, updateSheetTask } from "../lib/farm-sheet";
+import { copperRowsFor, diaryRowsFor, normalizeMix, productsFromRegister, ratesFromInputs, recentFromRecords, sameMix, type MixLine } from "../lib/spray-records";
 import * as sheet from "../lib/spray-sheet";
 import * as store from "../lib/spray-store";
 
@@ -61,8 +62,9 @@ router.post("/spray/products/import", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member || !harnoldOnly(member, res, "load the stock list")) return;
   try {
-    const merged = productsFromRegister(await sheet.readRegister(), await store.getProducts());
-    const products = await store.saveProducts(merged.products);
+    const [register, inputs, current] = await Promise.all([sheet.readRegister(), sheet.readInputs(), store.getProducts()]);
+    const merged = productsFromRegister(register, current);
+    const products = await store.saveProducts(ratesFromInputs(inputs, merged.products));
     res.json(ImportSprayProductsResponse.parse({ added: merged.added, updated: merged.updated, products }));
   } catch (error) {
     req.log.error({ err: error }, "Could not load the input register");
@@ -188,6 +190,67 @@ router.post("/spray/records/:recordId/not-applied", async (req, res): Promise<vo
   } catch (error) {
     req.log.error({ err: error }, "Could not change the BioGro record");
     res.status(502).json({ error: "Could not change the record." });
+  }
+});
+
+/** Open jobs made from this mix whose own mix is different. */
+async function jobsToUpdate(mixId: string, items: MixLine[]) {
+  return (await listSheetTasks()).filter((task) => !task.done && task.mixId === mixId && !sameMix(task.mix ?? [], items));
+}
+
+router.get("/spray/mixes", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  try {
+    res.set("Cache-Control", "no-store");
+    res.json(ListSavedMixesResponse.parse({ mixes: await store.listMixes() }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not list the saved mixes");
+    res.status(502).json({ error: "Could not load the saved mixes." });
+  }
+});
+
+router.put("/spray/mixes/:mixId", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "save mixes")) return;
+  const body = SaveSavedMixBody.safeParse(req.body);
+  const name = body.success ? body.data.name.trim() : "";
+  const items = body.success ? normalizeMix(body.data.items as MixLine[]) ?? [] : [];
+  if (!body.success || !name || !items.length) { res.status(400).json({ error: "A mix needs a name and at least one product." }); return; }
+  try {
+    const mix = await store.saveMix(req.params.mixId, { name, notes: body.data.notes.trim(), items });
+    const openJobs = (await jobsToUpdate(mix.id, mix.items)).length;
+    res.json(SaveSavedMixResponse.parse({ mix, openJobs }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not save the mix");
+    res.status(502).json({ error: "Could not save the mix." });
+  }
+});
+
+router.post("/spray/mixes/:mixId/apply", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "update jobs from a mix")) return;
+  try {
+    const mix = await store.findMix(req.params.mixId);
+    if (!mix) { res.status(404).json({ error: "That mix is gone." }); return; }
+    const jobs = await jobsToUpdate(mix.id, mix.items);
+    for (const job of jobs) await updateSheetTask(job.id, { mix: mix.items });
+    res.json(ApplySavedMixResponse.parse({ updated: jobs.length }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not update the jobs from the mix");
+    res.status(502).json({ error: "Could not update the jobs. Some may have changed: check them and try again." });
+  }
+});
+
+router.delete("/spray/mixes/:mixId", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "delete mixes")) return;
+  try {
+    await store.deleteMix(req.params.mixId);
+    res.status(204).end();
+  } catch (error) {
+    req.log.error({ err: error }, "Could not delete the mix");
+    res.status(502).json({ error: "Could not delete the mix." });
   }
 });
 

@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { db, farmSprayBlocks, farmSprayProducts, farmSprayRecords, farmSprayRules, type FarmSprayRecord } from "@workspace/db";
-import { defaultSprayRules, type SprayRule } from "@workspace/planner-rules";
-import type { StoredProduct } from "./spray-records";
+import { db, farmSprayBlocks, farmSprayMixes, farmSprayProducts, farmSprayRecords, farmSprayRules, type FarmSprayRecord } from "@workspace/db";
+import { defaultSprayRules, type SprayRate, type SprayRule, type SprayUnit } from "@workspace/planner-rules";
+import type { MixLine, StoredProduct } from "./spray-records";
 
 const num = (value: string | null): number | null => (value === null || value === undefined ? null : Number(value));
 
@@ -10,6 +10,7 @@ export async function getProducts(): Promise<StoredProduct[]> {
   return rows.map((row) => ({
     id: row.id, name: row.name, unit: row.unit === "kg" ? "kg" : "L", tags: row.tags ?? [], approved: row.approved,
     approvalNote: row.approvalNote, copperFraction: num(row.copperFraction), hidden: row.hidden, source: row.source,
+    rates: (row.rates ?? []).map((rate) => ({ label: rate.label, amount: rate.amount, unit: rate.unit as SprayUnit })),
   }));
 }
 
@@ -21,7 +22,7 @@ export async function saveProducts(products: StoredProduct[]): Promise<StoredPro
       await tx.insert(farmSprayProducts).values(products.map((product, position) => ({
         id: product.id, name: product.name.trim(), unit: product.unit, tags: product.tags, approved: product.approved,
         approvalNote: product.approvalNote, copperFraction: product.copperFraction === null ? null : String(product.copperFraction),
-        hidden: product.hidden, source: product.source ?? "manual", position, updatedAt: new Date(),
+        hidden: product.hidden, source: product.source ?? "manual", rates: product.rates ?? [], position, updatedAt: new Date(),
       })));
     }
   });
@@ -32,11 +33,14 @@ function ruleFromRow(row: typeof farmSprayRules.$inferSelect): SprayRule {
   return {
     id: row.id, kind: row.kind as SprayRule["kind"], tagsA: row.tagsA ?? [], tagsB: row.tagsB ?? [], days: row.days,
     places: row.places ?? [], bothWays: row.bothWays, message: row.message, on: row.on,
+    ...(row.level === "caution" || row.level === "danger" ? { level: row.level } : {}),
+    ...(row.fromDay ? { from: row.fromDay } : {}),
+    ...(row.toDay ? { to: row.toDay } : {}),
   };
 }
 
 function ruleValues(rules: SprayRule[]) {
-  return rules.map((rule, position) => ({ ...rule, position }));
+  return rules.map(({ level, from, to, ...rule }, position) => ({ ...rule, level: level ?? "", fromDay: from ?? "", toDay: to ?? "", position }));
 }
 
 /** The farm rules; the defaults from the Rules tab go in the first time. */
@@ -147,4 +151,30 @@ export async function recordCounts(taskIds: string[]): Promise<Map<string, numbe
   const rows = await db.select({ taskId: farmSprayRecords.taskId, count: sql<number>`count(*)::int` }).from(farmSprayRecords)
     .where(and(inArray(farmSprayRecords.taskId, taskIds), sql`${farmSprayRecords.status} <> 'not-applied'`)).groupBy(farmSprayRecords.taskId);
   return new Map(rows.map((row) => [row.taskId, Number(row.count)]));
+}
+
+export type SavedMix = { id: string; name: string; notes: string; items: MixLine[]; updatedAt: string };
+
+function mixFromRow(row: typeof farmSprayMixes.$inferSelect): SavedMix {
+  return { id: row.id, name: row.name, notes: row.notes, items: (row.items ?? []) as MixLine[], updatedAt: row.updatedAt.toISOString() };
+}
+
+export async function listMixes(): Promise<SavedMix[]> {
+  return (await db.select().from(farmSprayMixes).orderBy(farmSprayMixes.name)).map(mixFromRow);
+}
+
+export async function findMix(id: string): Promise<SavedMix | null> {
+  const [row] = await db.select().from(farmSprayMixes).where(eq(farmSprayMixes.id, id));
+  return row ? mixFromRow(row) : null;
+}
+
+export async function saveMix(id: string, mix: Omit<SavedMix, "id" | "updatedAt">): Promise<SavedMix> {
+  const values = { name: mix.name, notes: mix.notes, items: mix.items, updatedAt: new Date() };
+  const [row] = await db.insert(farmSprayMixes).values({ id, ...values })
+    .onConflictDoUpdate({ target: farmSprayMixes.id, set: values }).returning();
+  return mixFromRow(row);
+}
+
+export async function deleteMix(id: string): Promise<void> {
+  await db.delete(farmSprayMixes).where(eq(farmSprayMixes.id, id));
 }

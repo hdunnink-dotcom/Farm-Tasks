@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copperFractionFrom, formatAmount, scaleAmount, tagsForRegisterRow, type RecentSpray, type SprayUnit } from "@workspace/planner-rules";
+import { copperFractionFrom, formatAmount, parseRates, scaleAmount, tagsForRegisterRow, type RecentSpray, type SprayRate, type SprayUnit } from "@workspace/planner-rules";
 
 export type MixLine = { id: string; productId: string; name: string; amount: number; unit: SprayUnit };
 
@@ -91,8 +91,30 @@ export function firstEmptyRun(rows: string[][], count: number): number {
 
 export type StoredProduct = {
   id: string; name: string; unit: "L" | "kg"; tags: string[]; approved: boolean; approvalNote: string;
-  copperFraction: number | null; hidden: boolean; source: string;
+  copperFraction: number | null; hidden: boolean; source: string; rates?: SprayRate[];
 };
+
+/** Same product: equal names, or one name holds the other (case ignored). */
+function sameProduct(a: string, b: string): boolean {
+  const x = a.trim().toLowerCase();
+  const y = b.trim().toLowerCase();
+  return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x));
+}
+
+/** The farm's rates per 100 L from the Inputs tab (Product in A, Rate in use in E). */
+export function ratesFromInputs(rows: string[][], products: StoredProduct[]): StoredProduct[] {
+  return products.map((product) => {
+    const row = rows.find((cells) => sameProduct(String(cells[0] ?? ""), product.name));
+    if (!row) return product;
+    return { ...product, rates: parseRates(String(row[4] ?? "")) };
+  });
+}
+
+/** Mix lines without their ids, to tell whether two mixes are the same. */
+export function sameMix(a: MixLine[], b: MixLine[]): boolean {
+  const key = (items: MixLine[]) => JSON.stringify(items.map((item) => [item.productId, item.name.trim(), item.amount, item.unit]));
+  return key(a) === key(b);
+}
 
 function unitFromRate(rate: string, name: string): "L" | "kg" {
   const first = rate.split("/")[0].toLowerCase();

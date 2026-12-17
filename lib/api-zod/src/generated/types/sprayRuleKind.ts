@@ -17,4 +17,5 @@ export const SprayRuleKind = {
   needs: 'needs',
   last: 'last',
   'on-hold': 'on-hold',
+  season: 'season',
 } as const;

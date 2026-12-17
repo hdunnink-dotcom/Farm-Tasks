@@ -136,6 +136,8 @@ export type SheetTask = {
   placeIds?: string[];
   /** Spray mix per 100 L, in mixing order. */
   mix?: MixLine[];
+  /** The saved mix this job was made from, or empty. */
+  mixId?: string;
   /** Position on each day, keyed by Auckland date. */
   dayOrder?: Record<string, number>;
   /** Why the job was skipped as no longer needed; "" when not skipped. */

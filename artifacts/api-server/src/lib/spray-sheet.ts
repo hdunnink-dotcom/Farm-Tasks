@@ -6,6 +6,7 @@ const MASTER_SHEET_ID = process.env.FARM_MASTER_SHEET_ID ?? "1KeHLj1Ev02dcyukbUJ
 const DIARY = "BioGro diary";
 const COPPER = "BioGro copper load";
 const REGISTER = "BioGro input register";
+const INPUTS = "Inputs";
 /** Copper load lines start under the header in row 10. */
 const COPPER_FIRST_ROW = 11;
 
@@ -24,6 +25,12 @@ async function sheets(path: string, options?: { method?: string; body?: unknown 
 /** Product rows of the input register, from row 5. */
 export async function readRegister(): Promise<string[][]> {
   const body = await sheets(`/values/${range(`'${REGISTER}'!A5:K400`)}`) as { values?: string[][] };
+  return body.values ?? [];
+}
+
+/** Inputs tab rows from row 5: Product, Supplier, What it is, BioGro ref, Rate in use. */
+export async function readInputs(): Promise<string[][]> {
+  const body = await sheets(`/values/${range(`'${INPUTS}'!A5:E80`)}`) as { values?: string[][] };
   return body.values ?? [];
 }
 

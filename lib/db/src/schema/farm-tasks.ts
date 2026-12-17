@@ -52,6 +52,8 @@ export const farmTasks = pgTable("farm_tasks", {
   placeIds: jsonb("place_ids").$type<string[]>().notNull().default([]),
   /** Spray mix per 100 L, in mixing order. Empty for jobs that are not sprays. */
   mix: jsonb("mix").$type<FarmTaskMixItem[]>().notNull().default([]),
+  /** The saved mix this job's mix came from, or empty. */
+  mixId: text("mix_id").notNull().default(""),
   dayOrder: jsonb("day_order").$type<Record<string, number>>().notNull().default({}),
   /** Why the job was skipped as no longer needed; "" when it was not skipped. */
   skippedReason: text("skipped_reason").notNull().default(""),

@@ -248,6 +248,15 @@ describe("worker moves", () => {
     expect(state.updateTask.mock.calls[0][1]).not.toHaveProperty("mix");
   });
 
+  it("does not let a worker link a saved mix, and lets Harnold", async () => {
+    const worker = await request("PATCH", "/tasks/mulch", { task: "Job mulch", mixId: "olive-foliar" });
+    expect(worker.status).toBe(200);
+    expect(state.updateTask.mock.calls[0][1]).not.toHaveProperty("mixId");
+    state.requireMember.mockResolvedValue(HARNOLD);
+    await request("PATCH", "/tasks/mulch", { task: "Job mulch", mixId: " olive-foliar " });
+    expect(state.updateTask.mock.calls[1][1]).toMatchObject({ mixId: "olive-foliar" });
+  });
+
   it("lets Harnold change the spray mix", async () => {
     state.requireMember.mockResolvedValue(HARNOLD);
 

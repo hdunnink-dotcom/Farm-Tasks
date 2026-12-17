@@ -121,6 +121,7 @@ export const ListFarmTasksResponse = zod.object({
   "amount": zod.number().min(listFarmTasksResponseTasksItemMixItemAmountMin).max(listFarmTasksResponseTasksItemMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
 })).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
   "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })),
   "source": zod.string(),
@@ -147,6 +148,8 @@ export const createFarmTaskBodyMixItemAmountMin = 0;
 export const createFarmTaskBodyMixItemAmountMax = 100000;
 
 export const createFarmTaskBodyMixMax = 30;
+
+export const createFarmTaskBodyMixIdMax = 80;
 
 
 
@@ -188,7 +191,8 @@ export const CreateFarmTaskBody = zod.object({
   "name": zod.string().max(createFarmTaskBodyMixItemNameMax),
   "amount": zod.number().min(createFarmTaskBodyMixItemAmountMin).max(createFarmTaskBodyMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
-})).max(createFarmTaskBodyMixMax).optional()
+})).max(createFarmTaskBodyMixMax).optional(),
+  "mixId": zod.string().max(createFarmTaskBodyMixIdMax).optional()
 })
 
 export const createFarmTaskResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
@@ -287,6 +291,7 @@ export const CreateFarmTaskResponse = zod.object({
   "amount": zod.number().min(createFarmTaskResponseMixItemAmountMin).max(createFarmTaskResponseMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
 })).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
   "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
@@ -385,6 +390,8 @@ export const updateFarmTaskBodyOneMixItemAmountMax = 100000;
 
 export const updateFarmTaskBodyOneMixMax = 30;
 
+export const updateFarmTaskBodyOneMixIdMax = 80;
+
 export const updateFarmTaskBodyTwoSkipReasonMax = 200;
 
 
@@ -427,7 +434,8 @@ export const UpdateFarmTaskBody = zod.object({
   "name": zod.string().max(updateFarmTaskBodyOneMixItemNameMax),
   "amount": zod.number().min(updateFarmTaskBodyOneMixItemAmountMin).max(updateFarmTaskBodyOneMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
-})).max(updateFarmTaskBodyOneMixMax).optional()
+})).max(updateFarmTaskBodyOneMixMax).optional(),
+  "mixId": zod.string().max(updateFarmTaskBodyOneMixIdMax).optional()
 }).and(zod.object({
   "baseUpdatedAt": zod.coerce.date().optional(),
   "clientOperationId": zod.string().optional(),
@@ -531,6 +539,7 @@ export const UpdateFarmTaskResponse = zod.object({
   "amount": zod.number().min(updateFarmTaskResponseMixItemAmountMin).max(updateFarmTaskResponseMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
 })).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
   "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
@@ -663,6 +672,7 @@ export const ListPendingFarmTasksResponse = zod.object({
   "amount": zod.number().min(listPendingFarmTasksResponseTasksItemMixItemAmountMin).max(listPendingFarmTasksResponseTasksItemMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
 })).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
   "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })),
   "pendingCount": zod.number()
@@ -769,6 +779,7 @@ export const ListSkippedFarmTasksResponse = zod.object({
   "amount": zod.number().min(listSkippedFarmTasksResponseTasksItemMixItemAmountMin).max(listSkippedFarmTasksResponseTasksItemMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
 })).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
   "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })),
   "uncheckedCount": zod.number()
@@ -878,6 +889,7 @@ export const MarkSkipCheckedResponse = zod.object({
   "amount": zod.number().min(markSkipCheckedResponseMixItemAmountMin).max(markSkipCheckedResponseMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
 })).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
   "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
@@ -1146,6 +1158,7 @@ export const UndoTaskMoveResponse = zod.object({
   "amount": zod.number().min(undoTaskMoveResponseMixItemAmountMin).max(undoTaskMoveResponseMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
 })).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
   "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
@@ -1164,6 +1177,13 @@ export const getSpraySetupResponseProductsItemApprovalNoteMax = 400;
 export const getSpraySetupResponseProductsItemCopperFractionMin = 0;
 export const getSpraySetupResponseProductsItemCopperFractionMax = 1;
 
+export const getSpraySetupResponseProductsItemRatesItemLabelMax = 120;
+
+export const getSpraySetupResponseProductsItemRatesItemAmountMin = 0;
+export const getSpraySetupResponseProductsItemRatesItemAmountMax = 100000;
+
+export const getSpraySetupResponseProductsItemRatesMax = 12;
+
 export const getSpraySetupResponseRulesItemTagsAItemMax = 40;
 
 export const getSpraySetupResponseRulesItemTagsAMax = 20;
@@ -1181,6 +1201,10 @@ export const getSpraySetupResponseRulesItemPlacesMax = 20;
 
 export const getSpraySetupResponseRulesItemMessageMax = 300;
 
+export const getSpraySetupResponseRulesItemFromMax = 5;
+
+export const getSpraySetupResponseRulesItemToMax = 5;
+
 export const getSpraySetupResponseBlocksItemCropMax = 80;
 
 export const getSpraySetupResponseBlocksItemAreaHaMin = 0;
@@ -1196,18 +1220,26 @@ export const GetSpraySetupResponse = zod.object({
   "approved": zod.boolean(),
   "approvalNote": zod.string().max(getSpraySetupResponseProductsItemApprovalNoteMax),
   "copperFraction": zod.number().min(getSpraySetupResponseProductsItemCopperFractionMin).max(getSpraySetupResponseProductsItemCopperFractionMax).nullable(),
-  "hidden": zod.boolean()
+  "hidden": zod.boolean(),
+  "rates": zod.array(zod.object({
+  "label": zod.string().max(getSpraySetupResponseProductsItemRatesItemLabelMax).describe('When or where the rate applies.'),
+  "amount": zod.number().min(getSpraySetupResponseProductsItemRatesItemAmountMin).max(getSpraySetupResponseProductsItemRatesItemAmountMax),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).max(getSpraySetupResponseProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.')
 })),
   "rules": zod.array(zod.object({
   "id": zod.string(),
-  "kind": zod.enum(['never-mix', 'gap', 'not-on', 'alone', 'needs', 'last', 'on-hold']),
+  "kind": zod.enum(['never-mix', 'gap', 'not-on', 'alone', 'needs', 'last', 'on-hold', 'season']),
   "tagsA": zod.array(zod.string().max(getSpraySetupResponseRulesItemTagsAItemMax)).max(getSpraySetupResponseRulesItemTagsAMax),
   "tagsB": zod.array(zod.string().max(getSpraySetupResponseRulesItemTagsBItemMax)).max(getSpraySetupResponseRulesItemTagsBMax),
   "days": zod.number().min(getSpraySetupResponseRulesItemDaysMin).max(getSpraySetupResponseRulesItemDaysMax),
   "places": zod.array(zod.string().max(getSpraySetupResponseRulesItemPlacesItemMax)).max(getSpraySetupResponseRulesItemPlacesMax),
   "bothWays": zod.boolean(),
   "message": zod.string().min(1).max(getSpraySetupResponseRulesItemMessageMax),
-  "on": zod.boolean()
+  "on": zod.boolean(),
+  "level": zod.enum(['caution', 'danger']).optional().describe('Orange check or red stop.'),
+  "from": zod.string().max(getSpraySetupResponseRulesItemFromMax).optional().describe('Season start as MM-DD.'),
+  "to": zod.string().max(getSpraySetupResponseRulesItemToMax).optional().describe('Season end as MM-DD.')
 })),
   "recent": zod.array(zod.object({
   "date": zod.string(),
@@ -1236,6 +1268,13 @@ export const setSprayProductsBodyProductsItemApprovalNoteMax = 400;
 export const setSprayProductsBodyProductsItemCopperFractionMin = 0;
 export const setSprayProductsBodyProductsItemCopperFractionMax = 1;
 
+export const setSprayProductsBodyProductsItemRatesItemLabelMax = 120;
+
+export const setSprayProductsBodyProductsItemRatesItemAmountMin = 0;
+export const setSprayProductsBodyProductsItemRatesItemAmountMax = 100000;
+
+export const setSprayProductsBodyProductsItemRatesMax = 12;
+
 export const setSprayProductsBodyProductsMax = 300;
 
 
@@ -1249,7 +1288,12 @@ export const SetSprayProductsBody = zod.object({
   "approved": zod.boolean(),
   "approvalNote": zod.string().max(setSprayProductsBodyProductsItemApprovalNoteMax),
   "copperFraction": zod.number().min(setSprayProductsBodyProductsItemCopperFractionMin).max(setSprayProductsBodyProductsItemCopperFractionMax).nullable(),
-  "hidden": zod.boolean()
+  "hidden": zod.boolean(),
+  "rates": zod.array(zod.object({
+  "label": zod.string().max(setSprayProductsBodyProductsItemRatesItemLabelMax).describe('When or where the rate applies.'),
+  "amount": zod.number().min(setSprayProductsBodyProductsItemRatesItemAmountMin).max(setSprayProductsBodyProductsItemRatesItemAmountMax),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).max(setSprayProductsBodyProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.')
 })).max(setSprayProductsBodyProductsMax)
 })
 
@@ -1264,6 +1308,13 @@ export const setSprayProductsResponseProductsItemApprovalNoteMax = 400;
 export const setSprayProductsResponseProductsItemCopperFractionMin = 0;
 export const setSprayProductsResponseProductsItemCopperFractionMax = 1;
 
+export const setSprayProductsResponseProductsItemRatesItemLabelMax = 120;
+
+export const setSprayProductsResponseProductsItemRatesItemAmountMin = 0;
+export const setSprayProductsResponseProductsItemRatesItemAmountMax = 100000;
+
+export const setSprayProductsResponseProductsItemRatesMax = 12;
+
 export const setSprayProductsResponseProductsMax = 300;
 
 
@@ -1277,7 +1328,12 @@ export const SetSprayProductsResponse = zod.object({
   "approved": zod.boolean(),
   "approvalNote": zod.string().max(setSprayProductsResponseProductsItemApprovalNoteMax),
   "copperFraction": zod.number().min(setSprayProductsResponseProductsItemCopperFractionMin).max(setSprayProductsResponseProductsItemCopperFractionMax).nullable(),
-  "hidden": zod.boolean()
+  "hidden": zod.boolean(),
+  "rates": zod.array(zod.object({
+  "label": zod.string().max(setSprayProductsResponseProductsItemRatesItemLabelMax).describe('When or where the rate applies.'),
+  "amount": zod.number().min(setSprayProductsResponseProductsItemRatesItemAmountMin).max(setSprayProductsResponseProductsItemRatesItemAmountMax),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).max(setSprayProductsResponseProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.')
 })).max(setSprayProductsResponseProductsMax)
 })
 
@@ -1296,6 +1352,13 @@ export const importSprayProductsResponseProductsItemApprovalNoteMax = 400;
 export const importSprayProductsResponseProductsItemCopperFractionMin = 0;
 export const importSprayProductsResponseProductsItemCopperFractionMax = 1;
 
+export const importSprayProductsResponseProductsItemRatesItemLabelMax = 120;
+
+export const importSprayProductsResponseProductsItemRatesItemAmountMin = 0;
+export const importSprayProductsResponseProductsItemRatesItemAmountMax = 100000;
+
+export const importSprayProductsResponseProductsItemRatesMax = 12;
+
 
 
 export const ImportSprayProductsResponse = zod.object({
@@ -1309,8 +1372,131 @@ export const ImportSprayProductsResponse = zod.object({
   "approved": zod.boolean(),
   "approvalNote": zod.string().max(importSprayProductsResponseProductsItemApprovalNoteMax),
   "copperFraction": zod.number().min(importSprayProductsResponseProductsItemCopperFractionMin).max(importSprayProductsResponseProductsItemCopperFractionMax).nullable(),
-  "hidden": zod.boolean()
+  "hidden": zod.boolean(),
+  "rates": zod.array(zod.object({
+  "label": zod.string().max(importSprayProductsResponseProductsItemRatesItemLabelMax).describe('When or where the rate applies.'),
+  "amount": zod.number().min(importSprayProductsResponseProductsItemRatesItemAmountMin).max(importSprayProductsResponseProductsItemRatesItemAmountMax),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).max(importSprayProductsResponseProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.')
 }))
+})
+
+
+/**
+ * @summary Saved mixes to reuse on jobs
+ */
+export const listSavedMixesResponseMixesItemNameMax = 80;
+
+export const listSavedMixesResponseMixesItemNotesMax = 300;
+
+export const listSavedMixesResponseMixesItemItemsItemNameMax = 120;
+
+export const listSavedMixesResponseMixesItemItemsItemAmountMin = 0;
+export const listSavedMixesResponseMixesItemItemsItemAmountMax = 100000;
+
+export const listSavedMixesResponseMixesItemItemsMax = 30;
+
+
+
+export const ListSavedMixesResponse = zod.object({
+  "mixes": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string().min(1).max(listSavedMixesResponseMixesItemNameMax),
+  "notes": zod.string().max(listSavedMixesResponseMixesItemNotesMax),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(listSavedMixesResponseMixesItemItemsItemNameMax),
+  "amount": zod.number().min(listSavedMixesResponseMixesItemItemsItemAmountMin).max(listSavedMixesResponseMixesItemItemsItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).max(listSavedMixesResponseMixesItemItemsMax),
+  "updatedAt": zod.string()
+}))
+})
+
+
+/**
+ * @summary Harnold saves a mix. Says how many open jobs use it with a different mix.
+ */
+export const SaveSavedMixParams = zod.object({
+  "mixId": zod.coerce.string()
+})
+
+export const saveSavedMixBodyNameMax = 80;
+
+export const saveSavedMixBodyNotesMax = 300;
+
+export const saveSavedMixBodyItemsItemNameMax = 120;
+
+export const saveSavedMixBodyItemsItemAmountMin = 0;
+export const saveSavedMixBodyItemsItemAmountMax = 100000;
+
+export const saveSavedMixBodyItemsMax = 30;
+
+
+
+export const SaveSavedMixBody = zod.object({
+  "name": zod.string().min(1).max(saveSavedMixBodyNameMax),
+  "notes": zod.string().max(saveSavedMixBodyNotesMax),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(saveSavedMixBodyItemsItemNameMax),
+  "amount": zod.number().min(saveSavedMixBodyItemsItemAmountMin).max(saveSavedMixBodyItemsItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).min(1).max(saveSavedMixBodyItemsMax)
+})
+
+export const saveSavedMixResponseMixNameMax = 80;
+
+export const saveSavedMixResponseMixNotesMax = 300;
+
+export const saveSavedMixResponseMixItemsItemNameMax = 120;
+
+export const saveSavedMixResponseMixItemsItemAmountMin = 0;
+export const saveSavedMixResponseMixItemsItemAmountMax = 100000;
+
+export const saveSavedMixResponseMixItemsMax = 30;
+
+
+
+export const SaveSavedMixResponse = zod.object({
+  "mix": zod.object({
+  "id": zod.string(),
+  "name": zod.string().min(1).max(saveSavedMixResponseMixNameMax),
+  "notes": zod.string().max(saveSavedMixResponseMixNotesMax),
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(saveSavedMixResponseMixItemsItemNameMax),
+  "amount": zod.number().min(saveSavedMixResponseMixItemsItemAmountMin).max(saveSavedMixResponseMixItemsItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).max(saveSavedMixResponseMixItemsMax),
+  "updatedAt": zod.string()
+}),
+  "openJobs": zod.number().describe('Open jobs linked to this mix that still have another mix.')
+})
+
+
+/**
+ * @summary Harnold deletes a saved mix. Jobs keep their own copy.
+ */
+export const DeleteSavedMixParams = zod.object({
+  "mixId": zod.coerce.string()
+})
+
+export const DeleteSavedMixResponse = zod.void()
+
+
+/**
+ * @summary Harnold puts the saved mix on the open jobs linked to it
+ */
+export const ApplySavedMixParams = zod.object({
+  "mixId": zod.coerce.string()
+})
+
+export const ApplySavedMixResponse = zod.object({
+  "updated": zod.number()
 })
 
 
@@ -1334,6 +1520,10 @@ export const setSprayRulesBodyRulesItemPlacesMax = 20;
 
 export const setSprayRulesBodyRulesItemMessageMax = 300;
 
+export const setSprayRulesBodyRulesItemFromMax = 5;
+
+export const setSprayRulesBodyRulesItemToMax = 5;
+
 export const setSprayRulesBodyRulesMax = 100;
 
 
@@ -1341,14 +1531,17 @@ export const setSprayRulesBodyRulesMax = 100;
 export const SetSprayRulesBody = zod.object({
   "rules": zod.array(zod.object({
   "id": zod.string(),
-  "kind": zod.enum(['never-mix', 'gap', 'not-on', 'alone', 'needs', 'last', 'on-hold']),
+  "kind": zod.enum(['never-mix', 'gap', 'not-on', 'alone', 'needs', 'last', 'on-hold', 'season']),
   "tagsA": zod.array(zod.string().max(setSprayRulesBodyRulesItemTagsAItemMax)).max(setSprayRulesBodyRulesItemTagsAMax),
   "tagsB": zod.array(zod.string().max(setSprayRulesBodyRulesItemTagsBItemMax)).max(setSprayRulesBodyRulesItemTagsBMax),
   "days": zod.number().min(setSprayRulesBodyRulesItemDaysMin).max(setSprayRulesBodyRulesItemDaysMax),
   "places": zod.array(zod.string().max(setSprayRulesBodyRulesItemPlacesItemMax)).max(setSprayRulesBodyRulesItemPlacesMax),
   "bothWays": zod.boolean(),
   "message": zod.string().min(1).max(setSprayRulesBodyRulesItemMessageMax),
-  "on": zod.boolean()
+  "on": zod.boolean(),
+  "level": zod.enum(['caution', 'danger']).optional().describe('Orange check or red stop.'),
+  "from": zod.string().max(setSprayRulesBodyRulesItemFromMax).optional().describe('Season start as MM-DD.'),
+  "to": zod.string().max(setSprayRulesBodyRulesItemToMax).optional().describe('Season end as MM-DD.')
 })).max(setSprayRulesBodyRulesMax)
 })
 
@@ -1369,6 +1562,10 @@ export const setSprayRulesResponseRulesItemPlacesMax = 20;
 
 export const setSprayRulesResponseRulesItemMessageMax = 300;
 
+export const setSprayRulesResponseRulesItemFromMax = 5;
+
+export const setSprayRulesResponseRulesItemToMax = 5;
+
 export const setSprayRulesResponseRulesMax = 100;
 
 
@@ -1376,14 +1573,17 @@ export const setSprayRulesResponseRulesMax = 100;
 export const SetSprayRulesResponse = zod.object({
   "rules": zod.array(zod.object({
   "id": zod.string(),
-  "kind": zod.enum(['never-mix', 'gap', 'not-on', 'alone', 'needs', 'last', 'on-hold']),
+  "kind": zod.enum(['never-mix', 'gap', 'not-on', 'alone', 'needs', 'last', 'on-hold', 'season']),
   "tagsA": zod.array(zod.string().max(setSprayRulesResponseRulesItemTagsAItemMax)).max(setSprayRulesResponseRulesItemTagsAMax),
   "tagsB": zod.array(zod.string().max(setSprayRulesResponseRulesItemTagsBItemMax)).max(setSprayRulesResponseRulesItemTagsBMax),
   "days": zod.number().min(setSprayRulesResponseRulesItemDaysMin).max(setSprayRulesResponseRulesItemDaysMax),
   "places": zod.array(zod.string().max(setSprayRulesResponseRulesItemPlacesItemMax)).max(setSprayRulesResponseRulesItemPlacesMax),
   "bothWays": zod.boolean(),
   "message": zod.string().min(1).max(setSprayRulesResponseRulesItemMessageMax),
-  "on": zod.boolean()
+  "on": zod.boolean(),
+  "level": zod.enum(['caution', 'danger']).optional().describe('Orange check or red stop.'),
+  "from": zod.string().max(setSprayRulesResponseRulesItemFromMax).optional().describe('Season start as MM-DD.'),
+  "to": zod.string().max(setSprayRulesResponseRulesItemToMax).optional().describe('Season end as MM-DD.')
 })).max(setSprayRulesResponseRulesMax)
 })
 
@@ -1990,6 +2190,7 @@ export const ApproveFarmTaskResponse = zod.object({
   "amount": zod.number().min(approveFarmTaskResponseMixItemAmountMin).max(approveFarmTaskResponseMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
 })).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
   "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
@@ -2105,6 +2306,7 @@ export const RejectFarmTaskResponse = zod.object({
   "amount": zod.number().min(rejectFarmTaskResponseMixItemAmountMin).max(rejectFarmTaskResponseMixItemAmountMax).describe('Per 100 L of water.'),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
 })).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
   "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 

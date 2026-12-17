@@ -62,6 +62,10 @@ import type {
   PlaceImportResult,
   PlaceInput,
   PlaceUpdate,
+  SavedMixApplied,
+  SavedMixInput,
+  SavedMixList,
+  SavedMixSaved,
   SkippedTaskList,
   SprayImportResult,
   SprayProductsInput,
@@ -1615,6 +1619,297 @@ export const useImportSprayProducts = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getImportSprayProductsMutationOptions(options));
+    }
+
+export const getListSavedMixesUrl = () => {
+
+
+
+
+  return `/api/spray/mixes`
+}
+
+/**
+ * @summary Saved mixes to reuse on jobs
+ */
+export const listSavedMixes = async ( options?: Parameters<typeof customFetch>[1]): Promise<SavedMixList> => {
+
+  return customFetch<SavedMixList>(getListSavedMixesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSavedMixesQueryKey = () => {
+    return [
+    `/api/spray/mixes`
+    ] as const;
+    }
+
+
+export const getListSavedMixesQueryOptions = <TData = Awaited<ReturnType<typeof listSavedMixes>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSavedMixes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSavedMixesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSavedMixes>>> = ({ signal }) => listSavedMixes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSavedMixes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSavedMixesQueryResult = NonNullable<Awaited<ReturnType<typeof listSavedMixes>>>
+export type ListSavedMixesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Saved mixes to reuse on jobs
+ */
+
+export function useListSavedMixes<TData = Awaited<ReturnType<typeof listSavedMixes>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSavedMixes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSavedMixesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveSavedMixUrl = (mixId: string,) => {
+
+
+
+
+  return `/api/spray/mixes/${mixId}`
+}
+
+/**
+ * @summary Harnold saves a mix. Says how many open jobs use it with a different mix.
+ */
+export const saveSavedMix = async (mixId: string,
+    savedMixInput: SavedMixInput, options?: Parameters<typeof customFetch>[1]): Promise<SavedMixSaved> => {
+
+  return customFetch<SavedMixSaved>(getSaveSavedMixUrl(mixId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(savedMixInput)
+  }
+);}
+
+
+
+
+
+export const getSaveSavedMixMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSavedMix>>, TError,{mixId: string;data: BodyType<SavedMixInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveSavedMix>>, TError,{mixId: string;data: BodyType<SavedMixInput>}, TContext> => {
+
+const mutationKey = ['saveSavedMix'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSavedMix>>, {mixId: string;data: BodyType<SavedMixInput>}> = (props) => {
+          const {mixId,data} = props ?? {};
+
+          return  saveSavedMix(mixId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveSavedMixMutationResult = NonNullable<Awaited<ReturnType<typeof saveSavedMix>>>
+    export type SaveSavedMixMutationBody = BodyType<SavedMixInput>
+    export type SaveSavedMixMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold saves a mix. Says how many open jobs use it with a different mix.
+ */
+export const useSaveSavedMix = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSavedMix>>, TError,{mixId: string;data: BodyType<SavedMixInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveSavedMix>>,
+        TError,
+        {mixId: string;data: BodyType<SavedMixInput>},
+        TContext
+      > => {
+      return useMutation(getSaveSavedMixMutationOptions(options));
+    }
+
+export const getDeleteSavedMixUrl = (mixId: string,) => {
+
+
+
+
+  return `/api/spray/mixes/${mixId}`
+}
+
+/**
+ * @summary Harnold deletes a saved mix. Jobs keep their own copy.
+ */
+export const deleteSavedMix = async (mixId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteSavedMixUrl(mixId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSavedMixMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedMix>>, TError,{mixId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSavedMix>>, TError,{mixId: string}, TContext> => {
+
+const mutationKey = ['deleteSavedMix'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSavedMix>>, {mixId: string}> = (props) => {
+          const {mixId} = props ?? {};
+
+          return  deleteSavedMix(mixId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSavedMixMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSavedMix>>>
+
+    export type DeleteSavedMixMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold deletes a saved mix. Jobs keep their own copy.
+ */
+export const useDeleteSavedMix = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedMix>>, TError,{mixId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSavedMix>>,
+        TError,
+        {mixId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteSavedMixMutationOptions(options));
+    }
+
+export const getApplySavedMixUrl = (mixId: string,) => {
+
+
+
+
+  return `/api/spray/mixes/${mixId}/apply`
+}
+
+/**
+ * @summary Harnold puts the saved mix on the open jobs linked to it
+ */
+export const applySavedMix = async (mixId: string, options?: Parameters<typeof customFetch>[1]): Promise<SavedMixApplied> => {
+
+  return customFetch<SavedMixApplied>(getApplySavedMixUrl(mixId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApplySavedMixMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applySavedMix>>, TError,{mixId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applySavedMix>>, TError,{mixId: string}, TContext> => {
+
+const mutationKey = ['applySavedMix'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applySavedMix>>, {mixId: string}> = (props) => {
+          const {mixId} = props ?? {};
+
+          return  applySavedMix(mixId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplySavedMixMutationResult = NonNullable<Awaited<ReturnType<typeof applySavedMix>>>
+
+    export type ApplySavedMixMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold puts the saved mix on the open jobs linked to it
+ */
+export const useApplySavedMix = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applySavedMix>>, TError,{mixId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof applySavedMix>>,
+        TError,
+        {mixId: string},
+        TContext
+      > => {
+      return useMutation(getApplySavedMixMutationOptions(options));
     }
 
 export const getSetSprayRulesUrl = () => {

@@ -55,4 +55,6 @@ export interface TaskInput {
   placeIds?: string[];
   /** @maxItems 30 */
   mix?: MixItem[];
+  /** @maxLength 80 */
+  mixId?: string;
 }

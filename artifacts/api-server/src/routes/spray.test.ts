@@ -9,19 +9,21 @@ const state = vi.hoisted(() => ({
   store: {
     getProducts: vi.fn(), saveProducts: vi.fn(), getRules: vi.fn(), saveRules: vi.fn(), getBlocks: vi.fn(), saveBlocks: vi.fn(),
     recentRecords: vi.fn(), storeRecord: vi.fn(), findRecord: vi.fn(), listRecords: vi.fn(), claimForSending: vi.fn(),
-    finishSending: vi.fn(), markNotApplied: vi.fn(),
+    finishSending: vi.fn(), markNotApplied: vi.fn(), listMixes: vi.fn(), findMix: vi.fn(), saveMix: vi.fn(), deleteMix: vi.fn(),
   },
-  sheet: { readRegister: vi.fn(), appendDiaryRows: vi.fn(), writeCopperRows: vi.fn() },
+  sheet: { readRegister: vi.fn(), readInputs: vi.fn(), appendDiaryRows: vi.fn(), writeCopperRows: vi.fn() },
+  tasks: [] as Array<Record<string, unknown>>,
+  updateTask: vi.fn(),
 }));
 
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
-vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask }));
+vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask, listSheetTasks: async () => state.tasks, updateSheetTask: state.updateTask }));
 vi.mock("../lib/spray-store", () => state.store);
 vi.mock("../lib/spray-sheet", () => state.sheet);
 
 import router from "./spray";
 
-async function request(method: "GET" | "PUT" | "POST", path: string, body?: unknown) {
+async function request(method: "GET" | "PUT" | "POST" | "DELETE", path: string, body?: unknown) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
@@ -81,6 +83,9 @@ beforeEach(() => {
   state.store.markNotApplied.mockResolvedValue({ ...stored, status: "not-applied" });
   state.sheet.appendDiaryRows.mockResolvedValue(undefined);
   state.sheet.writeCopperRows.mockResolvedValue(undefined);
+  state.sheet.readInputs.mockResolvedValue([]);
+  state.tasks = [];
+  state.updateTask.mockImplementation(async (id: string, values: Record<string, unknown>) => ({ id, ...values }));
 });
 
 describe("GET /spray/setup", () => {
@@ -116,6 +121,63 @@ describe("stock list and rules", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ added: 1, updated: 1 });
     expect(response.body.products.map((p: { name: string }) => p.name)).toEqual(["Nordox 75WG", "Biomarinus Fish Hydrolysate"]);
+  });
+
+  it("fills the farm's rates from the Inputs tab", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.sheet.readRegister.mockResolvedValue([
+      ["Biomarinus Fish Hydrolysate", "Biomarinus NZ", "Fish", "Biological - biostimulant", "", "", "1 L / 100 L", "", "Bio Marinus 5252"],
+    ]);
+    state.sheet.readInputs.mockResolvedValue([
+      ["Nordox 75WG", "Farmlands", "750 g/kg copper", "Farmlands 2925", "90 g/100 L"],
+      ["Biomarinus fish hydrolysate", "Farmlands", "Fish", "5252", "2 L/100 L (1 L in drenches)"],
+    ]);
+    const response = await request("POST", "/spray/products/import");
+    const byName = (name: string) => response.body.products.find((p: { name: string }) => p.name === name);
+    expect(byName("Nordox 75WG").rates).toEqual([{ label: "", amount: 90, unit: "g" }]);
+    expect(byName("Biomarinus Fish Hydrolysate").rates).toEqual([{ label: "(1 L in drenches)", amount: 2, unit: "L" }]);
+  });
+});
+
+describe("saved mixes", () => {
+  const items = [{ id: "m1", productId: "s1", name: "BioSea seaweed", amount: 2, unit: "L" }];
+  const mix = { id: "olive", name: "Olive foliar", notes: "", items, updatedAt: "2026-12-17T01:00:00.000Z" };
+  const job = (id: string, extra: Record<string, unknown>) => ({ id, task: `Job ${id}`, done: false, mixId: "olive", mix: [], ...extra });
+
+  it("is Harnold's to save, apply and delete; anyone can list", async () => {
+    state.store.listMixes.mockResolvedValue([mix]);
+    expect((await request("GET", "/spray/mixes")).body.mixes[0].name).toBe("Olive foliar");
+    expect((await request("PUT", "/spray/mixes/olive", { name: "Olive foliar", notes: "", items })).status).toBe(403);
+    expect((await request("POST", "/spray/mixes/olive/apply")).status).toBe(403);
+    expect((await request("DELETE", "/spray/mixes/olive")).status).toBe(403);
+  });
+
+  it("saves a mix and counts the open linked jobs that would change", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.saveMix.mockResolvedValue(mix);
+    state.tasks = [job("a", {}), job("b", { mix: items }), job("c", { done: true }), job("d", { mixId: "other" })];
+    const response = await request("PUT", "/spray/mixes/olive", { name: " Olive foliar ", notes: "", items });
+    expect(response.status).toBe(200);
+    expect(state.store.saveMix).toHaveBeenCalledWith("olive", expect.objectContaining({ name: "Olive foliar" }));
+    expect(response.body.openJobs).toBe(1);
+  });
+
+  it("puts the saved mix on open linked jobs only", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.findMix.mockResolvedValue(mix);
+    state.tasks = [job("a", {}), job("b", { mix: items }), job("c", { done: true }), job("d", { mixId: "other" })];
+    const response = await request("POST", "/spray/mixes/olive/apply");
+    expect(response.body).toEqual({ updated: 1 });
+    expect(state.updateTask).toHaveBeenCalledTimes(1);
+    expect(state.updateTask).toHaveBeenCalledWith("a", { mix: items });
+  });
+
+  it("says when the saved mix is gone, and deletes", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.findMix.mockResolvedValue(null);
+    expect((await request("POST", "/spray/mixes/olive/apply")).status).toBe(404);
+    expect((await request("DELETE", "/spray/mixes/olive")).status).toBe(204);
+    expect(state.store.deleteMix).toHaveBeenCalledWith("olive");
   });
 });
 

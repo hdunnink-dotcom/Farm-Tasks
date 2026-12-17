@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copperRowsFor, diaryRowsFor, firstEmptyRun, normalizeMix, productsFromRegister, recentFromRecords, type SprayRecordLike } from "./spray-records";
+import { copperRowsFor, diaryRowsFor, firstEmptyRun, normalizeMix, productsFromRegister, ratesFromInputs, recentFromRecords, sameMix, type SprayRecordLike } from "./spray-records";
 
 const record: SprayRecordLike = {
   id: "r1", taskId: "j7", taskTitle: "Copper on the stonefruit", date: "2026-12-16", operatorName: "Kit",
@@ -114,5 +114,25 @@ describe("sheet rows from crew text", () => {
     expect(cells.filter((cell) => /^[=+\-@]/.test(cell))).toEqual([]);
     expect(diaryRowsFor(risky)[0]).toContain("'+ light wind");
     expect(diaryRowsFor(risky)[0]).toContain(record.date);
+  });
+});
+
+describe("ratesFromInputs", () => {
+  const product = (name: string) => ({ id: name, name, unit: "L" as const, tags: [], approved: true, approvalNote: "", copperFraction: null, hidden: false, source: "register" });
+
+  it("matches names either way round and leaves unmatched products alone", () => {
+    const rows = [["Microthiol", "", "", "", "300 g/100 L"], ["Omnia K-humate S100", "", "", "", "Label rate"]];
+    const [microthiol, humate, fish] = ratesFromInputs(rows, [product("Microthiol Disperss"), product("Omnia K-humate S100"), product("Fish")]);
+    expect(microthiol.rates).toEqual([{ label: "", amount: 300, unit: "g" }]);
+    expect(humate.rates).toEqual([]);
+    expect(fish.rates).toBeUndefined();
+  });
+});
+
+describe("sameMix", () => {
+  it("ignores line ids", () => {
+    const line = { id: "a", productId: "s1", name: "Seaweed", amount: 2, unit: "L" as const };
+    expect(sameMix([line], [{ ...line, id: "b" }])).toBe(true);
+    expect(sameMix([line], [{ ...line, amount: 3 }])).toBe(false);
   });
 });

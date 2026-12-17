@@ -10,6 +10,8 @@ export const farmSprayProducts = pgTable("farm_spray_products", {
   approvalNote: text("approval_note").notNull().default(""),
   copperFraction: numeric("copper_fraction"),
   hidden: boolean("hidden").notNull().default(false),
+  /** Rates per 100 L from the Inputs tab "Rate in use". */
+  rates: jsonb("rates").$type<Array<{ label: string; amount: number; unit: string }>>().notNull().default([]),
   source: text("source").notNull().default("manual"),
   position: integer("position").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -26,7 +28,21 @@ export const farmSprayRules = pgTable("farm_spray_rules", {
   bothWays: boolean("both_ways").notNull().default(false),
   message: text("message").notNull(),
   on: boolean("on").notNull().default(true),
+  /** caution (orange) or danger (red); empty means by kind. */
+  level: text("level").notNull().default(""),
+  /** Season window as MM-DD. */
+  fromDay: text("from_day").notNull().default(""),
+  toDay: text("to_day").notNull().default(""),
   position: integer("position").notNull().default(0),
+});
+
+/** Mixes Harnold saves to reuse on jobs. A job keeps its own copy and a link (mixId). */
+export const farmSprayMixes = pgTable("farm_spray_mixes", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  notes: text("notes").notNull().default(""),
+  items: jsonb("items").$type<Array<{ id: string; productId: string; name: string; amount: number; unit: string }>>().notNull().default([]),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /** Crop and area for a block, remembered from the last BioGro record Harnold sent. */

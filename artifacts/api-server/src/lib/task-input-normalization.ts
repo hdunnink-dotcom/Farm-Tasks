@@ -15,6 +15,7 @@ type LocationTimestampInput = {
   weatherNeed?: TaskWeatherNeed;
   placeIds?: string[];
   mix?: MixLine[];
+  mixId?: string;
 };
 
 /** Places on a job: trimmed, no repeats, in the order picked. */
@@ -109,7 +110,7 @@ function aucklandDateKey(value: string): string {
 export function normalizeSheetTaskInput<T extends object>(
   input: T & LocationTimestampInput,
 ): Omit<T, "locationCapturedAt"> & { locationCapturedAt?: string } {
-  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, doBy, estimatedHours, weatherNeed, placeIds, mix, ...rest } = input;
+  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, doBy, estimatedHours, weatherNeed, placeIds, mix, mixId, ...rest } = input;
   const canonicalMix = normalizeMix(mix);
   const canonicalPlaces = normalizePlaceIds(placeIds);
   const canonicalDoBy = normalizeDoBy(doBy);
@@ -142,6 +143,7 @@ export function normalizeSheetTaskInput<T extends object>(
     ...(canonicalWeather === undefined ? {} : { weatherNeed: canonicalWeather }),
     ...(canonicalPlaces === undefined ? {} : { placeIds: canonicalPlaces }),
     ...(canonicalMix === undefined ? {} : { mix: canonicalMix }),
+    ...(mixId === undefined ? {} : { mixId: mixId.trim() }),
     ...(canonicalSchedule === undefined
       ? (canonicalStart === undefined ? {} : { calendarStart: canonicalStart })
       : {

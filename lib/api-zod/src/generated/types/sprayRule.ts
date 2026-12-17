@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SprayRuleKind } from './sprayRuleKind';
+import type { SprayRuleLevel } from './sprayRuleLevel';
 
 export interface SprayRule {
   id: string;
@@ -37,4 +38,16 @@ export interface SprayRule {
      */
   message: string;
   on: boolean;
+  /** Orange check or red stop. */
+  level?: SprayRuleLevel;
+  /**
+     * Season start as MM-DD.
+     * @maxLength 5
+     */
+  from?: string;
+  /**
+     * Season end as MM-DD.
+     * @maxLength 5
+     */
+  to?: string;
 }

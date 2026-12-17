@@ -350,6 +350,57 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SprayImportResult" }
+  /spray/mixes:
+    get:
+      operationId: listSavedMixes
+      tags: [spray]
+      summary: Saved mixes to reuse on jobs
+      responses:
+        "200":
+          description: The saved mixes, by name
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedMixList" }
+  /spray/mixes/{mixId}:
+    put:
+      operationId: saveSavedMix
+      tags: [spray]
+      summary: Harnold saves a mix. Says how many open jobs use it with a different mix.
+      parameters:
+        - { in: path, name: mixId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SavedMixInput" }
+      responses:
+        "200":
+          description: The saved mix and its open jobs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedMixSaved" }
+    delete:
+      operationId: deleteSavedMix
+      tags: [spray]
+      summary: Harnold deletes a saved mix. Jobs keep their own copy.
+      parameters:
+        - { in: path, name: mixId, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Deleted
+  /spray/mixes/{mixId}/apply:
+    post:
+      operationId: applySavedMix
+      tags: [spray]
+      summary: Harnold puts the saved mix on the open jobs linked to it
+      parameters:
+        - { in: path, name: mixId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: How many jobs changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedMixApplied" }
   /spray/rules:
     put:
       operationId: setSprayRules
@@ -1098,6 +1149,9 @@ components:
           type: array
           items: { $ref: "#/components/schemas/MixItem" }
           description: Spray mix per 100 L, in mixing order. Empty when the job is not a spray.
+        mixId:
+          type: string
+          description: The saved mix this job's mix came from, or empty.
         sprayRecordCount:
           type: number
           description: BioGro records sent from the crew for this job.
@@ -1163,6 +1217,7 @@ components:
           type: array
           maxItems: 30
           items: { $ref: "#/components/schemas/MixItem" }
+        mixId: { type: string, maxLength: 80 }
       required: [task]
     TaskDoBy:
       type: string
@@ -1353,12 +1408,24 @@ components:
         approvalNote: { type: string, maxLength: 400 }
         copperFraction: { type: number, nullable: true, minimum: 0, maximum: 1 }
         hidden: { type: boolean }
+        rates:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/SprayRate" }
+          description: The farm's rates per 100 L from the Inputs tab. Empty means check the label.
       required: [id, name, unit, tags, approved, approvalNote, copperFraction, hidden]
+    SprayRate:
+      type: object
+      properties:
+        label: { type: string, maxLength: 120, description: When or where the rate applies. }
+        amount: { type: number, minimum: 0, maximum: 100000 }
+        unit: { $ref: "#/components/schemas/SprayUnit" }
+      required: [label, amount, unit]
     SprayRule:
       type: object
       properties:
         id: { type: string }
-        kind: { type: string, enum: [never-mix, gap, not-on, alone, needs, last, on-hold] }
+        kind: { type: string, enum: [never-mix, gap, not-on, alone, needs, last, on-hold, season] }
         tagsA: { type: array, maxItems: 20, items: { type: string, maxLength: 40 } }
         tagsB: { type: array, maxItems: 20, items: { type: string, maxLength: 40 } }
         days: { type: number, minimum: 0, maximum: 365 }
@@ -1366,7 +1433,42 @@ components:
         bothWays: { type: boolean }
         message: { type: string, minLength: 1, maxLength: 300 }
         "on": { type: boolean }
+        level: { type: string, enum: [caution, danger], description: Orange check or red stop. }
+        from: { type: string, maxLength: 5, description: Season start as MM-DD. }
+        to: { type: string, maxLength: 5, description: Season end as MM-DD. }
       required: [id, kind, tagsA, tagsB, days, places, bothWays, message, "on"]
+    SavedMix:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        notes: { type: string, maxLength: 300 }
+        items: { type: array, maxItems: 30, items: { $ref: "#/components/schemas/MixItem" } }
+        updatedAt: { type: string }
+      required: [id, name, notes, items, updatedAt]
+    SavedMixInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        notes: { type: string, maxLength: 300 }
+        items: { type: array, minItems: 1, maxItems: 30, items: { $ref: "#/components/schemas/MixItem" } }
+      required: [name, notes, items]
+    SavedMixList:
+      type: object
+      properties:
+        mixes: { type: array, items: { $ref: "#/components/schemas/SavedMix" } }
+      required: [mixes]
+    SavedMixSaved:
+      type: object
+      properties:
+        mix: { $ref: "#/components/schemas/SavedMix" }
+        openJobs: { type: number, description: Open jobs linked to this mix that still have another mix. }
+      required: [mix, openJobs]
+    SavedMixApplied:
+      type: object
+      properties:
+        updated: { type: number }
+      required: [updated]
     RecentSpray:
       type: object
       properties:

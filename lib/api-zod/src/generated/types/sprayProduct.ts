@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SprayProductUnit } from './sprayProductUnit';
+import type { SprayRate } from './sprayRate';
 
 export interface SprayProduct {
   id: string;
@@ -26,4 +27,9 @@ export interface SprayProduct {
      */
   copperFraction: number | null;
   hidden: boolean;
+  /**
+     * The farm's rates per 100 L from the Inputs tab. Empty means check the label.
+     * @maxItems 12
+     */
+  rates?: SprayRate[];
 }

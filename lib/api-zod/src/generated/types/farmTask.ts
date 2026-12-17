@@ -86,6 +86,8 @@ export interface FarmTask {
   workedHours?: WorkedHours[];
   /** Spray mix per 100 L, in mixing order. Empty when the job is not a spray. */
   mix?: MixItem[];
+  /** The saved mix this job's mix came from, or empty. */
+  mixId?: string;
   /** BioGro records sent from the crew for this job. */
   sprayRecordCount?: number;
 }

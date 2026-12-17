@@ -209,6 +209,8 @@ export interface FarmTask {
   workedHours?: WorkedHours[];
   /** Spray mix per 100 L, in mixing order. Empty when the job is not a spray. */
   mix?: MixItem[];
+  /** The saved mix this job's mix came from, or empty. */
+  mixId?: string;
   /** BioGro records sent from the crew for this job. */
   sprayRecordCount?: number;
 }
@@ -266,6 +268,8 @@ export interface TaskInput {
   placeIds?: string[];
   /** @maxItems 30 */
   mix?: MixItem[];
+  /** @maxLength 80 */
+  mixId?: string;
 }
 
 export type PlaceGeometry = { [key: string]: unknown } | null;
@@ -435,6 +439,20 @@ export const SprayProductUnit = {
   kg: 'kg',
 } as const;
 
+export interface SprayRate {
+  /**
+     * When or where the rate applies.
+     * @maxLength 120
+     */
+  label: string;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  amount: number;
+  unit: SprayUnit;
+}
+
 export interface SprayProduct {
   id: string;
   /** @maxLength 120 */
@@ -454,6 +472,11 @@ export interface SprayProduct {
      */
   copperFraction: number | null;
   hidden: boolean;
+  /**
+     * The farm's rates per 100 L from the Inputs tab. Empty means check the label.
+     * @maxItems 12
+     */
+  rates?: SprayRate[];
 }
 
 export type SprayRuleKind = typeof SprayRuleKind[keyof typeof SprayRuleKind];
@@ -467,6 +490,18 @@ export const SprayRuleKind = {
   needs: 'needs',
   last: 'last',
   'on-hold': 'on-hold',
+  season: 'season',
+} as const;
+
+/**
+ * Orange check or red stop.
+ */
+export type SprayRuleLevel = typeof SprayRuleLevel[keyof typeof SprayRuleLevel];
+
+
+export const SprayRuleLevel = {
+  caution: 'caution',
+  danger: 'danger',
 } as const;
 
 export interface SprayRule {
@@ -499,6 +534,61 @@ export interface SprayRule {
      */
   message: string;
   on: boolean;
+  /** Orange check or red stop. */
+  level?: SprayRuleLevel;
+  /**
+     * Season start as MM-DD.
+     * @maxLength 5
+     */
+  from?: string;
+  /**
+     * Season end as MM-DD.
+     * @maxLength 5
+     */
+  to?: string;
+}
+
+export interface SavedMix {
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /** @maxLength 300 */
+  notes: string;
+  /** @maxItems 30 */
+  items: MixItem[];
+  updatedAt: string;
+}
+
+export interface SavedMixInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /** @maxLength 300 */
+  notes: string;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  items: MixItem[];
+}
+
+export interface SavedMixList {
+  mixes: SavedMix[];
+}
+
+export interface SavedMixSaved {
+  mix: SavedMix;
+  /** Open jobs linked to this mix that still have another mix. */
+  openJobs: number;
+}
+
+export interface SavedMixApplied {
+  updated: number;
 }
 
 export interface RecentSpray {
