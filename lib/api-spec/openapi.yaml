@@ -312,6 +312,122 @@ paths:
               schema: { $ref: "#/components/schemas/FarmTask" }
         "409":
           description: The job changed after the move, or it was already moved back
+  /spray/setup:
+    get:
+      operationId: getSpraySetup
+      tags: [spray]
+      summary: Stock list, mixing rules, recent sprays and block details for the spray card
+      responses:
+        "200":
+          description: Spray setup
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SpraySetup" }
+  /spray/products:
+    put:
+      operationId: setSprayProducts
+      tags: [spray]
+      summary: Harnold saves the stock list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SprayProductsInput" }
+      responses:
+        "200":
+          description: The saved list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayProductsInput" }
+  /spray/products/import:
+    post:
+      operationId: importSprayProducts
+      tags: [spray]
+      summary: Harnold loads the stock list from the input register in the Master sheet
+      responses:
+        "200":
+          description: What was added and the full list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayImportResult" }
+  /spray/rules:
+    put:
+      operationId: setSprayRules
+      tags: [spray]
+      summary: Harnold saves the mixing rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SprayRulesInput" }
+      responses:
+        "200":
+          description: The saved rules
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayRulesInput" }
+  /spray/records:
+    get:
+      operationId: listSprayRecords
+      tags: [spray]
+      summary: Harnold's BioGro check list
+      parameters:
+        - { in: query, name: status, required: false, schema: { type: string, enum: [waiting, sent, not-applied] } }
+      responses:
+        "200":
+          description: Records, newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayRecordList" }
+  /spray/records/{recordId}:
+    put:
+      operationId: saveSprayRecord
+      tags: [spray]
+      summary: A worker's BioGro record from a spray job. The id comes from the phone, so a resend is stored once.
+      parameters:
+        - { in: path, name: recordId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SprayRecordInput" }
+      responses:
+        "200":
+          description: The record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayRecord" }
+  /spray/records/{recordId}/send:
+    post:
+      operationId: sendSprayRecord
+      tags: [spray]
+      summary: Harnold sends a record to the BioGro diary and copper load tabs
+      parameters:
+        - { in: path, name: recordId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SprayRecordSendInput" }
+      responses:
+        "200":
+          description: The sent record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayRecord" }
+  /spray/records/{recordId}/not-applied:
+    post:
+      operationId: markSprayRecordNotApplied
+      tags: [spray]
+      summary: Harnold marks a record as not applied; nothing goes to the diary
+      parameters:
+        - { in: path, name: recordId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The record
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayRecord" }
   /pins:
     get:
       operationId: listTaskPins
@@ -978,6 +1094,13 @@ components:
           type: array
           items: { $ref: "#/components/schemas/WorkedHours" }
           description: Hours each person recorded on this job.
+        mix:
+          type: array
+          items: { $ref: "#/components/schemas/MixItem" }
+          description: Spray mix per 100 L, in mixing order. Empty when the job is not a spray.
+        sprayRecordCount:
+          type: number
+          description: BioGro records sent from the crew for this job.
       required: [id, group, task, done, urgency, month, location, notes, link, subtasks, attachments, source, calendarEventId, calendarRecurringEventId, calendarStart, scheduledDates, calendarUpdated, updatedAt, assigneeId, assigneeName]
     TaskInput:
       type: object
@@ -1036,6 +1159,10 @@ components:
           type: array
           maxItems: 50
           items: { type: string }
+        mix:
+          type: array
+          maxItems: 30
+          items: { $ref: "#/components/schemas/MixItem" }
       required: [task]
     TaskDoBy:
       type: string
@@ -1203,6 +1330,151 @@ components:
         defaultGroup: { type: string, minLength: 1, maxLength: 60 }
         defaultUrgency: { type: string, enum: [Urgent, High, Medium, Low] }
         defaultLocation: { type: string, maxLength: 100 }
+    MixItem:
+      type: object
+      properties:
+        id: { type: string }
+        productId: { type: string, description: The stock product, or empty when typed in. }
+        name: { type: string, maxLength: 120 }
+        amount: { type: number, minimum: 0, maximum: 100000, description: Per 100 L of water. }
+        unit: { $ref: "#/components/schemas/SprayUnit" }
+      required: [id, productId, name, amount, unit]
+    SprayUnit:
+      type: string
+      enum: [L, mL, kg, g]
+    SprayProduct:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string, maxLength: 120 }
+        unit: { type: string, enum: [L, kg] }
+        tags: { type: array, maxItems: 20, items: { type: string, maxLength: 40 } }
+        approved: { type: boolean }
+        approvalNote: { type: string, maxLength: 400 }
+        copperFraction: { type: number, nullable: true, minimum: 0, maximum: 1 }
+        hidden: { type: boolean }
+      required: [id, name, unit, tags, approved, approvalNote, copperFraction, hidden]
+    SprayRule:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [never-mix, gap, not-on, alone, needs, last, on-hold] }
+        tagsA: { type: array, maxItems: 20, items: { type: string, maxLength: 40 } }
+        tagsB: { type: array, maxItems: 20, items: { type: string, maxLength: 40 } }
+        days: { type: number, minimum: 0, maximum: 365 }
+        places: { type: array, maxItems: 20, items: { type: string, maxLength: 60 } }
+        bothWays: { type: boolean }
+        message: { type: string, minLength: 1, maxLength: 300 }
+        "on": { type: boolean }
+      required: [id, kind, tagsA, tagsB, days, places, bothWays, message, "on"]
+    RecentSpray:
+      type: object
+      properties:
+        date: { type: string }
+        placeIds: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
+      required: [date, placeIds, tags]
+    SprayBlockInfo:
+      type: object
+      properties:
+        placeId: { type: string }
+        crop: { type: string, maxLength: 80 }
+        areaHa: { type: number, nullable: true, minimum: 0 }
+      required: [placeId, crop, areaHa]
+    SpraySetup:
+      type: object
+      properties:
+        products: { type: array, items: { $ref: "#/components/schemas/SprayProduct" } }
+        rules: { type: array, items: { $ref: "#/components/schemas/SprayRule" } }
+        recent: { type: array, items: { $ref: "#/components/schemas/RecentSpray" } }
+        blocks: { type: array, items: { $ref: "#/components/schemas/SprayBlockInfo" } }
+      required: [products, rules, recent, blocks]
+    SprayProductsInput:
+      type: object
+      properties:
+        products: { type: array, maxItems: 300, items: { $ref: "#/components/schemas/SprayProduct" } }
+      required: [products]
+    SprayRulesInput:
+      type: object
+      properties:
+        rules: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/SprayRule" } }
+      required: [rules]
+    SprayImportResult:
+      type: object
+      properties:
+        added: { type: number }
+        updated: { type: number }
+        products: { type: array, items: { $ref: "#/components/schemas/SprayProduct" } }
+      required: [added, updated, products]
+    SprayRecordBlock:
+      type: object
+      properties:
+        placeId: { type: string }
+        name: { type: string, maxLength: 120 }
+        litres: { type: number, minimum: 0, maximum: 100000 }
+        crop: { type: string, maxLength: 80 }
+        areaHa: { type: number, nullable: true, minimum: 0 }
+      required: [placeId, name, litres, crop, areaHa]
+    SprayRecordProduct:
+      type: object
+      properties:
+        productId: { type: string }
+        name: { type: string, maxLength: 120 }
+        amount: { type: number, minimum: 0, description: Rate per 100 L. }
+        unit: { $ref: "#/components/schemas/SprayUnit" }
+        batch: { type: string, maxLength: 80 }
+      required: [productId, name, amount, unit, batch]
+    SprayRecordInput:
+      type: object
+      properties:
+        taskId: { type: string }
+        date: { type: string, description: Auckland day sprayed. }
+        blocks: { type: array, minItems: 1, maxItems: 30, items: { $ref: "#/components/schemas/SprayRecordBlock" } }
+        products: { type: array, minItems: 1, maxItems: 30, items: { $ref: "#/components/schemas/SprayRecordProduct" } }
+        tankLitres: { type: number, minimum: 0.5, maximum: 10000 }
+        tanks: { type: number, minimum: 0, maximum: 500 }
+        weather: { type: string, maxLength: 200 }
+        equipment: { type: string, maxLength: 120 }
+        warnings: { type: array, maxItems: 40, items: { type: string, maxLength: 300 } }
+        checkedWithHarnold: { type: boolean }
+      required: [taskId, date, blocks, products, tankLitres, tanks, weather, equipment, warnings, checkedWithHarnold]
+    SprayRecord:
+      type: object
+      properties:
+        id: { type: string }
+        taskId: { type: string }
+        taskTitle: { type: string }
+        date: { type: string }
+        operatorId: { type: string }
+        operatorName: { type: string }
+        blocks: { type: array, items: { $ref: "#/components/schemas/SprayRecordBlock" } }
+        products: { type: array, items: { $ref: "#/components/schemas/SprayRecordProduct" } }
+        tankLitres: { type: number }
+        tanks: { type: number }
+        weather: { type: string }
+        equipment: { type: string }
+        warnings: { type: array, items: { type: string } }
+        checkedWithHarnold: { type: boolean }
+        status: { type: string, enum: [waiting, sent, not-applied] }
+        target: { type: string }
+        justification: { type: string }
+        sentAt: { type: string, nullable: true }
+        sentByName: { type: string }
+        createdAt: { type: string }
+      required: [id, taskId, taskTitle, date, operatorId, operatorName, blocks, products, tankLitres, tanks, weather, equipment, warnings, checkedWithHarnold, status, target, justification, sentAt, sentByName, createdAt]
+    SprayRecordList:
+      type: object
+      properties:
+        records: { type: array, items: { $ref: "#/components/schemas/SprayRecord" } }
+      required: [records]
+    SprayRecordSendInput:
+      type: object
+      properties:
+        blocks: { type: array, minItems: 1, maxItems: 30, items: { $ref: "#/components/schemas/SprayRecordBlock" } }
+        target: { type: string, maxLength: 200 }
+        justification: { type: string, maxLength: 300 }
+        weather: { type: string, maxLength: 200 }
+      required: [blocks, target, justification, weather]
     WorkedHours:
       type: object
       properties:

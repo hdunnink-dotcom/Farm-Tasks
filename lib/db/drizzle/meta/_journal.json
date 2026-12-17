@@ -50,6 +50,13 @@
       "when": 1797470083678,
       "tag": "0006_hours_history",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797472080939,
+      "tag": "0007_spray_mix",
+      "breakpoints": true
     }
   ]
 }

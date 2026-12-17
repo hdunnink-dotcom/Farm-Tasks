@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   updateTask: vi.fn(),
   recordMove: vi.fn(),
   listMoves: vi.fn(),
+  recordCounts: vi.fn(),
 }));
 
 vi.mock("@workspace/db", () => ({
@@ -48,6 +49,10 @@ vi.mock("../lib/farm-sheet", () => ({
   listSheetTasks: state.listTasks,
   listCompletionRecords: state.listCompletions,
   updateSheetTask: state.updateTask,
+}));
+
+vi.mock("../lib/spray-store", () => ({
+  recordCounts: state.recordCounts,
 }));
 
 vi.mock("../lib/daily-plan", () => ({
@@ -162,6 +167,7 @@ describe("worker moves", () => {
     state.listTasks.mockImplementation(async () => state.tasks);
     state.listAttachments.mockResolvedValue(new Map());
     state.listMoves.mockResolvedValue([]);
+    state.recordCounts.mockResolvedValue(new Map());
     state.recordMove.mockImplementation(async (input: Record<string, unknown>) => ({ id: "move-1", ...input }));
     state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
     state.isHarnold.mockReturnValue(false);
@@ -214,6 +220,41 @@ describe("worker moves", () => {
     expect(response.status).toBe(403);
     expect(response.body.error).toBe("This job has a fixed date. Ask Harnold to move it.");
     expect(state.updateTask).not.toHaveBeenCalled();
+  });
+
+  it("shows how many spray records a job has", async () => {
+    state.recordCounts.mockResolvedValue(new Map([["mulch", 2]]));
+
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", done: true });
+
+    expect(response.body.sprayRecordCount).toBe(2);
+  });
+
+  it("still loads the job when the spray records cannot be read", async () => {
+    state.recordCounts.mockRejectedValue(new Error("db down"));
+
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", done: true });
+
+    expect(response.status).toBe(200);
+    expect(response.body.sprayRecordCount).toBe(0);
+  });
+
+  it("does not let a worker change the spray mix", async () => {
+    state.tasks = state.tasks.map((item) => item.id === "mulch" ? { ...item, mix: [{ id: "m1", productId: "", name: "Seaweed", amount: 1, unit: "L" }] } : item);
+
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", mix: [] });
+
+    expect(response.status).toBe(200);
+    expect(state.updateTask.mock.calls[0][1]).not.toHaveProperty("mix");
+  });
+
+  it("lets Harnold change the spray mix", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+
+    const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", mix: [{ id: "m1", productId: "", name: "Seaweed", amount: 1, unit: "L" }] });
+
+    expect(response.status).toBe(200);
+    expect(state.updateTask.mock.calls[0][1]).toMatchObject({ mix: [expect.objectContaining({ name: "Seaweed" })] });
   });
 
   it("refuses a past day", async () => {

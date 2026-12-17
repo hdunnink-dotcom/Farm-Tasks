@@ -1,6 +1,7 @@
 import { normalizeTaskCategory } from "./task-categories";
 import type { TaskRecurrence } from "./farm-sheet";
 import { TASK_WEATHER_NEEDS, type TaskWeatherNeed } from "./task-weather";
+import { normalizeMix, type MixLine } from "./spray-records";
 
 type LocationTimestampInput = {
   locationCapturedAt?: string | null;
@@ -13,6 +14,7 @@ type LocationTimestampInput = {
   estimatedHours?: number | null;
   weatherNeed?: TaskWeatherNeed;
   placeIds?: string[];
+  mix?: MixLine[];
 };
 
 /** Places on a job: trimmed, no repeats, in the order picked. */
@@ -107,7 +109,8 @@ function aucklandDateKey(value: string): string {
 export function normalizeSheetTaskInput<T extends object>(
   input: T & LocationTimestampInput,
 ): Omit<T, "locationCapturedAt"> & { locationCapturedAt?: string } {
-  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, doBy, estimatedHours, weatherNeed, placeIds, ...rest } = input;
+  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, doBy, estimatedHours, weatherNeed, placeIds, mix, ...rest } = input;
+  const canonicalMix = normalizeMix(mix);
   const canonicalPlaces = normalizePlaceIds(placeIds);
   const canonicalDoBy = normalizeDoBy(doBy);
   const canonicalHours = normalizeEstimatedHours(estimatedHours);
@@ -138,6 +141,7 @@ export function normalizeSheetTaskInput<T extends object>(
     ...(canonicalHours === undefined ? {} : { estimatedHours: canonicalHours }),
     ...(canonicalWeather === undefined ? {} : { weatherNeed: canonicalWeather }),
     ...(canonicalPlaces === undefined ? {} : { placeIds: canonicalPlaces }),
+    ...(canonicalMix === undefined ? {} : { mix: canonicalMix }),
     ...(canonicalSchedule === undefined
       ? (canonicalStart === undefined ? {} : { calendarStart: canonicalStart })
       : {

@@ -10,6 +10,7 @@ import type { FarmTaskDayOrder } from './farmTaskDayOrder';
 import type { FarmTaskReviewStatus } from './farmTaskReviewStatus';
 import type { FarmTaskSource } from './farmTaskSource';
 import type { FarmTaskUrgency } from './farmTaskUrgency';
+import type { MixItem } from './mixItem';
 import type { TaskCategory } from './taskCategory';
 import type { TaskDoBy } from './taskDoBy';
 import type { TaskMove } from './taskMove';
@@ -83,4 +84,8 @@ export interface FarmTask {
   skipCheckedAt?: string | null;
   /** Hours each person recorded on this job. */
   workedHours?: WorkedHours[];
+  /** Spray mix per 100 L, in mixing order. Empty when the job is not a spray. */
+  mix?: MixItem[];
+  /** BioGro records sent from the crew for this job. */
+  sprayRecordCount?: number;
 }

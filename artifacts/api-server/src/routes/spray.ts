@@ -1,0 +1,182 @@
+import { Router, type IRouter } from "express";
+import {
+  GetSpraySetupResponse, ImportSprayProductsResponse, ListSprayRecordsQueryParams, ListSprayRecordsResponse, MarkSprayRecordNotAppliedResponse,
+  SaveSprayRecordBody, SaveSprayRecordResponse, SendSprayRecordBody, SendSprayRecordResponse, SetSprayProductsBody, SetSprayProductsResponse,
+  SetSprayRulesBody, SetSprayRulesResponse,
+} from "@workspace/api-zod";
+import { aucklandDate, type SprayRule } from "@workspace/planner-rules";
+import { isMaster, requireMember } from "../lib/farm-access";
+import { findSheetTask } from "../lib/farm-sheet";
+import { copperRowsFor, diaryRowsFor, productsFromRegister, recentFromRecords } from "../lib/spray-records";
+import * as sheet from "../lib/spray-sheet";
+import * as store from "../lib/spray-store";
+
+const router: IRouter = Router();
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Gap rules look back this far. */
+const RECENT_DAYS = 30;
+
+function daysBefore(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day - days)).toISOString().slice(0, 10);
+}
+
+type Member = NonNullable<Awaited<ReturnType<typeof requireMember>>>;
+function harnoldOnly(member: Member, res: { status: (code: number) => { json: (body: unknown) => void } }, what: string): boolean {
+  if (isMaster(member)) return true;
+  res.status(403).json({ error: `Only Harnold can ${what}.` });
+  return false;
+}
+
+router.get("/spray/setup", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  try {
+    const [products, rules, recent, blocks] = await Promise.all([
+      store.getProducts(), store.getRules(), store.recentRecords(daysBefore(aucklandDate(new Date()), RECENT_DAYS)), store.getBlocks(),
+    ]);
+    res.set("Cache-Control", "no-store");
+    res.json(GetSpraySetupResponse.parse({ products, rules, recent: recentFromRecords(recent), blocks }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not load the spray setup");
+    res.status(502).json({ error: "Could not load the stock list and rules." });
+  }
+});
+
+router.put("/spray/products", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "change the stock list")) return;
+  const body = SetSprayProductsBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "The stock list is not complete." }); return; }
+  try {
+    const products = await store.saveProducts(body.data.products.map((product) => ({ ...product, source: "manual" })));
+    res.json(SetSprayProductsResponse.parse({ products }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not save the stock list");
+    res.status(502).json({ error: "Could not save the stock list." });
+  }
+});
+
+router.post("/spray/products/import", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "load the stock list")) return;
+  try {
+    const merged = productsFromRegister(await sheet.readRegister(), await store.getProducts());
+    const products = await store.saveProducts(merged.products);
+    res.json(ImportSprayProductsResponse.parse({ added: merged.added, updated: merged.updated, products }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not load the input register");
+    res.status(502).json({ error: "Could not read the input register in the Master sheet." });
+  }
+});
+
+router.put("/spray/rules", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "change the mixing rules")) return;
+  const body = SetSprayRulesBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Each rule needs a message." }); return; }
+  try {
+    const rules = await store.saveRules(body.data.rules as SprayRule[]);
+    res.json(SetSprayRulesResponse.parse({ rules }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not save the rules");
+    res.status(502).json({ error: "Could not save the rules." });
+  }
+});
+
+router.put("/spray/records/:recordId", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  const body = SaveSprayRecordBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "The record needs at least one block and one product." }); return; }
+  const input = body.data;
+  if (!DATE.test(input.date) || input.date > aucklandDate(new Date())) { res.status(400).json({ error: "Give the day sprayed, not a day still to come." }); return; }
+  try {
+    const task = await findSheetTask(input.taskId);
+    if (!task) { res.status(404).json({ error: "Job not found." }); return; }
+    const stock = new Map((await store.getProducts()).map((product) => [product.id, product]));
+    const products = input.products.map((product) => {
+      const known = stock.get(product.productId);
+      return { ...product, batch: product.batch.trim(), tags: known?.tags ?? [], copperFraction: known?.copperFraction ?? null };
+    });
+    const saved = await store.storeRecord(req.params.recordId, {
+      taskId: task.id, taskTitle: task.task, date: input.date, operatorId: member.clerkId, operatorName: member.displayName,
+      blocks: input.blocks, products, tankLitres: input.tankLitres, tanks: input.tanks, weather: input.weather.trim(),
+      equipment: input.equipment.trim(), warnings: input.warnings, checkedWithHarnold: input.checkedWithHarnold,
+    });
+    if (saved.operatorId !== member.clerkId) { res.status(409).json({ error: "That record belongs to someone else." }); return; }
+    res.json(SaveSprayRecordResponse.parse(saved));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not save the BioGro record");
+    res.status(502).json({ error: "Could not save the BioGro record." });
+  }
+});
+
+router.get("/spray/records", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "see the BioGro check")) return;
+  const query = ListSprayRecordsQueryParams.safeParse(req.query);
+  if (!query.success) { res.status(400).json({ error: "Unknown status." }); return; }
+  try {
+    res.set("Cache-Control", "no-store");
+    res.json(ListSprayRecordsResponse.parse({ records: await store.listRecords(query.data.status) }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not list BioGro records");
+    res.status(502).json({ error: "Could not load the BioGro check." });
+  }
+});
+
+router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "send records to the BioGro diary")) return;
+  const body = SendSprayRecordBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Each block needs its litres." }); return; }
+  const { recordId } = req.params;
+  try {
+    const claimed = await store.claimForSending(recordId);
+    if (!claimed) {
+      const current = await store.findRecord(recordId);
+      if (!current) { res.status(404).json({ error: "Record not found." }); return; }
+      if (current.status === "sent") { res.json(SendSprayRecordResponse.parse(current)); return; }
+      res.status(409).json({ error: "This record is marked not applied." });
+      return;
+    }
+    const ready = { ...claimed, ...body.data, weather: body.data.weather.trim(), target: body.data.target.trim(), justification: body.data.justification.trim() };
+    try {
+      await sheet.appendDiaryRows(diaryRowsFor(ready));
+    } catch (error) {
+      await store.finishSending(recordId, { status: "waiting" });
+      throw error;
+    }
+    const sent = await store.finishSending(recordId, {
+      status: "sent", sentByName: member.displayName, target: ready.target, justification: ready.justification, weather: ready.weather, blocks: ready.blocks,
+    });
+    await store.saveBlocks(ready.blocks.map((block) => ({ placeId: block.placeId, crop: block.crop, areaHa: block.areaHa })));
+    try {
+      await sheet.writeCopperRows(copperRowsFor(ready));
+    } catch (error) {
+      req.log.error({ err: error }, "Could not write the copper load");
+      res.status(502).json({ error: "The diary line is in, but the copper load line could not be written. Add it on the copper load tab by hand." });
+      return;
+    }
+    res.json(SendSprayRecordResponse.parse(sent));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not send the BioGro record");
+    res.status(502).json({ error: "Could not write to the BioGro diary. Try again in a minute." });
+  }
+});
+
+router.post("/spray/records/:recordId/not-applied", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "change BioGro records")) return;
+  try {
+    const record = await store.markNotApplied(req.params.recordId);
+    if (!record) { res.status(409).json({ error: "This record has already gone to the diary." }); return; }
+    res.json(MarkSprayRecordNotAppliedResponse.parse(record));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not change the BioGro record");
+    res.status(502).json({ error: "Could not change the record." });
+  }
+});
+
+export default router;

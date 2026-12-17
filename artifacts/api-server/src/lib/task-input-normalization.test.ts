@@ -134,3 +134,22 @@ describe("place ids", () => {
     expect("placeIds" in normalizeSheetTaskInput({ task: "x" })).toBe(false);
   });
 });
+
+describe("spray mix", () => {
+  it("drops blank lines and gives each line an id", () => {
+    const result = normalizeSheetTaskInput({
+      task: "Spray",
+      mix: [
+        { id: "", productId: "", name: " Borozinc ", amount: 0.5, unit: "L" },
+        { id: "x", productId: "", name: "  ", amount: 1, unit: "L" },
+      ],
+    });
+    expect(result.mix).toHaveLength(1);
+    expect(result.mix?.[0]).toMatchObject({ name: "Borozinc", amount: 0.5, unit: "L" });
+    expect(result.mix?.[0].id).not.toBe("");
+  });
+
+  it("leaves the mix out when the edit does not send it", () => {
+    expect(normalizeSheetTaskInput({ task: "Spray" })).not.toHaveProperty("mix");
+  });
+});

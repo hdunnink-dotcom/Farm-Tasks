@@ -4,6 +4,8 @@ import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex }
 export type FarmTaskSubtask = { id: string; title: string; done: boolean };
 
 /** PostgreSQL is the source of truth; Sheets is only a projection/export. */
+export type FarmTaskMixItem = { id: string; productId: string; name: string; amount: number; unit: "L" | "mL" | "kg" | "g" };
+
 export const farmTasks = pgTable("farm_tasks", {
   id: text("id").primaryKey(),
   group: text("group").notNull().default("Admin"),
@@ -48,6 +50,8 @@ export const farmTasks = pgTable("farm_tasks", {
   /** Position of the job on each of its days, keyed by Auckland date. Shared by the team. */
   /** Places from the farm places list, in the order picked. */
   placeIds: jsonb("place_ids").$type<string[]>().notNull().default([]),
+  /** Spray mix per 100 L, in mixing order. Empty for jobs that are not sprays. */
+  mix: jsonb("mix").$type<FarmTaskMixItem[]>().notNull().default([]),
   dayOrder: jsonb("day_order").$type<Record<string, number>>().notNull().default({}),
   /** Why the job was skipped as no longer needed; "" when it was not skipped. */
   skippedReason: text("skipped_reason").notNull().default(""),

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { MixItem } from './mixItem';
 import type { TaskCategory } from './taskCategory';
 import type { TaskInputUrgency } from './taskInputUrgency';
 import type { TaskRecurrence } from './taskRecurrence';
@@ -52,4 +53,6 @@ export interface TaskInput {
   weatherNeed?: TaskWeatherNeed;
   /** @maxItems 50 */
   placeIds?: string[];
+  /** @maxItems 30 */
+  mix?: MixItem[];
 }

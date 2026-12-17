@@ -1,0 +1,140 @@
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { db, farmSprayBlocks, farmSprayProducts, farmSprayRecords, farmSprayRules, type FarmSprayRecord } from "@workspace/db";
+import { defaultSprayRules, type SprayRule } from "@workspace/planner-rules";
+import type { StoredProduct } from "./spray-records";
+
+const num = (value: string | null): number | null => (value === null || value === undefined ? null : Number(value));
+
+export async function getProducts(): Promise<StoredProduct[]> {
+  const rows = await db.select().from(farmSprayProducts).orderBy(farmSprayProducts.position, farmSprayProducts.name);
+  return rows.map((row) => ({
+    id: row.id, name: row.name, unit: row.unit === "kg" ? "kg" : "L", tags: row.tags ?? [], approved: row.approved,
+    approvalNote: row.approvalNote, copperFraction: num(row.copperFraction), hidden: row.hidden, source: row.source,
+  }));
+}
+
+/** Replaces the stock list. */
+export async function saveProducts(products: StoredProduct[]): Promise<StoredProduct[]> {
+  await db.transaction(async (tx) => {
+    await tx.delete(farmSprayProducts);
+    if (products.length) {
+      await tx.insert(farmSprayProducts).values(products.map((product, position) => ({
+        id: product.id, name: product.name.trim(), unit: product.unit, tags: product.tags, approved: product.approved,
+        approvalNote: product.approvalNote, copperFraction: product.copperFraction === null ? null : String(product.copperFraction),
+        hidden: product.hidden, source: product.source ?? "manual", position, updatedAt: new Date(),
+      })));
+    }
+  });
+  return getProducts();
+}
+
+function ruleFromRow(row: typeof farmSprayRules.$inferSelect): SprayRule {
+  return {
+    id: row.id, kind: row.kind as SprayRule["kind"], tagsA: row.tagsA ?? [], tagsB: row.tagsB ?? [], days: row.days,
+    places: row.places ?? [], bothWays: row.bothWays, message: row.message, on: row.on,
+  };
+}
+
+function ruleValues(rules: SprayRule[]) {
+  return rules.map((rule, position) => ({ ...rule, position }));
+}
+
+/** The farm rules; the defaults from the Rules tab go in the first time. */
+export async function getRules(): Promise<SprayRule[]> {
+  const rows = await db.select().from(farmSprayRules).orderBy(farmSprayRules.position);
+  if (rows.length) return rows.map(ruleFromRow);
+  const defaults = defaultSprayRules();
+  await db.insert(farmSprayRules).values(ruleValues(defaults)).onConflictDoNothing();
+  return defaults;
+}
+
+export async function saveRules(rules: SprayRule[]): Promise<SprayRule[]> {
+  await db.transaction(async (tx) => {
+    await tx.delete(farmSprayRules);
+    if (rules.length) await tx.insert(farmSprayRules).values(ruleValues(rules));
+  });
+  const rows = await db.select().from(farmSprayRules).orderBy(farmSprayRules.position);
+  return rows.map(ruleFromRow);
+}
+
+export async function getBlocks(): Promise<Array<{ placeId: string; crop: string; areaHa: number | null }>> {
+  const rows = await db.select().from(farmSprayBlocks);
+  return rows.map((row) => ({ placeId: row.placeId, crop: row.crop, areaHa: num(row.areaHa) }));
+}
+
+export async function saveBlocks(blocks: Array<{ placeId: string; crop: string; areaHa: number | null }>): Promise<void> {
+  for (const block of blocks.filter((item) => item.placeId)) {
+    const values = { crop: block.crop, areaHa: block.areaHa === null ? null : String(block.areaHa), updatedAt: new Date() };
+    await db.insert(farmSprayBlocks).values({ placeId: block.placeId, ...values }).onConflictDoUpdate({ target: farmSprayBlocks.placeId, set: values });
+  }
+}
+
+export type SprayRecordOut = Omit<FarmSprayRecord, "tankLitres" | "tanks" | "sentAt" | "createdAt"> & {
+  tankLitres: number; tanks: number; sentAt: string | null; createdAt: string;
+};
+
+function recordFromRow(row: FarmSprayRecord): SprayRecordOut {
+  return {
+    ...row,
+    status: row.status === "sending" ? "waiting" : row.status,
+    tankLitres: Number(row.tankLitres), tanks: Number(row.tanks),
+    sentAt: row.sentAt ? row.sentAt.toISOString() : null, createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export async function recentRecords(since: string): Promise<SprayRecordOut[]> {
+  const rows = await db.select().from(farmSprayRecords).where(gte(farmSprayRecords.date, since));
+  return rows.map(recordFromRow);
+}
+
+type NewRecord = Omit<SprayRecordOut, "id" | "status" | "target" | "justification" | "sentAt" | "sentByName" | "createdAt">;
+
+/** Stores a record once per id; a resend from the phone returns what is stored. */
+export async function storeRecord(id: string, record: NewRecord): Promise<SprayRecordOut> {
+  await db.insert(farmSprayRecords).values({ ...record, id, tankLitres: String(record.tankLitres), tanks: String(record.tanks) }).onConflictDoNothing();
+  const [row] = await db.select().from(farmSprayRecords).where(eq(farmSprayRecords.id, id));
+  return recordFromRow(row);
+}
+
+export async function findRecord(id: string): Promise<SprayRecordOut | null> {
+  const [row] = await db.select().from(farmSprayRecords).where(eq(farmSprayRecords.id, id));
+  return row ? recordFromRow(row) : null;
+}
+
+export async function listRecords(status?: string): Promise<SprayRecordOut[]> {
+  const rows = await db.select().from(farmSprayRecords)
+    .where(status === "waiting" ? inArray(farmSprayRecords.status, ["waiting", "sending"]) : status ? eq(farmSprayRecords.status, status) : undefined)
+    .orderBy(desc(farmSprayRecords.createdAt)).limit(200);
+  return rows.map(recordFromRow);
+}
+
+/** Takes a waiting record for sending, so two clicks can't write the diary twice. */
+export async function claimForSending(id: string): Promise<SprayRecordOut | null> {
+  const [row] = await db.update(farmSprayRecords).set({ status: "sending" })
+    .where(and(eq(farmSprayRecords.id, id), eq(farmSprayRecords.status, "waiting"))).returning();
+  return row ? recordFromRow(row) : null;
+}
+
+export async function finishSending(id: string, values: {
+  status: "sent" | "waiting"; sentByName?: string; target?: string; justification?: string; weather?: string;
+  blocks?: FarmSprayRecord["blocks"];
+}): Promise<SprayRecordOut> {
+  const [row] = await db.update(farmSprayRecords).set({
+    ...values, ...(values.status === "sent" ? { sentAt: new Date() } : {}),
+  }).where(eq(farmSprayRecords.id, id)).returning();
+  return recordFromRow(row);
+}
+
+export async function markNotApplied(id: string): Promise<SprayRecordOut | null> {
+  const [row] = await db.update(farmSprayRecords).set({ status: "not-applied" })
+    .where(and(eq(farmSprayRecords.id, id), inArray(farmSprayRecords.status, ["waiting", "not-applied"]))).returning();
+  return row ? recordFromRow(row) : null;
+}
+
+/** BioGro records per job, for the Record input button. */
+export async function recordCounts(taskIds: string[]): Promise<Map<string, number>> {
+  if (!taskIds.length) return new Map();
+  const rows = await db.select({ taskId: farmSprayRecords.taskId, count: sql<number>`count(*)::int` }).from(farmSprayRecords)
+    .where(and(inArray(farmSprayRecords.taskId, taskIds), sql`${farmSprayRecords.status} <> 'not-applied'`)).groupBy(farmSprayRecords.taskId);
+  return new Map(rows.map((row) => [row.taskId, Number(row.count)]));
+}

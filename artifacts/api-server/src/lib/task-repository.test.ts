@@ -73,3 +73,18 @@ describe("place ids", () => {
     expect(taskRowValues({ task: "x", placeIds: ["p2"] }, "id1").placeIds).toEqual(["p2"]);
   });
 });
+
+describe("spray mix", () => {
+  const line = { id: "m1", productId: "p1", name: "BioSea Liquid Seaweed", amount: 1, unit: "L" as const };
+
+  it("reads and writes the mix on a job", () => {
+    expect(taskFromRow(row({ mix: [line] })).mix).toEqual([line]);
+    expect(taskFromRow(row({ mix: undefined })).mix).toEqual([]);
+    expect(taskRowValues({ task: "x", mix: [line] }, "id1").mix).toEqual([line]);
+  });
+
+  it("keeps the mix when an update leaves it out", () => {
+    const current = taskFromRow(row({ mix: [line] }));
+    expect(taskRowValues({ task: "x", notes: "n" }, "t1", current).mix).toEqual([line]);
+  });
+});

@@ -117,6 +117,31 @@ export interface WorkedHours {
   changedByName?: string;
 }
 
+export type SprayUnit = typeof SprayUnit[keyof typeof SprayUnit];
+
+
+export const SprayUnit = {
+  L: 'L',
+  mL: 'mL',
+  kg: 'kg',
+  g: 'g',
+} as const;
+
+export interface MixItem {
+  id: string;
+  /** The stock product */
+  productId: string;
+  /** @maxLength 120 */
+  name: string;
+  /**
+     * Per 100 L of water.
+     * @minimum 0
+     * @maximum 100000
+     */
+  amount: number;
+  unit: SprayUnit;
+}
+
 export interface FarmTask {
   id: string;
   group: TaskCategory;
@@ -182,6 +207,10 @@ export interface FarmTask {
   skipCheckedAt?: string | null;
   /** Hours each person recorded on this job. */
   workedHours?: WorkedHours[];
+  /** Spray mix per 100 L, in mixing order. Empty when the job is not a spray. */
+  mix?: MixItem[];
+  /** BioGro records sent from the crew for this job. */
+  sprayRecordCount?: number;
 }
 
 export type TaskInputUrgency = typeof TaskInputUrgency[keyof typeof TaskInputUrgency];
@@ -235,6 +264,8 @@ export interface TaskInput {
   weatherNeed?: TaskWeatherNeed;
   /** @maxItems 50 */
   placeIds?: string[];
+  /** @maxItems 30 */
+  mix?: MixItem[];
 }
 
 export type PlaceGeometry = { [key: string]: unknown } | null;
@@ -394,6 +425,232 @@ export interface FarmSettingsUpdate {
   defaultUrgency?: FarmSettingsUpdateDefaultUrgency;
   /** @maxLength 100 */
   defaultLocation?: string;
+}
+
+export type SprayProductUnit = typeof SprayProductUnit[keyof typeof SprayProductUnit];
+
+
+export const SprayProductUnit = {
+  L: 'L',
+  kg: 'kg',
+} as const;
+
+export interface SprayProduct {
+  id: string;
+  /** @maxLength 120 */
+  name: string;
+  unit: SprayProductUnit;
+  /**
+     * @maxItems 20
+     * @items.maxLength 40
+     */
+  tags: string[];
+  approved: boolean;
+  /** @maxLength 400 */
+  approvalNote: string;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  copperFraction: number | null;
+  hidden: boolean;
+}
+
+export type SprayRuleKind = typeof SprayRuleKind[keyof typeof SprayRuleKind];
+
+
+export const SprayRuleKind = {
+  'never-mix': 'never-mix',
+  gap: 'gap',
+  'not-on': 'not-on',
+  alone: 'alone',
+  needs: 'needs',
+  last: 'last',
+  'on-hold': 'on-hold',
+} as const;
+
+export interface SprayRule {
+  id: string;
+  kind: SprayRuleKind;
+  /**
+     * @maxItems 20
+     * @items.maxLength 40
+     */
+  tagsA: string[];
+  /**
+     * @maxItems 20
+     * @items.maxLength 40
+     */
+  tagsB: string[];
+  /**
+     * @minimum 0
+     * @maximum 365
+     */
+  days: number;
+  /**
+     * @maxItems 20
+     * @items.maxLength 60
+     */
+  places: string[];
+  bothWays: boolean;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  message: string;
+  on: boolean;
+}
+
+export interface RecentSpray {
+  date: string;
+  placeIds: string[];
+  tags: string[];
+}
+
+export interface SprayBlockInfo {
+  placeId: string;
+  /** @maxLength 80 */
+  crop: string;
+  /** @minimum 0 */
+  areaHa: number | null;
+}
+
+export interface SpraySetup {
+  products: SprayProduct[];
+  rules: SprayRule[];
+  recent: RecentSpray[];
+  blocks: SprayBlockInfo[];
+}
+
+export interface SprayProductsInput {
+  /** @maxItems 300 */
+  products: SprayProduct[];
+}
+
+export interface SprayRulesInput {
+  /** @maxItems 100 */
+  rules: SprayRule[];
+}
+
+export interface SprayImportResult {
+  added: number;
+  updated: number;
+  products: SprayProduct[];
+}
+
+export interface SprayRecordBlock {
+  placeId: string;
+  /** @maxLength 120 */
+  name: string;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  litres: number;
+  /** @maxLength 80 */
+  crop: string;
+  /** @minimum 0 */
+  areaHa: number | null;
+}
+
+export interface SprayRecordProduct {
+  productId: string;
+  /** @maxLength 120 */
+  name: string;
+  /**
+     * Rate per 100 L.
+     * @minimum 0
+     */
+  amount: number;
+  unit: SprayUnit;
+  /** @maxLength 80 */
+  batch: string;
+}
+
+export interface SprayRecordInput {
+  taskId: string;
+  /** Auckland day sprayed. */
+  date: string;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  blocks: SprayRecordBlock[];
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  products: SprayRecordProduct[];
+  /**
+     * @minimum 0.5
+     * @maximum 10000
+     */
+  tankLitres: number;
+  /**
+     * @minimum 0
+     * @maximum 500
+     */
+  tanks: number;
+  /** @maxLength 200 */
+  weather: string;
+  /** @maxLength 120 */
+  equipment: string;
+  /**
+     * @maxItems 40
+     * @items.maxLength 300
+     */
+  warnings: string[];
+  checkedWithHarnold: boolean;
+}
+
+export type SprayRecordStatus = typeof SprayRecordStatus[keyof typeof SprayRecordStatus];
+
+
+export const SprayRecordStatus = {
+  waiting: 'waiting',
+  sent: 'sent',
+  'not-applied': 'not-applied',
+} as const;
+
+export interface SprayRecord {
+  id: string;
+  taskId: string;
+  taskTitle: string;
+  date: string;
+  operatorId: string;
+  operatorName: string;
+  blocks: SprayRecordBlock[];
+  products: SprayRecordProduct[];
+  tankLitres: number;
+  tanks: number;
+  weather: string;
+  equipment: string;
+  warnings: string[];
+  checkedWithHarnold: boolean;
+  status: SprayRecordStatus;
+  target: string;
+  justification: string;
+  sentAt: string | null;
+  sentByName: string;
+  createdAt: string;
+}
+
+export interface SprayRecordList {
+  records: SprayRecord[];
+}
+
+export interface SprayRecordSendInput {
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  blocks: SprayRecordBlock[];
+  /** @maxLength 200 */
+  target: string;
+  /** @maxLength 300 */
+  justification: string;
+  /** @maxLength 200 */
+  weather: string;
 }
 
 export interface HoursEntry {
@@ -1032,6 +1289,19 @@ memberId?: string;
 export type ListTaskMovesParams = {
 unseen?: boolean;
 };
+
+export type ListSprayRecordsParams = {
+status?: ListSprayRecordsStatus;
+};
+
+export type ListSprayRecordsStatus = typeof ListSprayRecordsStatus[keyof typeof ListSprayRecordsStatus];
+
+
+export const ListSprayRecordsStatus = {
+  waiting: 'waiting',
+  sent: 'sent',
+  'not-applied': 'not-applied',
+} as const;
 
 export type ListPlacesParams = {
 /**

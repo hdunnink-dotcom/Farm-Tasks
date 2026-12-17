@@ -3,6 +3,7 @@ import { withTaskCreationLock } from "./task-idempotency";
 import { normalizeConfiguredTaskCategory } from "./task-categories";
 import { logger } from "./logger";
 import type { TaskWeatherNeed } from "./task-weather";
+import type { MixLine } from "./spray-records";
 import {
   appendAuthoritativeCompletion,
   createAuthoritativeTask,
@@ -133,6 +134,8 @@ export type SheetTask = {
   weatherNeed?: TaskWeatherNeed;
   /** Places from the farm places list. */
   placeIds?: string[];
+  /** Spray mix per 100 L, in mixing order. */
+  mix?: MixLine[];
   /** Position on each day, keyed by Auckland date. */
   dayOrder?: Record<string, number>;
   /** Why the job was skipped as no longer needed; "" when not skipped. */

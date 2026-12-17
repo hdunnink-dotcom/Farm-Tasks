@@ -31,6 +31,11 @@ export const listFarmTasksResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[
 export const listFarmTasksResponseTasksItemEstimatedHoursMin = 0.25;
 export const listFarmTasksResponseTasksItemEstimatedHoursMax = 24;
 
+export const listFarmTasksResponseTasksItemMixItemNameMax = 120;
+
+export const listFarmTasksResponseTasksItemMixItemAmountMin = 0;
+export const listFarmTasksResponseTasksItemMixItemAmountMax = 100000;
+
 
 
 export const ListFarmTasksResponse = zod.object({
@@ -108,7 +113,15 @@ export const ListFarmTasksResponse = zod.object({
   "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
-})).optional().describe('Hours each person recorded on this job.')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(listFarmTasksResponseTasksItemMixItemNameMax),
+  "amount": zod.number().min(listFarmTasksResponseTasksItemMixItemAmountMin).max(listFarmTasksResponseTasksItemMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })),
   "source": zod.string(),
   "sourceUrl": zod.string()
@@ -127,6 +140,13 @@ export const createFarmTaskBodyScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0
 export const createFarmTaskBodyScheduledDatesMax = 366;
 
 export const createFarmTaskBodyPlaceIdsMax = 50;
+
+export const createFarmTaskBodyMixItemNameMax = 120;
+
+export const createFarmTaskBodyMixItemAmountMin = 0;
+export const createFarmTaskBodyMixItemAmountMax = 100000;
+
+export const createFarmTaskBodyMixMax = 30;
 
 
 
@@ -161,7 +181,14 @@ export const CreateFarmTaskBody = zod.object({
   "estimatedHours": zod.number().nullish().describe('Rounded to 0.25. The server accepts 0.25 to 24.'),
   "fixedDate": zod.boolean().optional(),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
-  "placeIds": zod.array(zod.string()).max(createFarmTaskBodyPlaceIdsMax).optional()
+  "placeIds": zod.array(zod.string()).max(createFarmTaskBodyPlaceIdsMax).optional(),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(createFarmTaskBodyMixItemNameMax),
+  "amount": zod.number().min(createFarmTaskBodyMixItemAmountMin).max(createFarmTaskBodyMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).max(createFarmTaskBodyMixMax).optional()
 })
 
 export const createFarmTaskResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
@@ -170,6 +197,11 @@ export const createFarmTaskResponseScheduledDatesMax = 366;
 export const createFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
 export const createFarmTaskResponseEstimatedHoursMin = 0.25;
 export const createFarmTaskResponseEstimatedHoursMax = 24;
+
+export const createFarmTaskResponseMixItemNameMax = 120;
+
+export const createFarmTaskResponseMixItemAmountMin = 0;
+export const createFarmTaskResponseMixItemAmountMax = 100000;
 
 
 
@@ -247,7 +279,15 @@ export const CreateFarmTaskResponse = zod.object({
   "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
-})).optional().describe('Hours each person recorded on this job.')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(createFarmTaskResponseMixItemNameMax),
+  "amount": zod.number().min(createFarmTaskResponseMixItemAmountMin).max(createFarmTaskResponseMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
 
@@ -338,6 +378,13 @@ export const updateFarmTaskBodyOneScheduledDatesMax = 366;
 
 export const updateFarmTaskBodyOnePlaceIdsMax = 50;
 
+export const updateFarmTaskBodyOneMixItemNameMax = 120;
+
+export const updateFarmTaskBodyOneMixItemAmountMin = 0;
+export const updateFarmTaskBodyOneMixItemAmountMax = 100000;
+
+export const updateFarmTaskBodyOneMixMax = 30;
+
 export const updateFarmTaskBodyTwoSkipReasonMax = 200;
 
 
@@ -373,7 +420,14 @@ export const UpdateFarmTaskBody = zod.object({
   "estimatedHours": zod.number().nullish().describe('Rounded to 0.25. The server accepts 0.25 to 24.'),
   "fixedDate": zod.boolean().optional(),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
-  "placeIds": zod.array(zod.string()).max(updateFarmTaskBodyOnePlaceIdsMax).optional()
+  "placeIds": zod.array(zod.string()).max(updateFarmTaskBodyOnePlaceIdsMax).optional(),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(updateFarmTaskBodyOneMixItemNameMax),
+  "amount": zod.number().min(updateFarmTaskBodyOneMixItemAmountMin).max(updateFarmTaskBodyOneMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).max(updateFarmTaskBodyOneMixMax).optional()
 }).and(zod.object({
   "baseUpdatedAt": zod.coerce.date().optional(),
   "clientOperationId": zod.string().optional(),
@@ -387,6 +441,11 @@ export const updateFarmTaskResponseScheduledDatesMax = 366;
 export const updateFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
 export const updateFarmTaskResponseEstimatedHoursMin = 0.25;
 export const updateFarmTaskResponseEstimatedHoursMax = 24;
+
+export const updateFarmTaskResponseMixItemNameMax = 120;
+
+export const updateFarmTaskResponseMixItemAmountMin = 0;
+export const updateFarmTaskResponseMixItemAmountMax = 100000;
 
 
 
@@ -464,7 +523,15 @@ export const UpdateFarmTaskResponse = zod.object({
   "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
-})).optional().describe('Hours each person recorded on this job.')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(updateFarmTaskResponseMixItemNameMax),
+  "amount": zod.number().min(updateFarmTaskResponseMixItemAmountMin).max(updateFarmTaskResponseMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
 
@@ -505,6 +572,11 @@ export const listPendingFarmTasksResponseTasksItemScheduledDatesMax = 366;
 export const listPendingFarmTasksResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
 export const listPendingFarmTasksResponseTasksItemEstimatedHoursMin = 0.25;
 export const listPendingFarmTasksResponseTasksItemEstimatedHoursMax = 24;
+
+export const listPendingFarmTasksResponseTasksItemMixItemNameMax = 120;
+
+export const listPendingFarmTasksResponseTasksItemMixItemAmountMin = 0;
+export const listPendingFarmTasksResponseTasksItemMixItemAmountMax = 100000;
 
 
 
@@ -583,7 +655,15 @@ export const ListPendingFarmTasksResponse = zod.object({
   "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
-})).optional().describe('Hours each person recorded on this job.')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(listPendingFarmTasksResponseTasksItemMixItemNameMax),
+  "amount": zod.number().min(listPendingFarmTasksResponseTasksItemMixItemAmountMin).max(listPendingFarmTasksResponseTasksItemMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })),
   "pendingCount": zod.number()
 })
@@ -598,6 +678,11 @@ export const listSkippedFarmTasksResponseTasksItemScheduledDatesMax = 366;
 export const listSkippedFarmTasksResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
 export const listSkippedFarmTasksResponseTasksItemEstimatedHoursMin = 0.25;
 export const listSkippedFarmTasksResponseTasksItemEstimatedHoursMax = 24;
+
+export const listSkippedFarmTasksResponseTasksItemMixItemNameMax = 120;
+
+export const listSkippedFarmTasksResponseTasksItemMixItemAmountMin = 0;
+export const listSkippedFarmTasksResponseTasksItemMixItemAmountMax = 100000;
 
 
 
@@ -676,7 +761,15 @@ export const ListSkippedFarmTasksResponse = zod.object({
   "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
-})).optional().describe('Hours each person recorded on this job.')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(listSkippedFarmTasksResponseTasksItemMixItemNameMax),
+  "amount": zod.number().min(listSkippedFarmTasksResponseTasksItemMixItemAmountMin).max(listSkippedFarmTasksResponseTasksItemMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })),
   "uncheckedCount": zod.number()
 })
@@ -695,6 +788,11 @@ export const markSkipCheckedResponseScheduledDatesMax = 366;
 export const markSkipCheckedResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
 export const markSkipCheckedResponseEstimatedHoursMin = 0.25;
 export const markSkipCheckedResponseEstimatedHoursMax = 24;
+
+export const markSkipCheckedResponseMixItemNameMax = 120;
+
+export const markSkipCheckedResponseMixItemAmountMin = 0;
+export const markSkipCheckedResponseMixItemAmountMax = 100000;
 
 
 
@@ -772,7 +870,15 @@ export const MarkSkipCheckedResponse = zod.object({
   "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
-})).optional().describe('Hours each person recorded on this job.')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(markSkipCheckedResponseMixItemNameMax),
+  "amount": zod.number().min(markSkipCheckedResponseMixItemAmountMin).max(markSkipCheckedResponseMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
 
@@ -951,6 +1057,11 @@ export const undoTaskMoveResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2
 export const undoTaskMoveResponseEstimatedHoursMin = 0.25;
 export const undoTaskMoveResponseEstimatedHoursMax = 24;
 
+export const undoTaskMoveResponseMixItemNameMax = 120;
+
+export const undoTaskMoveResponseMixItemAmountMin = 0;
+export const undoTaskMoveResponseMixItemAmountMax = 100000;
+
 
 
 export const UndoTaskMoveResponse = zod.object({
@@ -1027,7 +1138,587 @@ export const UndoTaskMoveResponse = zod.object({
   "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
-})).optional().describe('Hours each person recorded on this job.')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(undoTaskMoveResponseMixItemNameMax),
+  "amount": zod.number().min(undoTaskMoveResponseMixItemAmountMin).max(undoTaskMoveResponseMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
+})
+
+
+/**
+ * @summary Stock list, mixing rules, recent sprays and block details for the spray card
+ */
+export const getSpraySetupResponseProductsItemNameMax = 120;
+
+export const getSpraySetupResponseProductsItemTagsItemMax = 40;
+
+export const getSpraySetupResponseProductsItemTagsMax = 20;
+
+export const getSpraySetupResponseProductsItemApprovalNoteMax = 400;
+
+export const getSpraySetupResponseProductsItemCopperFractionMin = 0;
+export const getSpraySetupResponseProductsItemCopperFractionMax = 1;
+
+export const getSpraySetupResponseRulesItemTagsAItemMax = 40;
+
+export const getSpraySetupResponseRulesItemTagsAMax = 20;
+
+export const getSpraySetupResponseRulesItemTagsBItemMax = 40;
+
+export const getSpraySetupResponseRulesItemTagsBMax = 20;
+
+export const getSpraySetupResponseRulesItemDaysMin = 0;
+export const getSpraySetupResponseRulesItemDaysMax = 365;
+
+export const getSpraySetupResponseRulesItemPlacesItemMax = 60;
+
+export const getSpraySetupResponseRulesItemPlacesMax = 20;
+
+export const getSpraySetupResponseRulesItemMessageMax = 300;
+
+export const getSpraySetupResponseBlocksItemCropMax = 80;
+
+export const getSpraySetupResponseBlocksItemAreaHaMin = 0;
+
+
+
+export const GetSpraySetupResponse = zod.object({
+  "products": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string().max(getSpraySetupResponseProductsItemNameMax),
+  "unit": zod.enum(['L', 'kg']),
+  "tags": zod.array(zod.string().max(getSpraySetupResponseProductsItemTagsItemMax)).max(getSpraySetupResponseProductsItemTagsMax),
+  "approved": zod.boolean(),
+  "approvalNote": zod.string().max(getSpraySetupResponseProductsItemApprovalNoteMax),
+  "copperFraction": zod.number().min(getSpraySetupResponseProductsItemCopperFractionMin).max(getSpraySetupResponseProductsItemCopperFractionMax).nullable(),
+  "hidden": zod.boolean()
+})),
+  "rules": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['never-mix', 'gap', 'not-on', 'alone', 'needs', 'last', 'on-hold']),
+  "tagsA": zod.array(zod.string().max(getSpraySetupResponseRulesItemTagsAItemMax)).max(getSpraySetupResponseRulesItemTagsAMax),
+  "tagsB": zod.array(zod.string().max(getSpraySetupResponseRulesItemTagsBItemMax)).max(getSpraySetupResponseRulesItemTagsBMax),
+  "days": zod.number().min(getSpraySetupResponseRulesItemDaysMin).max(getSpraySetupResponseRulesItemDaysMax),
+  "places": zod.array(zod.string().max(getSpraySetupResponseRulesItemPlacesItemMax)).max(getSpraySetupResponseRulesItemPlacesMax),
+  "bothWays": zod.boolean(),
+  "message": zod.string().min(1).max(getSpraySetupResponseRulesItemMessageMax),
+  "on": zod.boolean()
+})),
+  "recent": zod.array(zod.object({
+  "date": zod.string(),
+  "placeIds": zod.array(zod.string()),
+  "tags": zod.array(zod.string())
+})),
+  "blocks": zod.array(zod.object({
+  "placeId": zod.string(),
+  "crop": zod.string().max(getSpraySetupResponseBlocksItemCropMax),
+  "areaHa": zod.number().min(getSpraySetupResponseBlocksItemAreaHaMin).nullable()
+}))
+})
+
+
+/**
+ * @summary Harnold saves the stock list
+ */
+export const setSprayProductsBodyProductsItemNameMax = 120;
+
+export const setSprayProductsBodyProductsItemTagsItemMax = 40;
+
+export const setSprayProductsBodyProductsItemTagsMax = 20;
+
+export const setSprayProductsBodyProductsItemApprovalNoteMax = 400;
+
+export const setSprayProductsBodyProductsItemCopperFractionMin = 0;
+export const setSprayProductsBodyProductsItemCopperFractionMax = 1;
+
+export const setSprayProductsBodyProductsMax = 300;
+
+
+
+export const SetSprayProductsBody = zod.object({
+  "products": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string().max(setSprayProductsBodyProductsItemNameMax),
+  "unit": zod.enum(['L', 'kg']),
+  "tags": zod.array(zod.string().max(setSprayProductsBodyProductsItemTagsItemMax)).max(setSprayProductsBodyProductsItemTagsMax),
+  "approved": zod.boolean(),
+  "approvalNote": zod.string().max(setSprayProductsBodyProductsItemApprovalNoteMax),
+  "copperFraction": zod.number().min(setSprayProductsBodyProductsItemCopperFractionMin).max(setSprayProductsBodyProductsItemCopperFractionMax).nullable(),
+  "hidden": zod.boolean()
+})).max(setSprayProductsBodyProductsMax)
+})
+
+export const setSprayProductsResponseProductsItemNameMax = 120;
+
+export const setSprayProductsResponseProductsItemTagsItemMax = 40;
+
+export const setSprayProductsResponseProductsItemTagsMax = 20;
+
+export const setSprayProductsResponseProductsItemApprovalNoteMax = 400;
+
+export const setSprayProductsResponseProductsItemCopperFractionMin = 0;
+export const setSprayProductsResponseProductsItemCopperFractionMax = 1;
+
+export const setSprayProductsResponseProductsMax = 300;
+
+
+
+export const SetSprayProductsResponse = zod.object({
+  "products": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string().max(setSprayProductsResponseProductsItemNameMax),
+  "unit": zod.enum(['L', 'kg']),
+  "tags": zod.array(zod.string().max(setSprayProductsResponseProductsItemTagsItemMax)).max(setSprayProductsResponseProductsItemTagsMax),
+  "approved": zod.boolean(),
+  "approvalNote": zod.string().max(setSprayProductsResponseProductsItemApprovalNoteMax),
+  "copperFraction": zod.number().min(setSprayProductsResponseProductsItemCopperFractionMin).max(setSprayProductsResponseProductsItemCopperFractionMax).nullable(),
+  "hidden": zod.boolean()
+})).max(setSprayProductsResponseProductsMax)
+})
+
+
+/**
+ * @summary Harnold loads the stock list from the input register in the Master sheet
+ */
+export const importSprayProductsResponseProductsItemNameMax = 120;
+
+export const importSprayProductsResponseProductsItemTagsItemMax = 40;
+
+export const importSprayProductsResponseProductsItemTagsMax = 20;
+
+export const importSprayProductsResponseProductsItemApprovalNoteMax = 400;
+
+export const importSprayProductsResponseProductsItemCopperFractionMin = 0;
+export const importSprayProductsResponseProductsItemCopperFractionMax = 1;
+
+
+
+export const ImportSprayProductsResponse = zod.object({
+  "added": zod.number(),
+  "updated": zod.number(),
+  "products": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string().max(importSprayProductsResponseProductsItemNameMax),
+  "unit": zod.enum(['L', 'kg']),
+  "tags": zod.array(zod.string().max(importSprayProductsResponseProductsItemTagsItemMax)).max(importSprayProductsResponseProductsItemTagsMax),
+  "approved": zod.boolean(),
+  "approvalNote": zod.string().max(importSprayProductsResponseProductsItemApprovalNoteMax),
+  "copperFraction": zod.number().min(importSprayProductsResponseProductsItemCopperFractionMin).max(importSprayProductsResponseProductsItemCopperFractionMax).nullable(),
+  "hidden": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Harnold saves the mixing rules
+ */
+export const setSprayRulesBodyRulesItemTagsAItemMax = 40;
+
+export const setSprayRulesBodyRulesItemTagsAMax = 20;
+
+export const setSprayRulesBodyRulesItemTagsBItemMax = 40;
+
+export const setSprayRulesBodyRulesItemTagsBMax = 20;
+
+export const setSprayRulesBodyRulesItemDaysMin = 0;
+export const setSprayRulesBodyRulesItemDaysMax = 365;
+
+export const setSprayRulesBodyRulesItemPlacesItemMax = 60;
+
+export const setSprayRulesBodyRulesItemPlacesMax = 20;
+
+export const setSprayRulesBodyRulesItemMessageMax = 300;
+
+export const setSprayRulesBodyRulesMax = 100;
+
+
+
+export const SetSprayRulesBody = zod.object({
+  "rules": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['never-mix', 'gap', 'not-on', 'alone', 'needs', 'last', 'on-hold']),
+  "tagsA": zod.array(zod.string().max(setSprayRulesBodyRulesItemTagsAItemMax)).max(setSprayRulesBodyRulesItemTagsAMax),
+  "tagsB": zod.array(zod.string().max(setSprayRulesBodyRulesItemTagsBItemMax)).max(setSprayRulesBodyRulesItemTagsBMax),
+  "days": zod.number().min(setSprayRulesBodyRulesItemDaysMin).max(setSprayRulesBodyRulesItemDaysMax),
+  "places": zod.array(zod.string().max(setSprayRulesBodyRulesItemPlacesItemMax)).max(setSprayRulesBodyRulesItemPlacesMax),
+  "bothWays": zod.boolean(),
+  "message": zod.string().min(1).max(setSprayRulesBodyRulesItemMessageMax),
+  "on": zod.boolean()
+})).max(setSprayRulesBodyRulesMax)
+})
+
+export const setSprayRulesResponseRulesItemTagsAItemMax = 40;
+
+export const setSprayRulesResponseRulesItemTagsAMax = 20;
+
+export const setSprayRulesResponseRulesItemTagsBItemMax = 40;
+
+export const setSprayRulesResponseRulesItemTagsBMax = 20;
+
+export const setSprayRulesResponseRulesItemDaysMin = 0;
+export const setSprayRulesResponseRulesItemDaysMax = 365;
+
+export const setSprayRulesResponseRulesItemPlacesItemMax = 60;
+
+export const setSprayRulesResponseRulesItemPlacesMax = 20;
+
+export const setSprayRulesResponseRulesItemMessageMax = 300;
+
+export const setSprayRulesResponseRulesMax = 100;
+
+
+
+export const SetSprayRulesResponse = zod.object({
+  "rules": zod.array(zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['never-mix', 'gap', 'not-on', 'alone', 'needs', 'last', 'on-hold']),
+  "tagsA": zod.array(zod.string().max(setSprayRulesResponseRulesItemTagsAItemMax)).max(setSprayRulesResponseRulesItemTagsAMax),
+  "tagsB": zod.array(zod.string().max(setSprayRulesResponseRulesItemTagsBItemMax)).max(setSprayRulesResponseRulesItemTagsBMax),
+  "days": zod.number().min(setSprayRulesResponseRulesItemDaysMin).max(setSprayRulesResponseRulesItemDaysMax),
+  "places": zod.array(zod.string().max(setSprayRulesResponseRulesItemPlacesItemMax)).max(setSprayRulesResponseRulesItemPlacesMax),
+  "bothWays": zod.boolean(),
+  "message": zod.string().min(1).max(setSprayRulesResponseRulesItemMessageMax),
+  "on": zod.boolean()
+})).max(setSprayRulesResponseRulesMax)
+})
+
+
+/**
+ * @summary Harnold's BioGro check list
+ */
+export const ListSprayRecordsQueryParams = zod.object({
+  "status": zod.enum(['waiting', 'sent', 'not-applied']).optional()
+})
+
+export const listSprayRecordsResponseRecordsItemBlocksItemNameMax = 120;
+
+export const listSprayRecordsResponseRecordsItemBlocksItemLitresMin = 0;
+export const listSprayRecordsResponseRecordsItemBlocksItemLitresMax = 100000;
+
+export const listSprayRecordsResponseRecordsItemBlocksItemCropMax = 80;
+
+export const listSprayRecordsResponseRecordsItemBlocksItemAreaHaMin = 0;
+
+export const listSprayRecordsResponseRecordsItemProductsItemNameMax = 120;
+
+export const listSprayRecordsResponseRecordsItemProductsItemAmountMin = 0;
+
+export const listSprayRecordsResponseRecordsItemProductsItemBatchMax = 80;
+
+
+
+export const ListSprayRecordsResponse = zod.object({
+  "records": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "date": zod.string(),
+  "operatorId": zod.string(),
+  "operatorName": zod.string(),
+  "blocks": zod.array(zod.object({
+  "placeId": zod.string(),
+  "name": zod.string().max(listSprayRecordsResponseRecordsItemBlocksItemNameMax),
+  "litres": zod.number().min(listSprayRecordsResponseRecordsItemBlocksItemLitresMin).max(listSprayRecordsResponseRecordsItemBlocksItemLitresMax),
+  "crop": zod.string().max(listSprayRecordsResponseRecordsItemBlocksItemCropMax),
+  "areaHa": zod.number().min(listSprayRecordsResponseRecordsItemBlocksItemAreaHaMin).nullable()
+})),
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string().max(listSprayRecordsResponseRecordsItemProductsItemNameMax),
+  "amount": zod.number().min(listSprayRecordsResponseRecordsItemProductsItemAmountMin).describe('Rate per 100 L.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g']),
+  "batch": zod.string().max(listSprayRecordsResponseRecordsItemProductsItemBatchMax)
+})),
+  "tankLitres": zod.number(),
+  "tanks": zod.number(),
+  "weather": zod.string(),
+  "equipment": zod.string(),
+  "warnings": zod.array(zod.string()),
+  "checkedWithHarnold": zod.boolean(),
+  "status": zod.enum(['waiting', 'sent', 'not-applied']),
+  "target": zod.string(),
+  "justification": zod.string(),
+  "sentAt": zod.string().nullable(),
+  "sentByName": zod.string(),
+  "createdAt": zod.string()
+}))
+})
+
+
+/**
+ * @summary A worker's BioGro record from a spray job. The id comes from the phone, so a resend is stored once.
+ */
+export const SaveSprayRecordParams = zod.object({
+  "recordId": zod.coerce.string()
+})
+
+export const saveSprayRecordBodyBlocksItemNameMax = 120;
+
+export const saveSprayRecordBodyBlocksItemLitresMin = 0;
+export const saveSprayRecordBodyBlocksItemLitresMax = 100000;
+
+export const saveSprayRecordBodyBlocksItemCropMax = 80;
+
+export const saveSprayRecordBodyBlocksItemAreaHaMin = 0;
+
+export const saveSprayRecordBodyBlocksMax = 30;
+
+export const saveSprayRecordBodyProductsItemNameMax = 120;
+
+export const saveSprayRecordBodyProductsItemAmountMin = 0;
+
+export const saveSprayRecordBodyProductsItemBatchMax = 80;
+
+export const saveSprayRecordBodyProductsMax = 30;
+
+export const saveSprayRecordBodyTankLitresMin = 0.5;
+export const saveSprayRecordBodyTankLitresMax = 10000;
+
+export const saveSprayRecordBodyTanksMin = 0;
+export const saveSprayRecordBodyTanksMax = 500;
+
+export const saveSprayRecordBodyWeatherMax = 200;
+
+export const saveSprayRecordBodyEquipmentMax = 120;
+
+export const saveSprayRecordBodyWarningsItemMax = 300;
+
+export const saveSprayRecordBodyWarningsMax = 40;
+
+
+
+export const SaveSprayRecordBody = zod.object({
+  "taskId": zod.string(),
+  "date": zod.string().describe('Auckland day sprayed.'),
+  "blocks": zod.array(zod.object({
+  "placeId": zod.string(),
+  "name": zod.string().max(saveSprayRecordBodyBlocksItemNameMax),
+  "litres": zod.number().min(saveSprayRecordBodyBlocksItemLitresMin).max(saveSprayRecordBodyBlocksItemLitresMax),
+  "crop": zod.string().max(saveSprayRecordBodyBlocksItemCropMax),
+  "areaHa": zod.number().min(saveSprayRecordBodyBlocksItemAreaHaMin).nullable()
+})).min(1).max(saveSprayRecordBodyBlocksMax),
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string().max(saveSprayRecordBodyProductsItemNameMax),
+  "amount": zod.number().min(saveSprayRecordBodyProductsItemAmountMin).describe('Rate per 100 L.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g']),
+  "batch": zod.string().max(saveSprayRecordBodyProductsItemBatchMax)
+})).min(1).max(saveSprayRecordBodyProductsMax),
+  "tankLitres": zod.number().min(saveSprayRecordBodyTankLitresMin).max(saveSprayRecordBodyTankLitresMax),
+  "tanks": zod.number().min(saveSprayRecordBodyTanksMin).max(saveSprayRecordBodyTanksMax),
+  "weather": zod.string().max(saveSprayRecordBodyWeatherMax),
+  "equipment": zod.string().max(saveSprayRecordBodyEquipmentMax),
+  "warnings": zod.array(zod.string().max(saveSprayRecordBodyWarningsItemMax)).max(saveSprayRecordBodyWarningsMax),
+  "checkedWithHarnold": zod.boolean()
+})
+
+export const saveSprayRecordResponseBlocksItemNameMax = 120;
+
+export const saveSprayRecordResponseBlocksItemLitresMin = 0;
+export const saveSprayRecordResponseBlocksItemLitresMax = 100000;
+
+export const saveSprayRecordResponseBlocksItemCropMax = 80;
+
+export const saveSprayRecordResponseBlocksItemAreaHaMin = 0;
+
+export const saveSprayRecordResponseProductsItemNameMax = 120;
+
+export const saveSprayRecordResponseProductsItemAmountMin = 0;
+
+export const saveSprayRecordResponseProductsItemBatchMax = 80;
+
+
+
+export const SaveSprayRecordResponse = zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "date": zod.string(),
+  "operatorId": zod.string(),
+  "operatorName": zod.string(),
+  "blocks": zod.array(zod.object({
+  "placeId": zod.string(),
+  "name": zod.string().max(saveSprayRecordResponseBlocksItemNameMax),
+  "litres": zod.number().min(saveSprayRecordResponseBlocksItemLitresMin).max(saveSprayRecordResponseBlocksItemLitresMax),
+  "crop": zod.string().max(saveSprayRecordResponseBlocksItemCropMax),
+  "areaHa": zod.number().min(saveSprayRecordResponseBlocksItemAreaHaMin).nullable()
+})),
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string().max(saveSprayRecordResponseProductsItemNameMax),
+  "amount": zod.number().min(saveSprayRecordResponseProductsItemAmountMin).describe('Rate per 100 L.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g']),
+  "batch": zod.string().max(saveSprayRecordResponseProductsItemBatchMax)
+})),
+  "tankLitres": zod.number(),
+  "tanks": zod.number(),
+  "weather": zod.string(),
+  "equipment": zod.string(),
+  "warnings": zod.array(zod.string()),
+  "checkedWithHarnold": zod.boolean(),
+  "status": zod.enum(['waiting', 'sent', 'not-applied']),
+  "target": zod.string(),
+  "justification": zod.string(),
+  "sentAt": zod.string().nullable(),
+  "sentByName": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Harnold sends a record to the BioGro diary and copper load tabs
+ */
+export const SendSprayRecordParams = zod.object({
+  "recordId": zod.coerce.string()
+})
+
+export const sendSprayRecordBodyBlocksItemNameMax = 120;
+
+export const sendSprayRecordBodyBlocksItemLitresMin = 0;
+export const sendSprayRecordBodyBlocksItemLitresMax = 100000;
+
+export const sendSprayRecordBodyBlocksItemCropMax = 80;
+
+export const sendSprayRecordBodyBlocksItemAreaHaMin = 0;
+
+export const sendSprayRecordBodyBlocksMax = 30;
+
+export const sendSprayRecordBodyTargetMax = 200;
+
+export const sendSprayRecordBodyJustificationMax = 300;
+
+export const sendSprayRecordBodyWeatherMax = 200;
+
+
+
+export const SendSprayRecordBody = zod.object({
+  "blocks": zod.array(zod.object({
+  "placeId": zod.string(),
+  "name": zod.string().max(sendSprayRecordBodyBlocksItemNameMax),
+  "litres": zod.number().min(sendSprayRecordBodyBlocksItemLitresMin).max(sendSprayRecordBodyBlocksItemLitresMax),
+  "crop": zod.string().max(sendSprayRecordBodyBlocksItemCropMax),
+  "areaHa": zod.number().min(sendSprayRecordBodyBlocksItemAreaHaMin).nullable()
+})).min(1).max(sendSprayRecordBodyBlocksMax),
+  "target": zod.string().max(sendSprayRecordBodyTargetMax),
+  "justification": zod.string().max(sendSprayRecordBodyJustificationMax),
+  "weather": zod.string().max(sendSprayRecordBodyWeatherMax)
+})
+
+export const sendSprayRecordResponseBlocksItemNameMax = 120;
+
+export const sendSprayRecordResponseBlocksItemLitresMin = 0;
+export const sendSprayRecordResponseBlocksItemLitresMax = 100000;
+
+export const sendSprayRecordResponseBlocksItemCropMax = 80;
+
+export const sendSprayRecordResponseBlocksItemAreaHaMin = 0;
+
+export const sendSprayRecordResponseProductsItemNameMax = 120;
+
+export const sendSprayRecordResponseProductsItemAmountMin = 0;
+
+export const sendSprayRecordResponseProductsItemBatchMax = 80;
+
+
+
+export const SendSprayRecordResponse = zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "date": zod.string(),
+  "operatorId": zod.string(),
+  "operatorName": zod.string(),
+  "blocks": zod.array(zod.object({
+  "placeId": zod.string(),
+  "name": zod.string().max(sendSprayRecordResponseBlocksItemNameMax),
+  "litres": zod.number().min(sendSprayRecordResponseBlocksItemLitresMin).max(sendSprayRecordResponseBlocksItemLitresMax),
+  "crop": zod.string().max(sendSprayRecordResponseBlocksItemCropMax),
+  "areaHa": zod.number().min(sendSprayRecordResponseBlocksItemAreaHaMin).nullable()
+})),
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string().max(sendSprayRecordResponseProductsItemNameMax),
+  "amount": zod.number().min(sendSprayRecordResponseProductsItemAmountMin).describe('Rate per 100 L.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g']),
+  "batch": zod.string().max(sendSprayRecordResponseProductsItemBatchMax)
+})),
+  "tankLitres": zod.number(),
+  "tanks": zod.number(),
+  "weather": zod.string(),
+  "equipment": zod.string(),
+  "warnings": zod.array(zod.string()),
+  "checkedWithHarnold": zod.boolean(),
+  "status": zod.enum(['waiting', 'sent', 'not-applied']),
+  "target": zod.string(),
+  "justification": zod.string(),
+  "sentAt": zod.string().nullable(),
+  "sentByName": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Harnold marks a record as not applied; nothing goes to the diary
+ */
+export const MarkSprayRecordNotAppliedParams = zod.object({
+  "recordId": zod.coerce.string()
+})
+
+export const markSprayRecordNotAppliedResponseBlocksItemNameMax = 120;
+
+export const markSprayRecordNotAppliedResponseBlocksItemLitresMin = 0;
+export const markSprayRecordNotAppliedResponseBlocksItemLitresMax = 100000;
+
+export const markSprayRecordNotAppliedResponseBlocksItemCropMax = 80;
+
+export const markSprayRecordNotAppliedResponseBlocksItemAreaHaMin = 0;
+
+export const markSprayRecordNotAppliedResponseProductsItemNameMax = 120;
+
+export const markSprayRecordNotAppliedResponseProductsItemAmountMin = 0;
+
+export const markSprayRecordNotAppliedResponseProductsItemBatchMax = 80;
+
+
+
+export const MarkSprayRecordNotAppliedResponse = zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "date": zod.string(),
+  "operatorId": zod.string(),
+  "operatorName": zod.string(),
+  "blocks": zod.array(zod.object({
+  "placeId": zod.string(),
+  "name": zod.string().max(markSprayRecordNotAppliedResponseBlocksItemNameMax),
+  "litres": zod.number().min(markSprayRecordNotAppliedResponseBlocksItemLitresMin).max(markSprayRecordNotAppliedResponseBlocksItemLitresMax),
+  "crop": zod.string().max(markSprayRecordNotAppliedResponseBlocksItemCropMax),
+  "areaHa": zod.number().min(markSprayRecordNotAppliedResponseBlocksItemAreaHaMin).nullable()
+})),
+  "products": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string().max(markSprayRecordNotAppliedResponseProductsItemNameMax),
+  "amount": zod.number().min(markSprayRecordNotAppliedResponseProductsItemAmountMin).describe('Rate per 100 L.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g']),
+  "batch": zod.string().max(markSprayRecordNotAppliedResponseProductsItemBatchMax)
+})),
+  "tankLitres": zod.number(),
+  "tanks": zod.number(),
+  "weather": zod.string(),
+  "equipment": zod.string(),
+  "warnings": zod.array(zod.string()),
+  "checkedWithHarnold": zod.boolean(),
+  "status": zod.enum(['waiting', 'sent', 'not-applied']),
+  "target": zod.string(),
+  "justification": zod.string(),
+  "sentAt": zod.string().nullable(),
+  "sentByName": zod.string(),
+  "createdAt": zod.string()
 })
 
 
@@ -1210,6 +1901,11 @@ export const approveFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[
 export const approveFarmTaskResponseEstimatedHoursMin = 0.25;
 export const approveFarmTaskResponseEstimatedHoursMax = 24;
 
+export const approveFarmTaskResponseMixItemNameMax = 120;
+
+export const approveFarmTaskResponseMixItemAmountMin = 0;
+export const approveFarmTaskResponseMixItemAmountMax = 100000;
+
 
 
 export const ApproveFarmTaskResponse = zod.object({
@@ -1286,7 +1982,15 @@ export const ApproveFarmTaskResponse = zod.object({
   "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
-})).optional().describe('Hours each person recorded on this job.')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(approveFarmTaskResponseMixItemNameMax),
+  "amount": zod.number().min(approveFarmTaskResponseMixItemAmountMin).max(approveFarmTaskResponseMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
 
@@ -1311,6 +2015,11 @@ export const rejectFarmTaskResponseScheduledDatesMax = 366;
 export const rejectFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
 export const rejectFarmTaskResponseEstimatedHoursMin = 0.25;
 export const rejectFarmTaskResponseEstimatedHoursMax = 24;
+
+export const rejectFarmTaskResponseMixItemNameMax = 120;
+
+export const rejectFarmTaskResponseMixItemAmountMin = 0;
+export const rejectFarmTaskResponseMixItemAmountMax = 100000;
 
 
 
@@ -1388,7 +2097,15 @@ export const RejectFarmTaskResponse = zod.object({
   "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
-})).optional().describe('Hours each person recorded on this job.')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(rejectFarmTaskResponseMixItemNameMax),
+  "amount": zod.number().min(rejectFarmTaskResponseMixItemAmountMin).max(rejectFarmTaskResponseMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
 })
 
 

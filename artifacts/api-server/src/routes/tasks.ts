@@ -52,6 +52,7 @@ import { checkWorkerMove, sameDates } from "../lib/task-move-rules";
 import { sortDay, taskDays } from "@workspace/planner-rules";
 import { logger } from "../lib/logger";
 import { clearPinsForTask } from "../lib/task-pins";
+import { recordCounts } from "../lib/spray-store";
 import { checkHours, listWorkedHours, recordHours, workedHoursReply, type WorkedHoursRecord } from "../lib/work-entries";
 
 const AUCKLAND_TIME_ZONE = "Pacific/Auckland";
@@ -259,7 +260,9 @@ async function pendingMovesFor(taskIds: string[]): Promise<Map<string, TaskMoveR
 
 async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTasks>>[number]>(tasks: T[]) {
   const ids = tasks.map((task) => task.id);
-  const [attachments, pendingMoves, workedHours] = await Promise.all([listReadyAttachments(ids), pendingMovesFor(ids), workedHoursFor(ids)]);
+  const [attachments, pendingMoves, workedHours, sprayCounts] = await Promise.all([
+    listReadyAttachments(ids), pendingMovesFor(ids), workedHoursFor(ids), sprayCountsFor(ids),
+  ]);
   return tasks.map((task) => ({
     ...task,
     scheduledDates: taskScheduledDates(task),
@@ -270,7 +273,18 @@ async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTask
     pendingMove: pendingMoves.get(task.id) ?? null,
     skipCheckedAt: task.skipCheckedAt ?? null,
     workedHours: workedHours.get(task.id) ?? [],
+    sprayRecordCount: sprayCounts.get(task.id) ?? 0,
   }));
+}
+
+/** Spray records are extra too: if they can't be read, the jobs still load. */
+async function sprayCountsFor(ids: string[]): Promise<Map<string, number>> {
+  try {
+    return await recordCounts(ids);
+  } catch (error) {
+    logger.warn({ err: error }, "Could not read spray records");
+    return new Map();
+  }
 }
 
 /** Hours are extra: if they can't be read, the jobs still load. */

@@ -1,0 +1,56 @@
+import { GoogleConnectors } from "./google-connectors";
+import { firstEmptyRun } from "./spray-records";
+
+/** The Orchard and Garden Master, where the BioGro diary and copper load live. */
+const MASTER_SHEET_ID = process.env.FARM_MASTER_SHEET_ID ?? "1KeHLj1Ev02dcyukbUJb93CSxVFCiYQaw0FX53-1JgfU";
+const DIARY = "BioGro diary";
+const COPPER = "BioGro copper load";
+const REGISTER = "BioGro input register";
+/** Copper load lines start under the header in row 10. */
+const COPPER_FIRST_ROW = 11;
+
+const range = (text: string) => encodeURIComponent(text);
+
+async function sheets(path: string, options?: { method?: string; body?: unknown }): Promise<unknown> {
+  const response = await new GoogleConnectors().proxy("google-sheet", `/v4/spreadsheets/${MASTER_SHEET_ID}${path}`, {
+    method: options?.method ?? "GET",
+    headers: options?.body ? { "content-type": "application/json" } : undefined,
+    body: options?.body ? JSON.stringify(options.body) : undefined,
+  });
+  if (!response.ok) throw new Error(`The Master sheet answered ${response.status}.`);
+  return response.json();
+}
+
+/** Product rows of the input register, from row 5. */
+export async function readRegister(): Promise<string[][]> {
+  const body = await sheets(`/values/${range(`'${REGISTER}'!A5:K400`)}`) as { values?: string[][] };
+  return body.values ?? [];
+}
+
+export async function appendDiaryRows(rows: string[][]): Promise<void> {
+  if (!rows.length) return;
+  await sheets(`/values/${range(`'${DIARY}'!A4:R4`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
+    method: "POST", body: { values: rows },
+  });
+}
+
+/**
+ * Copper lines go into the first empty rows of the table, where the sheet
+ * already has its formulas. Each row is A to G, then the source note in J.
+ */
+export async function writeCopperRows(rows: string[][]): Promise<void> {
+  if (!rows.length) return;
+  const body = await sheets(`/values/${range(`'${COPPER}'!A${COPPER_FIRST_ROW}:A1000`)}`) as { values?: string[][] };
+  const start = COPPER_FIRST_ROW + firstEmptyRun(body.values ?? [], rows.length);
+  const end = start + rows.length - 1;
+  await sheets("/values:batchUpdate", {
+    method: "POST",
+    body: {
+      valueInputOption: "USER_ENTERED",
+      data: [
+        { range: `'${COPPER}'!A${start}:G${end}`, values: rows.map((row) => row.slice(0, 7)) },
+        { range: `'${COPPER}'!J${start}:J${end}`, values: rows.map((row) => [row[7]]) },
+      ],
+    },
+  });
+}

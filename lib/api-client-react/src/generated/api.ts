@@ -52,6 +52,7 @@ import type {
   ListFarmTasksParams,
   ListHoursParams,
   ListPlacesParams,
+  ListSprayRecordsParams,
   ListTaskMovesParams,
   MonthlyTaskSummary,
   PendingTaskList,
@@ -62,6 +63,14 @@ import type {
   PlaceInput,
   PlaceUpdate,
   SkippedTaskList,
+  SprayImportResult,
+  SprayProductsInput,
+  SprayRecord,
+  SprayRecordInput,
+  SprayRecordList,
+  SprayRecordSendInput,
+  SprayRulesInput,
+  SpraySetup,
   TaskInput,
   TaskList,
   TaskMove,
@@ -1387,6 +1396,595 @@ export const useUndoTaskMove = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUndoTaskMoveMutationOptions(options));
+    }
+
+export const getGetSpraySetupUrl = () => {
+
+
+
+
+  return `/api/spray/setup`
+}
+
+/**
+ * @summary Stock list, mixing rules, recent sprays and block details for the spray card
+ */
+export const getSpraySetup = async ( options?: Parameters<typeof customFetch>[1]): Promise<SpraySetup> => {
+
+  return customFetch<SpraySetup>(getGetSpraySetupUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSpraySetupQueryKey = () => {
+    return [
+    `/api/spray/setup`
+    ] as const;
+    }
+
+
+export const getGetSpraySetupQueryOptions = <TData = Awaited<ReturnType<typeof getSpraySetup>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSpraySetup>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSpraySetupQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSpraySetup>>> = ({ signal }) => getSpraySetup({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSpraySetup>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSpraySetupQueryResult = NonNullable<Awaited<ReturnType<typeof getSpraySetup>>>
+export type GetSpraySetupQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Stock list, mixing rules, recent sprays and block details for the spray card
+ */
+
+export function useGetSpraySetup<TData = Awaited<ReturnType<typeof getSpraySetup>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSpraySetup>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSpraySetupQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetSprayProductsUrl = () => {
+
+
+
+
+  return `/api/spray/products`
+}
+
+/**
+ * @summary Harnold saves the stock list
+ */
+export const setSprayProducts = async (sprayProductsInput: SprayProductsInput, options?: Parameters<typeof customFetch>[1]): Promise<SprayProductsInput> => {
+
+  return customFetch<SprayProductsInput>(getSetSprayProductsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(sprayProductsInput)
+  }
+);}
+
+
+
+
+
+export const getSetSprayProductsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSprayProducts>>, TError,{data: BodyType<SprayProductsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setSprayProducts>>, TError,{data: BodyType<SprayProductsInput>}, TContext> => {
+
+const mutationKey = ['setSprayProducts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setSprayProducts>>, {data: BodyType<SprayProductsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setSprayProducts(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetSprayProductsMutationResult = NonNullable<Awaited<ReturnType<typeof setSprayProducts>>>
+    export type SetSprayProductsMutationBody = BodyType<SprayProductsInput>
+    export type SetSprayProductsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold saves the stock list
+ */
+export const useSetSprayProducts = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSprayProducts>>, TError,{data: BodyType<SprayProductsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setSprayProducts>>,
+        TError,
+        {data: BodyType<SprayProductsInput>},
+        TContext
+      > => {
+      return useMutation(getSetSprayProductsMutationOptions(options));
+    }
+
+export const getImportSprayProductsUrl = () => {
+
+
+
+
+  return `/api/spray/products/import`
+}
+
+/**
+ * @summary Harnold loads the stock list from the input register in the Master sheet
+ */
+export const importSprayProducts = async ( options?: Parameters<typeof customFetch>[1]): Promise<SprayImportResult> => {
+
+  return customFetch<SprayImportResult>(getImportSprayProductsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getImportSprayProductsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSprayProducts>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importSprayProducts>>, TError,void, TContext> => {
+
+const mutationKey = ['importSprayProducts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importSprayProducts>>, void> = () => {
+
+
+          return  importSprayProducts(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportSprayProductsMutationResult = NonNullable<Awaited<ReturnType<typeof importSprayProducts>>>
+
+    export type ImportSprayProductsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold loads the stock list from the input register in the Master sheet
+ */
+export const useImportSprayProducts = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importSprayProducts>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importSprayProducts>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getImportSprayProductsMutationOptions(options));
+    }
+
+export const getSetSprayRulesUrl = () => {
+
+
+
+
+  return `/api/spray/rules`
+}
+
+/**
+ * @summary Harnold saves the mixing rules
+ */
+export const setSprayRules = async (sprayRulesInput: SprayRulesInput, options?: Parameters<typeof customFetch>[1]): Promise<SprayRulesInput> => {
+
+  return customFetch<SprayRulesInput>(getSetSprayRulesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(sprayRulesInput)
+  }
+);}
+
+
+
+
+
+export const getSetSprayRulesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSprayRules>>, TError,{data: BodyType<SprayRulesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setSprayRules>>, TError,{data: BodyType<SprayRulesInput>}, TContext> => {
+
+const mutationKey = ['setSprayRules'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setSprayRules>>, {data: BodyType<SprayRulesInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setSprayRules(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetSprayRulesMutationResult = NonNullable<Awaited<ReturnType<typeof setSprayRules>>>
+    export type SetSprayRulesMutationBody = BodyType<SprayRulesInput>
+    export type SetSprayRulesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold saves the mixing rules
+ */
+export const useSetSprayRules = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSprayRules>>, TError,{data: BodyType<SprayRulesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setSprayRules>>,
+        TError,
+        {data: BodyType<SprayRulesInput>},
+        TContext
+      > => {
+      return useMutation(getSetSprayRulesMutationOptions(options));
+    }
+
+export const getListSprayRecordsUrl = (params?: ListSprayRecordsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/spray/records?${stringifiedParams}` : `/api/spray/records`
+}
+
+/**
+ * @summary Harnold's BioGro check list
+ */
+export const listSprayRecords = async (params?: ListSprayRecordsParams, options?: Parameters<typeof customFetch>[1]): Promise<SprayRecordList> => {
+
+  return customFetch<SprayRecordList>(getListSprayRecordsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSprayRecordsQueryKey = (params?: ListSprayRecordsParams,) => {
+    return [
+    `/api/spray/records`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSprayRecordsQueryOptions = <TData = Awaited<ReturnType<typeof listSprayRecords>>, TError = ErrorType<unknown>>(params?: ListSprayRecordsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSprayRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSprayRecordsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSprayRecords>>> = ({ signal }) => listSprayRecords(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSprayRecords>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSprayRecordsQueryResult = NonNullable<Awaited<ReturnType<typeof listSprayRecords>>>
+export type ListSprayRecordsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Harnold's BioGro check list
+ */
+
+export function useListSprayRecords<TData = Awaited<ReturnType<typeof listSprayRecords>>, TError = ErrorType<unknown>>(
+ params?: ListSprayRecordsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSprayRecords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSprayRecordsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveSprayRecordUrl = (recordId: string,) => {
+
+
+
+
+  return `/api/spray/records/${recordId}`
+}
+
+/**
+ * @summary A worker's BioGro record from a spray job. The id comes from the phone, so a resend is stored once.
+ */
+export const saveSprayRecord = async (recordId: string,
+    sprayRecordInput: SprayRecordInput, options?: Parameters<typeof customFetch>[1]): Promise<SprayRecord> => {
+
+  return customFetch<SprayRecord>(getSaveSprayRecordUrl(recordId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(sprayRecordInput)
+  }
+);}
+
+
+
+
+
+export const getSaveSprayRecordMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSprayRecord>>, TError,{recordId: string;data: BodyType<SprayRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveSprayRecord>>, TError,{recordId: string;data: BodyType<SprayRecordInput>}, TContext> => {
+
+const mutationKey = ['saveSprayRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSprayRecord>>, {recordId: string;data: BodyType<SprayRecordInput>}> = (props) => {
+          const {recordId,data} = props ?? {};
+
+          return  saveSprayRecord(recordId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveSprayRecordMutationResult = NonNullable<Awaited<ReturnType<typeof saveSprayRecord>>>
+    export type SaveSprayRecordMutationBody = BodyType<SprayRecordInput>
+    export type SaveSprayRecordMutationError = ErrorType<unknown>
+
+    /**
+ * @summary A worker's BioGro record from a spray job. The id comes from the phone, so a resend is stored once.
+ */
+export const useSaveSprayRecord = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSprayRecord>>, TError,{recordId: string;data: BodyType<SprayRecordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveSprayRecord>>,
+        TError,
+        {recordId: string;data: BodyType<SprayRecordInput>},
+        TContext
+      > => {
+      return useMutation(getSaveSprayRecordMutationOptions(options));
+    }
+
+export const getSendSprayRecordUrl = (recordId: string,) => {
+
+
+
+
+  return `/api/spray/records/${recordId}/send`
+}
+
+/**
+ * @summary Harnold sends a record to the BioGro diary and copper load tabs
+ */
+export const sendSprayRecord = async (recordId: string,
+    sprayRecordSendInput: SprayRecordSendInput, options?: Parameters<typeof customFetch>[1]): Promise<SprayRecord> => {
+
+  return customFetch<SprayRecord>(getSendSprayRecordUrl(recordId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(sprayRecordSendInput)
+  }
+);}
+
+
+
+
+
+export const getSendSprayRecordMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendSprayRecord>>, TError,{recordId: string;data: BodyType<SprayRecordSendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendSprayRecord>>, TError,{recordId: string;data: BodyType<SprayRecordSendInput>}, TContext> => {
+
+const mutationKey = ['sendSprayRecord'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendSprayRecord>>, {recordId: string;data: BodyType<SprayRecordSendInput>}> = (props) => {
+          const {recordId,data} = props ?? {};
+
+          return  sendSprayRecord(recordId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendSprayRecordMutationResult = NonNullable<Awaited<ReturnType<typeof sendSprayRecord>>>
+    export type SendSprayRecordMutationBody = BodyType<SprayRecordSendInput>
+    export type SendSprayRecordMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold sends a record to the BioGro diary and copper load tabs
+ */
+export const useSendSprayRecord = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendSprayRecord>>, TError,{recordId: string;data: BodyType<SprayRecordSendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendSprayRecord>>,
+        TError,
+        {recordId: string;data: BodyType<SprayRecordSendInput>},
+        TContext
+      > => {
+      return useMutation(getSendSprayRecordMutationOptions(options));
+    }
+
+export const getMarkSprayRecordNotAppliedUrl = (recordId: string,) => {
+
+
+
+
+  return `/api/spray/records/${recordId}/not-applied`
+}
+
+/**
+ * @summary Harnold marks a record as not applied; nothing goes to the diary
+ */
+export const markSprayRecordNotApplied = async (recordId: string, options?: Parameters<typeof customFetch>[1]): Promise<SprayRecord> => {
+
+  return customFetch<SprayRecord>(getMarkSprayRecordNotAppliedUrl(recordId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkSprayRecordNotAppliedMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markSprayRecordNotApplied>>, TError,{recordId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markSprayRecordNotApplied>>, TError,{recordId: string}, TContext> => {
+
+const mutationKey = ['markSprayRecordNotApplied'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markSprayRecordNotApplied>>, {recordId: string}> = (props) => {
+          const {recordId} = props ?? {};
+
+          return  markSprayRecordNotApplied(recordId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkSprayRecordNotAppliedMutationResult = NonNullable<Awaited<ReturnType<typeof markSprayRecordNotApplied>>>
+
+    export type MarkSprayRecordNotAppliedMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold marks a record as not applied; nothing goes to the diary
+ */
+export const useMarkSprayRecordNotApplied = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markSprayRecordNotApplied>>, TError,{recordId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markSprayRecordNotApplied>>,
+        TError,
+        {recordId: string},
+        TContext
+      > => {
+      return useMutation(getMarkSprayRecordNotAppliedMutationOptions(options));
     }
 
 export const getListTaskPinsUrl = () => {
