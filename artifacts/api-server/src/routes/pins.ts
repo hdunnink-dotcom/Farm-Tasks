@@ -47,7 +47,9 @@ router.put("/pins/me", async (req, res): Promise<void> => {
       res.status(403).json({ error: "You can only pin your own jobs." });
       return;
     }
-    if (task.done || task.reviewStatus === "pending" || task.reviewStatus === "rejected") {
+    // A job I started with Doing it now waits for Harnold but I am already on it.
+    const myWaitingJob = task.reviewStatus === "pending" && task.submittedById === member.clerkId;
+    if (task.done || (task.reviewStatus === "pending" && !myWaitingJob) || task.reviewStatus === "rejected") {
       res.status(400).json({ error: "This job can't be pinned." });
       return;
     }

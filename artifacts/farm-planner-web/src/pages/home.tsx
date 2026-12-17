@@ -31,6 +31,12 @@ import { TaskFormDialog } from '@/components/task-form-dialog';
 import { uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
+import { DoingNow } from '@/components/doing-now';
+import { useDoingNow } from '@/hooks/use-doing-now';
+import { useFinishJob } from '@/hooks/use-finish-job';
+import { usePins } from '@/hooks/use-pins';
+import { canAddMyHours } from '@/lib/my-hours';
+import { aucklandDate } from '@workspace/planner-rules';
 import { MonthlyOverview } from '@/components/monthly-overview';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
@@ -108,6 +114,13 @@ export default function HomePage() {
   const pendingTasksQuery = useListPendingFarmTasks({ query: { queryKey: [...getListPendingFarmTasksQueryKey(), accountScope], enabled: Boolean(accountScope) && isHarnold } });
   const places = usePlaces(Boolean(accountScope)).data ?? [];
   usePhoneStart(accountScope ? member : null);
+  const homeToday = aucklandDate(new Date());
+  const doingNow = useDoingNow(offline, accountScope ? member : null, homeToday);
+  const myPin = (usePins(Boolean(accountScope)).data ?? []).find((pin) => pin.memberId === accountScope);
+  const finish = useFinishJob({
+    scope: accountScope, online: offline.online, refresh: offline.refresh, today: homeToday, saveTask: offline.saveTask, myPin,
+    onFinished: (task) => setJustCompleted((prev) => new Set(prev).add(task.id)),
+  });
   const approveFarmTask = useApproveFarmTask({ mutation: { onSuccess: () => { trackEvent('worker_submission_reviewed', { outcome: 'approved' }); void pendingTasksQuery.refetch(); invalidateAll(); setFeedback('Worker submission approved.'); }, onError: () => setFeedback('Could not approve that submission.') } });
   const rejectFarmTask = useRejectFarmTask({ mutation: { onSuccess: () => { trackEvent('worker_submission_reviewed', { outcome: 'rejected' }); void pendingTasksQuery.refetch(); invalidateAll(); setFeedback('Worker submission rejected.'); }, onError: () => setFeedback('Could not reject that submission.') } });
 
@@ -226,6 +239,8 @@ export default function HomePage() {
   };
 
   const handleToggle = (task: FarmTask, done: boolean) => {
+    // Ticking a job done asks for the hours first, as the Done button does.
+    if (done) { finish.done(task); return; }
     setJustCompleted(prev => {
       const next = new Set(prev);
       if (done) next.add(task.id); else next.delete(task.id);
@@ -272,6 +287,11 @@ export default function HomePage() {
           action={canReadTasks ? <button type="button" onClick={() => openCreate()} data-testid="button-add-task-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)] transition-transform hover:-translate-y-0.5 active:translate-y-0 active:shadow-none"><Plus size={17} /> Add task</button> : <Link href="/sign-in" data-testid="link-sign-in-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)]">Sign in to view work</Link>}
         />
 
+        {accountScope && (
+          <div className="mb-6 max-w-md">
+            <DoingNow places={places} onStart={async (what, where) => { setDetailTask(await doingNow(what, where)); }} />
+          </div>
+        )}
         {feedback && <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-[hsl(76_28%_67%/.48)] bg-[hsl(76_35%_92%/.7)] px-4 py-3 text-xs font-medium text-[hsl(155_28%_29%)]" role="status" data-testid="status-feedback-home"><span>{feedback}</span><button type="button" onClick={() => setFeedback('')} aria-label="Dismiss message" data-testid="button-dismiss-feedback"><span className="text-lg leading-none">×</span></button></div>}
         <ConflictNotice conflicts={offline.conflicts} onResolve={(conflict, choice) => void offline.resolveConflict(conflict, choice)} />
 
@@ -488,7 +508,15 @@ export default function HomePage() {
       </div>
 
       <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); }} onSave={handleSave} workers={workers} canAssign={isOwner} places={places} />
-      <TaskDetailsDialog task={accountScope ? detailTask : undefined} places={places} onClose={() => setDetailTask(undefined)} />
+      <TaskDetailsDialog
+        task={accountScope ? detailTask : undefined}
+        places={places}
+        onClose={() => setDetailTask(undefined)}
+        onDone={(task) => { setDetailTask(undefined); finish.done(task); }}
+        onSkip={(task) => { setDetailTask(undefined); finish.skip(task); }}
+        onAddHours={detailTask && accountScope && canAddMyHours(detailTask, accountScope) ? (task) => { setDetailTask(undefined); finish.addHours(task); } : undefined}
+      />
+      {finish.sheets}
     </PlannerShell>
   );
 }

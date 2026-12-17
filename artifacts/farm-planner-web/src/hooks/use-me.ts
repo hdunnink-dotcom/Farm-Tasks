@@ -5,6 +5,7 @@ import { AUTH_DISABLED } from '@/lib/auth-config';
 
 export interface MeResponse {
   clerkId: string;
+  displayName?: string;
   role: string;
   isManager: boolean;
   isHarnold: boolean;

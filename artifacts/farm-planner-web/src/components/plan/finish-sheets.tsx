@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { FarmTask } from '@workspace/api-client-react';
 import { Minus, Plus, X } from 'lucide-react';
 
-function Sheet({ label, eyebrow, title, onClose, children }: { label: string; eyebrow: string; title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ label, eyebrow, title, onClose, children }: { label: string; eyebrow: string; title: string; onClose: () => void; children: ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 md:items-center" onClick={onClose}>
       <div

@@ -7,10 +7,10 @@ import { PlanView, peopleFrom, type PlanViewMode } from '@/components/plan/plan-
 import { MoveSheet } from '@/components/plan/move-sheet';
 import { FailedChanges, RefusedMoves } from '@/components/plan/failed-changes';
 import { PinPanel } from '@/components/plan/pin-panel';
-import { HoursSheet, SkipSheet } from '@/components/plan/finish-sheets';
-import { useHours } from '@/hooks/use-hours';
-import { canAddMyHours, suggestedHoursFor } from '@/lib/my-hours';
-import { forgetStart } from '@/lib/job-start';
+import { DoingNow } from '@/components/doing-now';
+import { useDoingNow } from '@/hooks/use-doing-now';
+import { useFinishJob } from '@/hooks/use-finish-job';
+import { canAddMyHours } from '@/lib/my-hours';
 import { usePins } from '@/hooks/use-pins';
 import { useNeedsYouCount } from '@/hooks/use-moves';
 import { Link, useSearch } from 'wouter';
@@ -41,8 +41,6 @@ export default function PlanPage() {
   const [detail, setDetail] = useState<{ taskId: string; date: string | null } | null>(null);
   const [moving, setMoving] = useState<{ taskId: string; fromDate: string | null; mode?: 'move' | 'copy' } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [finishing, setFinishing] = useState<{ taskId: string; mode: 'done' | 'hours'; suggested: number | null } | null>(null);
-  const [skippingId, setSkippingId] = useState<string | null>(null);
 
   // Roll over to the new day if the page is left open past midnight.
   useEffect(() => {
@@ -66,9 +64,8 @@ export default function PlanPage() {
   const pins = usePins(Boolean(member)).data ?? [];
   const myPin = member ? pins.find((pin) => pin.memberId === member.clerkId) : undefined;
   const needsYou = useNeedsYouCount(isHarnold);
-  const hours = useHours(accountScope, offline.online, offline.refresh);
-  const skippingTask = skippingId ? tasks.find((task) => task.id === skippingId) : undefined;
-  const finishingTask = finishing ? tasks.find((task) => task.id === finishing.taskId) : undefined;
+  const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today, saveTask: offline.saveTask, myPin });
+  const doingNow = useDoingNow(offline, member, today);
   const toggleStep = (task: FarmTask, stepId: string, done: boolean) => {
     void offline.saveTask(task, { task: task.task, subtasks: task.subtasks.map((step) => step.id === stepId ? { ...step, done } : step) }).catch(failed('Could not save the step.'));
   };
@@ -89,6 +86,11 @@ export default function PlanPage() {
     >
       <div className="page-enter mx-auto w-full max-w-[3200px] px-3 py-5 md:px-8 md:py-8">
         <PageHeader eyebrow="Plan" title={isHarnold ? 'Farm plan' : 'My week'} />
+        {member && (
+          <div className="mb-3 max-w-md">
+            <DoingNow places={places} onStart={async (what, where) => { const task = await doingNow(what, where); setDetail({ taskId: task.id, date: today }); }} />
+          </div>
+        )}
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <SyncNotice syncing={offline.syncing} message={!offline.online ? `Offline · ${offline.pendingCount} pending` : undefined} />
           <RetryPendingChangesButton pendingCount={offline.pendingCount} syncing={offline.syncing} onRetry={async () => { await offline.retryPendingChanges(); }} testId="button-retry-pending-plan" />
@@ -160,15 +162,9 @@ export default function PlanPage() {
         pinned={Boolean(detailTask && myPin?.taskId === detailTask.id)}
         onPin={(task) => void actions.pin(task.id)}
         onUnpin={() => void actions.unpin()}
-        onDone={(task) => {
-          setDetail(null);
-          setFinishing({ taskId: task.id, mode: 'done', suggested: suggestedHoursFor(task.id, myPin, Date.now()) });
-        }}
-        onAddHours={detailTask && member && canAddMyHours(detailTask, member.clerkId) ? (task) => {
-          setDetail(null);
-          setFinishing({ taskId: task.id, mode: 'hours', suggested: null });
-        } : undefined}
-        onSkip={(task) => { setDetail(null); setSkippingId(task.id); }}
+        onDone={(task) => { setDetail(null); finish.done(task); }}
+        onAddHours={detailTask && member && canAddMyHours(detailTask, member.clerkId) ? (task) => { setDetail(null); finish.addHours(task); } : undefined}
+        onSkip={(task) => { setDetail(null); finish.skip(task); }}
         onMove={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? cardFromDate(task, today) }); setDetail(null); }}
         onCopy={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? null, mode: 'copy' }); setDetail(null); }}
         onEdit={(task) => { setDetail(null); setEditingId(task.id); }}
@@ -178,34 +174,7 @@ export default function PlanPage() {
           void offline.removeTask(task).then(() => toast({ title: 'Deleted.' }), failed('Could not delete the job.'));
         }}
       />
-      {skippingTask && (
-        <SkipSheet
-          task={skippingTask}
-          onClose={() => setSkippingId(null)}
-          onSkip={(reason) => {
-            const task = skippingTask;
-            setSkippingId(null);
-            forgetStart(task.id);
-            void offline.saveTask(task, { task: task.task, done: true, skipReason: reason }).then(() => toast({ title: 'Skipped. Harnold will check it.' }), failed('Could not skip the job.'));
-          }}
-        />
-      )}
-      {finishing && finishingTask && (
-        <HoursSheet
-          task={finishingTask}
-          mode={finishing.mode}
-          suggested={finishing.suggested}
-          onClose={() => setFinishing(null)}
-          onSave={(worked) => {
-            const task = finishingTask;
-            setFinishing(null);
-            if (worked !== null) hours.record({ taskId: task.id, date: today, hours: worked });
-            if (finishing.mode === 'hours') { toast({ title: 'Hours saved.' }); return; }
-            forgetStart(task.id);
-            void offline.saveTask(task, { task: task.task, done: true }).then(() => toast({ title: 'Done.' }), failed('Could not mark the job done.'));
-          }}
-        />
-      )}
+      {finish.sheets}
       {isHarnold && (
         <TaskFormDialog
           open={Boolean(editingTask)}

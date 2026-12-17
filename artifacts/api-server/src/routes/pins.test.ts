@@ -54,7 +54,7 @@ function job(id: string, extra: Record<string, unknown> = {}) {
 }
 
 describe("pins", () => {
-  const tasks = [job("a"), job("b"), job("lou", { assigneeId: "lou", assigneeIds: ["lou"] }), job("wait", { reviewStatus: "pending" }), job("done", { done: true })];
+  const tasks = [job("a"), job("b"), job("lou", { assigneeId: "lou", assigneeIds: ["lou"] }), job("wait", { reviewStatus: "pending" }), job("mine", { reviewStatus: "pending", submittedById: "kit" }), job("done", { done: true })];
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -94,6 +94,12 @@ describe("pins", () => {
       expect(response.status).toBe(400);
       expect(response.body.error).toBe("This job can't be pinned.");
     }
+  });
+
+  it("lets the person who started a waiting job pin it (Doing it now)", async () => {
+    const response = await request("PUT", "/pins/me", { taskId: "mine" });
+    expect(response.status).toBe(200);
+    expect(state.setPin).toHaveBeenCalledWith("kit", "Kit", "mine");
   });
 
   it("gives 404 for a missing job", async () => {
