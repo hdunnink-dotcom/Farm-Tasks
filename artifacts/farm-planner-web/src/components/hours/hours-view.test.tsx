@@ -83,6 +83,12 @@ describe('HoursView for crew', () => {
     expect(screen.getByTestId('hours-week-total').textContent).toContain('5 h');
   });
 
+  it('lists only their own changes, even if the server sent more', () => {
+    const lou: HoursEvent = { ...history[0], id: 'e9', memberId: 'lou', memberName: 'Lou', byId: 'lou', byName: 'Lou', taskTitle: 'Feed the hens' };
+    renderView({ isHarnold: false, meId: 'kit', entries: entries.filter((item) => item.memberId === 'kit'), history: [...history, lou] });
+    expect(screen.getByTestId('hours-history').textContent).not.toContain('Feed the hens');
+  });
+
   it('offers no change on hours older than 14 days', () => {
     renderView({ isHarnold: false, meId: 'kit', today: '2026-12-31', entries: [entry({})] });
     expect(screen.queryByRole('button', { name: /^Change/ })).toBeNull();

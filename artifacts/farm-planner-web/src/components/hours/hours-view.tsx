@@ -96,7 +96,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
   const rows = teamWeek(entries, days);
   const shown = isHarnold ? (person ? entries.filter((entry) => entry.memberId === person) : []) : entries.filter((entry) => entry.memberId === meId);
   const editable = (entry: HoursEntry) => canEditHours(entry, { meId, isHarnold, today });
-  const lines = [...history].sort((a, b) => b.at.localeCompare(a.at));
+  const lines = history.filter((event) => isHarnold || event.memberId === meId).sort((a, b) => b.at.localeCompare(a.at));
   const personName = rows.find((row) => row.memberId === person)?.memberName;
 
   return (

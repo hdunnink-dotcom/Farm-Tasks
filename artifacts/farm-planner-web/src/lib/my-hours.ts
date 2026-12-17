@@ -60,9 +60,14 @@ export function dayName(date: string): string {
   return `${shortDay(date)} ${MONTHS[asDate(date).getUTCMonth()]}`;
 }
 
-/** Today, Yesterday, then the days back to the edit limit by name. */
+/**
+ * Today, Yesterday, then back by name. One day short of the server's limit, so
+ * hours sent from the outbox after midnight still land.
+ */
+export const HOURS_PICK_DAYS_BACK = HOURS_DAYS_BACK - 1;
+
 export function hoursDayChoices(today: string): Array<{ date: string; label: string }> {
-  return Array.from({ length: HOURS_DAYS_BACK + 1 }, (_, back) => {
+  return Array.from({ length: HOURS_PICK_DAYS_BACK + 1 }, (_, back) => {
     const date = shiftDay(today, -back);
     return { date, label: back === 0 ? 'Today' : back === 1 ? 'Yesterday' : dayName(date) };
   });
@@ -71,7 +76,7 @@ export function hoursDayChoices(today: string): Array<{ date: string; label: str
 /** Done is for today; Add my hours starts on the last planned day still in range. */
 export function startDayForHours(task: FarmTask, mode: 'done' | 'hours', today: string): string {
   if (mode === 'done') return today;
-  const oldest = shiftDay(today, -HOURS_DAYS_BACK);
+  const oldest = shiftDay(today, -HOURS_PICK_DAYS_BACK);
   const planned = (task.scheduledDates ?? []).filter((date) => date >= oldest && date <= today).sort();
   return planned.at(-1) ?? today;
 }

@@ -25,7 +25,7 @@ export default function HoursPage() {
   const edit = async (entry: HoursEntry, hours: number) => {
     const input = { date: entry.date, hours };
     try {
-      if (me?.isHarnold) await setMemberTaskHours(entry.memberId, entry.taskId, input);
+      if (me?.isManager) await setMemberTaskHours(entry.memberId, entry.taskId, input);
       else await setMyTaskHours(entry.taskId, input);
     } catch (cause) {
       throw new Error(serverMessage(cause, 'Could not save the hours.'));
@@ -43,7 +43,7 @@ export default function HoursPage() {
           <p role="alert" className="rounded-lg bg-[hsl(42_74%_88%)] p-3 text-sm">{serverMessage(period.error, 'Could not load the hours.')}</p>
         ) : (
           <HoursView
-            isHarnold={Boolean(me.isHarnold)}
+            isHarnold={Boolean(me.isManager)}
             meId={me.clerkId}
             today={today}
             monday={monday}

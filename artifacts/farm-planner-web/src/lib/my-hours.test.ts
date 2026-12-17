@@ -69,13 +69,13 @@ describe('askHoursOnDone', () => {
 });
 
 describe('hoursDayChoices', () => {
-  it('offers today, yesterday, then the last 14 days by name', () => {
+  it('offers today, yesterday, then back 13 days by name, a day inside the server limit so late sends still land', () => {
     const days = hoursDayChoices('2026-12-17');
-    expect(days).toHaveLength(15);
+    expect(days).toHaveLength(14);
     expect(days[0]).toEqual({ date: '2026-12-17', label: 'Today' });
     expect(days[1]).toEqual({ date: '2026-12-16', label: 'Yesterday' });
     expect(days[2]).toEqual({ date: '2026-12-15', label: 'Tue 15 Dec' });
-    expect(days[14]).toEqual({ date: '2026-12-03', label: 'Thu 3 Dec' });
+    expect(days[13]).toEqual({ date: '2026-12-04', label: 'Fri 4 Dec' });
   });
 
   it('crosses a month end', () => {
