@@ -53,13 +53,15 @@ function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: bo
   );
 }
 
-function PersonDays({ entries, days, editable, onEdit }: { entries: HoursEntry[]; days: string[]; editable: (entry: HoursEntry) => boolean; onEdit: (entry: HoursEntry, hours: number) => Promise<unknown> }) {
+export function PersonDays({ entries, days, editable, onEdit, totalLabel = 'Week total', emptyText = 'No hours this week.' }: {
+  entries: HoursEntry[]; days: string[]; editable: (entry: HoursEntry) => boolean; onEdit: (entry: HoursEntry, hours: number) => Promise<unknown>; totalLabel?: string; emptyText?: string;
+}) {
   const worked = days.filter((day) => entries.some((entry) => entry.date === day));
   const total = entries.reduce((sum, entry) => sum + entry.hours, 0);
   return (
     <div data-testid="hours-days">
-      <p data-testid="hours-week-total" className="mb-2 text-sm font-semibold">Week total: {hoursText(total)} h</p>
-      {!worked.length && <p className={`text-sm ${muted}`}>No hours this week.</p>}
+      <p data-testid="hours-week-total" className="mb-2 text-sm font-semibold">{totalLabel}: {hoursText(total)} h</p>
+      {!worked.length && <p className={`text-sm ${muted}`}>{emptyText}</p>}
       <div className="space-y-3">
         {worked.map((day) => {
           const onDay = entries.filter((entry) => entry.date === day);
