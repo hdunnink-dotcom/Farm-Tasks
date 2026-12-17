@@ -68,7 +68,7 @@ export default function PlanPage() {
   const pins = usePins(Boolean(member)).data ?? [];
   const myPin = member ? pins.find((pin) => pin.memberId === member.clerkId) : undefined;
   const needsYou = useNeedsYouCount(isHarnold);
-  const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today, saveTask: offline.saveTask, myPin });
+  const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today, saveTask: offline.saveTask, myPin, tasks: offline.tasks });
   const doingNow = useDoingNow(offline, member, today);
   const toggleStep = (task: FarmTask, stepId: string, done: boolean) => {
     void offline.saveTask(task, { task: task.task, subtasks: task.subtasks.map((step) => step.id === stepId ? { ...step, done } : step) }).catch(failed('Could not save the step.'));

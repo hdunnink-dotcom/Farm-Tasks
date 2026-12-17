@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FarmTask, Place } from '@workspace/api-client-react';
 import { testJob } from '@/components/plan/plan-test-data';
 import { TEST_SETUP, testLine } from '@/components/spray/spray-test-data';
-import { isSprayJob, laterSprays, moveWarnings, shiftDates, sprayRows } from './spray-plan';
+import { daysBetween, isSprayJob, laterSprays, moveWarnings, shiftDates, sprayRows } from './spray-plan';
 
 const place = (id: string, name: string) => ({ id, group: 'Orchard', subgroup: '', name, geometry: null, latitude: null, longitude: null, hidden: false }) as unknown as Place;
 const PLACES = [place('pl1', 'Top rows'), place('pl2', 'Bottom rows')];
@@ -83,6 +83,7 @@ describe('shiftDates', () => {
   it('moves each day across a month end', () => {
     expect(shiftDates(['2026-12-30', '2027-01-02'], 3)).toEqual(['2027-01-02', '2027-01-05']);
     expect(shiftDates(['2027-01-02'], -3)).toEqual(['2026-12-30']);
+    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3);
   });
 });
 

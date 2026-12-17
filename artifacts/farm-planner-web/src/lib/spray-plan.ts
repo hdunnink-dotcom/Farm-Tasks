@@ -79,6 +79,11 @@ function dateOf(day: number): string {
   return new Date(day * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** Days from `from` to `to`; negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return dayNumber(to) - dayNumber(from);
+}
+
 /** Each day moved by the same number of days. */
 export function shiftDates(dates: string[], days: number): string[] {
   return dates.map((date) => dateOf(dayNumber(date) + days));

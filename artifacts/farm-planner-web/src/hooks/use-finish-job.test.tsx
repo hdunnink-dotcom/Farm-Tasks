@@ -121,4 +121,47 @@ describe('useFinishJob', () => {
       expect(pendingSprayRecords('me')[0].input.date).toBe('2026-12-17');
     });
   });
+
+  describe('skip on a spray job', () => {
+    const line = { id: 'm1', productId: 'p1', name: 'Sea tonic', amount: 2, unit: 'L' as const };
+    const sprayJob = (id: string, dates: string[]) => testJob(id, { task: `Spray ${id}`, scheduledDates: dates, location: 'Top rows', mix: [line] });
+    const first = sprayJob('s1', ['2026-12-18']);
+    const tasks = [first, sprayJob('s2', ['2026-12-28']), sprayJob('s3', ['2027-01-05', '2027-01-06'])];
+
+    it('opens the 4 week overview and skips with the reason', async () => {
+      const saveTask = vi.fn(async (task: FarmTask) => task);
+      render(<Harness saveTask={saveTask} tasks={tasks} />);
+      act(() => api.skip(first));
+      expect(screen.getByTestId('spray-overview')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Skip this spray' }));
+      fireEvent.change(screen.getByLabelText('Why skip this spray?'), { target: { value: 'Wind' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Skip spray' }));
+      await waitFor(() => expect(saveTask).toHaveBeenCalledWith(first, { task: 'Spray s1', done: true, skipReason: 'Wind' }));
+    });
+
+    it('moves the spray and the later ones, one save each, and still saves the rest when one fails', async () => {
+      vi.mocked(toast).mockClear();
+      const saveTask = vi.fn(async (task: FarmTask) => {
+        if (task.id === 's2') throw new Error('offline');
+        return task;
+      });
+      render(<Harness saveTask={saveTask} tasks={tasks} />);
+      act(() => api.skip(first));
+      fireEvent.click(screen.getByRole('button', { name: 'Move to another day' }));
+      fireEvent.change(screen.getByLabelText('New day'), { target: { value: '2026-12-20' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Move spray' }));
+      await waitFor(() => expect(saveTask).toHaveBeenCalledTimes(3));
+      expect(saveTask).toHaveBeenCalledWith(first, { task: 'Spray s1', scheduledDates: ['2026-12-20'], calendarStart: '2026-12-20' });
+      expect(saveTask).toHaveBeenCalledWith(tasks[1], { task: 'Spray s2', scheduledDates: ['2026-12-30'], calendarStart: '2026-12-30' });
+      expect(saveTask).toHaveBeenCalledWith(tasks[2], { task: 'Spray s3', scheduledDates: ['2027-01-07', '2027-01-08'], calendarStart: '2027-01-07' });
+      await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Could not move 1 spray.' }));
+    });
+
+    it('keeps the plain skip for other jobs', () => {
+      render(<Harness saveTask={vi.fn()} tasks={tasks} />);
+      act(() => api.skip(job));
+      expect(screen.queryByTestId('spray-overview')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Skip job' })).toBeTruthy();
+    });
+  });
 });

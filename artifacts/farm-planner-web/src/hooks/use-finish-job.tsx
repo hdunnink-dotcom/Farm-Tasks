@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { useStock as postStockUsed, type FarmTask, type TaskInput } from '@workspace/api-client-react';
 import { HoursSheet, SkipSheet } from '@/components/plan/finish-sheets';
+import { SpraySkipSheet } from '@/components/plan/spray-skip-sheet';
+import { usePlaces } from '@/hooks/use-places';
+import { useSpraySetup } from '@/hooks/use-spray-setup';
+import { EMPTY_SPRAY_SETUP } from '@/lib/spray-mix';
+import { daysBetween, isSprayJob, shiftDates } from '@/lib/spray-plan';
+import { taskDays } from '@workspace/planner-rules';
 import { useHours } from '@/hooks/use-hours';
 import { useSprayRecords } from '@/hooks/use-spray-records';
 import { STOCK_QUERY_KEY, useStock } from '@/hooks/use-stock';
@@ -14,7 +20,7 @@ import { startDayForHours, suggestedHoursFor } from '@/lib/my-hours';
 type Finishing = { task: FarmTask; mode: 'done' | 'hours'; suggested: number | null };
 
 /** Done with hours, Add my hours and Skip job, shared by Home and Plan. */
-export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, onFinished }: {
+export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, onFinished, tasks = [] }: {
   scope: string | null;
   online: boolean;
   refresh: () => unknown;
@@ -22,9 +28,14 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
   saveTask: (task: FarmTask, input: TaskInput & { skipReason?: string }) => Promise<unknown>;
   myPin?: { taskId: string; pinnedAt: string };
   onFinished?: (task: FarmTask) => void;
+  /** The job list, for the spray overview when a spray is skipped. */
+  tasks?: FarmTask[];
 }) {
   const [finishing, setFinishing] = useState<Finishing | null>(null);
   const [skipping, setSkipping] = useState<FarmTask | null>(null);
+  const [sprayMoving, setSprayMoving] = useState<FarmTask | null>(null);
+  const setup = useSpraySetup(Boolean(scope)).data ?? EMPTY_SPRAY_SETUP;
+  const places = usePlaces(Boolean(scope)).data ?? [];
   const [recording, setRecording] = useState<{ task: FarmTask; date: string } | null>(null);
   const hours = useHours(scope, online, refresh);
   const sprayRecords = useSprayRecords(scope, online, refresh);
@@ -34,7 +45,24 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
 
   const done = (task: FarmTask) => setFinishing({ task, mode: 'done', suggested: suggestedHoursFor(task.id, myPin, Date.now()) });
   const addHours = (task: FarmTask) => setFinishing({ task, mode: 'hours', suggested: null });
-  const skip = (task: FarmTask) => setSkipping(task);
+  const skip = (task: FarmTask) => (isSprayJob(task) ? setSprayMoving(task) : setSkipping(task));
+  const skipWith = (task: FarmTask, reason: string) => {
+    forgetStart(task.id);
+    void saveTask(task, { task: task.task, done: true, skipReason: reason }).then(() => toast({ title: 'Skipped. Harnold will check it.' }), failed('Could not skip the job.'));
+  };
+  /** The spray to its new day, and each later spray ticked by the same number of days: one save each. */
+  const moveSprays = (task: FarmTask, date: string, also: FarmTask[]) => {
+    const from = taskDays(task)[0] ?? date;
+    const shift = daysBetween(from, date);
+    const moves = [task, ...also].map((job) => {
+      const days = job.id === task.id && !taskDays(job).length ? [date] : shiftDates(taskDays(job), shift);
+      return saveTask(job, { task: job.task, scheduledDates: days, calendarStart: days[0] });
+    });
+    void Promise.allSettled(moves).then((results) => {
+      const failures = results.filter((result) => result.status === 'rejected').length;
+      toast({ title: failures ? `Could not move ${failures} ${failures === 1 ? 'spray' : 'sprays'}.` : moves.length > 1 ? `Moved ${moves.length} sprays.` : 'Spray moved.' });
+    });
+  };
   /** "Record input" on a done spray job with no record yet. */
   const recordInput = (task: FarmTask) => setRecording({ task, date: today });
 
@@ -87,9 +115,20 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
           onSkip={(reason) => {
             const task = skipping;
             setSkipping(null);
-            forgetStart(task.id);
-            void saveTask(task, { task: task.task, done: true, skipReason: reason }).then(() => toast({ title: 'Skipped. Harnold will check it.' }), failed('Could not skip the job.'));
+            skipWith(task, reason);
           }}
+        />
+      )}
+      {sprayMoving && (
+        <SpraySkipSheet
+          task={sprayMoving}
+          tasks={tasks.some((item) => item.id === sprayMoving.id) ? tasks : [sprayMoving, ...tasks]}
+          places={places}
+          setup={setup}
+          today={today}
+          onClose={() => setSprayMoving(null)}
+          onSkip={(task, reason) => { setSprayMoving(null); skipWith(task, reason); }}
+          onMove={(task, date, also) => { setSprayMoving(null); moveSprays(task, date, also); }}
         />
       )}
     </>

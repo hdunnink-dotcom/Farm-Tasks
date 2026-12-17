@@ -32,7 +32,7 @@ export default function WeekPage() {
   const places = usePlaces(Boolean(accountScope)).data ?? [];
   const offline = useOfflineFieldbook(true, accountScope);
   const myPin = (usePins(Boolean(accountScope)).data ?? []).find((pin) => pin.memberId === accountScope);
-  const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today: aucklandDate(new Date()), saveTask: offline.saveTask, myPin });
+  const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today: aucklandDate(new Date()), saveTask: offline.saveTask, myPin, tasks: offline.tasks });
   const saveAsking = askHoursOnDone(offline.saveTask, finish.done);
   
   const [selectedWeekStart, setSelectedWeekStart] = useState<Date>(startOfWeek(new Date(), { weekStartsOn: 1 }));
