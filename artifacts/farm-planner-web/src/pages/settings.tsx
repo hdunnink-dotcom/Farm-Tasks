@@ -192,6 +192,7 @@ export default function SettingsPage() {
     if (!response.ok) throw new Error((await response.json().catch(() => ({})) as { error?: string }).error ?? 'Could not save the work days.');
     refreshTeam();
     void queryClient.invalidateQueries({ queryKey: ['workers'] });
+    void queryClient.invalidateQueries({ queryKey: ['me'] });
   };
   const saveWorkerName = async (worker: { clerkId: string }) => {
     setSavingWorkerId(worker.clerkId);

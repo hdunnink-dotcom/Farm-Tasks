@@ -197,7 +197,7 @@ describe('useFinishJob', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Partly done' }));
       fireEvent.change(screen.getByLabelText("What's left?"), { target: { value: 'East side' } });
       fireEvent.click(screen.getByRole('button', { name: 'Next working day: Tue 22 Dec' }));
-      await waitFor(() => expect(saveTask).toHaveBeenCalledWith(job, { task: 'Fix the trough', partlyDone: { day: '2026-12-17', carryOn: '2026-12-22', note: 'East side' } }));
+      await waitFor(() => expect(saveTask).toHaveBeenCalledWith(job, { task: 'Fix the trough', partlyDone: { day: '2026-12-17', carryOn: '2026-12-22', note: 'East side', next: true } }));
       expect(pendingHours('me')).toEqual([expect.objectContaining({ taskId: 'a', date: '2026-12-17', hours: 2 })]);
       expect(onFinished).not.toHaveBeenCalled();
       await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Saved. Harnold will check it.' }));
@@ -208,6 +208,7 @@ describe('useFinishJob', () => {
       const saveTask = vi.fn(async (task: FarmTask) => task);
       render(<Harness saveTask={saveTask} isHarnold />);
       act(() => api.done(job));
+      fireEvent.change(screen.getByLabelText('Hours you worked'), { target: { value: '1' } });
       fireEvent.click(screen.getByRole('button', { name: 'Partly done' }));
       fireEvent.click(screen.getByRole('button', { name: 'Next working day: Tue 22 Dec' }));
       await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Saved.' }));
@@ -222,6 +223,19 @@ describe('useFinishJob', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       expect(saveTask).not.toHaveBeenCalled();
       expect(pendingHours('me')).toEqual([]);
+    });
+
+    it('asks for the BioGro record after a partly done spray', async () => {
+      const spray = testJob('s', { task: 'Seaweed foliar', mix: [{ id: 'm1', productId: 'p2', name: 'Sea tonic', amount: 2, unit: 'L' }] } as never);
+      const saveTask = vi.fn(async (task: FarmTask) => task);
+      render(<Harness saveTask={saveTask} />);
+      act(() => api.done(spray));
+      fireEvent.change(screen.getByLabelText('Hours you worked'), { target: { value: '1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Partly done' }));
+      expect(screen.getByText('Sprays stay with Harnold so the spray days stay right.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Leave it for Harnold' }));
+      await waitFor(() => expect(saveTask).toHaveBeenCalledWith(spray, { task: 'Seaweed foliar', partlyDone: { day: '2026-12-17', carryOn: '', note: '' } }));
+      expect(screen.getByRole('dialog', { name: 'BioGro record for Seaweed foliar' })).toBeTruthy();
     });
   });
 });

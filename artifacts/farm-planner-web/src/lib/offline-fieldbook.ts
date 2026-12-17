@@ -139,7 +139,7 @@ function normalizeScheduledDates(value: unknown, calendarStart: unknown): string
 const recurrenceValues = new Set(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']);
 
 /** A task save, with the skip reason and Partly done parts the server reads. */
-export type TaskSave = TaskInput & { skipReason?: string; partlyDone?: { day: string; carryOn: string; note?: string } };
+export type TaskSave = TaskInput & { skipReason?: string; partlyDone?: { day: string; carryOn: string; note?: string; next?: boolean } };
 
 function normalizeQueuedTaskInput(value: unknown): { data?: TaskInput; repairedRecurrence: boolean; repairedSchedule: boolean } {
   if (!value || typeof value !== 'object') return { data: undefined, repairedRecurrence: false, repairedSchedule: false };

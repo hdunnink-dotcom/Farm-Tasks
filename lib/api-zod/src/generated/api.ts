@@ -452,6 +452,7 @@ export const UpdateFarmTaskBody = zod.object({
   "partlyDone": zod.object({
   "day": zod.string().describe('Auckland date the work was done.'),
   "carryOn": zod.string().describe('The day to carry on'),
+  "next": zod.boolean().optional().describe('Carry on to the next working day or the day already planned; the server works the day out and ignores carryOn.'),
   "note": zod.string().max(updateFarmTaskBodyTwoPartlyDoneNoteMax).optional().describe('What\'s left.')
 }).optional().describe('Partly done. The job stays open; the server works out its new days from carryOn.')
 }).describe('The server version the client edited, used for conflict detection.'))

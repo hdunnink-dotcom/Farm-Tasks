@@ -968,6 +968,8 @@ export type TaskUpdate = TaskInput & {
   day: string;
   /** The day to carry on */
   carryOn: string;
+  /** Carry on to the next working day or the day already planned; the server works the day out and ignores carryOn. */
+  next?: boolean;
   /**
      * What's left.
      * @maxLength 500

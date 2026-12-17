@@ -124,6 +124,14 @@ describe('Partly done', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('asks for the hours on Partly done', () => {
+    const onPartly = vi.fn();
+    render(<HoursSheet task={job} mode="done" suggested={null} today="2026-12-17" day="2026-12-17" onSave={vi.fn()} onPartly={onPartly} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Partly done' }));
+    expect(onPartly).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('Put in the hours you worked.');
+  });
+
   it('checks the hours on Partly done too, and has no button on Add my hours', () => {
     const onPartly = vi.fn();
     render(<HoursSheet task={job} mode="done" suggested={null} today="2026-12-17" day="2026-12-17" onSave={vi.fn()} onPartly={onPartly} onClose={vi.fn()} />);
@@ -140,14 +148,14 @@ describe('Partly done', () => {
     render(<PartlyDoneSheet task={job} today="2026-12-17" choice={{ next: '2026-12-22' }} onSave={onSave} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("What's left?"), { target: { value: ' east side ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Next working day: Tue 22 Dec' }));
-    expect(onSave).toHaveBeenCalledWith({ carryOn: '2026-12-22', note: 'east side' });
+    expect(onSave).toHaveBeenCalledWith({ carryOn: '2026-12-22', note: 'east side', next: true });
   });
 
   it('offers a later day the job already has', () => {
     const onSave = vi.fn();
     render(<PartlyDoneSheet task={job} today="2026-12-17" choice={{ planned: '2026-12-23' }} onSave={onSave} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Carry on Wed 23 Dec (already planned)' }));
-    expect(onSave).toHaveBeenCalledWith({ carryOn: '2026-12-23', note: '' });
+    expect(onSave).toHaveBeenCalledWith({ carryOn: '2026-12-23', note: '', next: true });
   });
 
   it('lets them pick a day up to the do by date, or leave it for Harnold', () => {

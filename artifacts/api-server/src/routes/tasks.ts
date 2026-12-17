@@ -50,7 +50,7 @@ import { db, farmMembers } from "@workspace/db";
 import { queueDailyPlanRefresh } from "../lib/daily-plan";
 import { readMutationReceipt, writeMutationReceipt } from "../lib/task-repository";
 import { checkWorkerMove, sameDates } from "../lib/task-move-rules";
-import { checkPartlyDone } from "@workspace/planner-rules";
+import { checkPartlyDone, DEFAULT_WORK_DAYS, partlyDoneChoice } from "@workspace/planner-rules";
 import { isCalendarLinked, sortDay, taskDays } from "@workspace/planner-rules";
 import { logger } from "../lib/logger";
 import { clearPinsForTask } from "../lib/task-pins";
@@ -309,6 +309,13 @@ const router: IRouter = Router();
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "Wed 16 Dec" for an Auckland date key. */
+/** A real calendar day as YYYY-MM-DD, not just the right shape. */
+function isRealDay(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10) === value;
+}
+
 function shortDayLabel(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return `${SHORT_DAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]} ${day} ${SHORT_MONTHS[month - 1]}`;
@@ -625,10 +632,11 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     const { skipReason, partlyDone, ...incoming } = { ...body.data };
     if (partlyDone) {
       if (body.data.done === true) { res.status(400).json({ error: "Partly done keeps the job open." }); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(partlyDone.day) || (partlyDone.carryOn && !/^\d{4}-\d{2}-\d{2}$/.test(partlyDone.carryOn))) {
+      if (!isRealDay(partlyDone.day) || (!partlyDone.next && partlyDone.carryOn && !isRealDay(partlyDone.carryOn))) {
         res.status(400).json({ error: "Send the day the work was done and a day to carry on." });
         return;
       }
+      if (partlyDone.day > aucklandToday()) { res.status(400).json({ error: "The day worked can't be after today." }); return; }
       // The server works out the days; any days the phone sent are ignored.
       delete incoming.scheduledDates;
       delete incoming.calendarStart;
@@ -682,8 +690,16 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     if (partlyDone) {
       const fromDates = currentTaskDates(existing);
       let toDates = fromDates;
-      if (partlyDone.carryOn) {
-        const check = checkPartlyDone(existing, aucklandToday(), partlyDone.carryOn);
+      let carryOn = partlyDone.next ? "" : partlyDone.carryOn;
+      if (partlyDone.next) {
+        // The phone's day may be stale (another person carried on, or the save waited offline): work it out from the job as it is now.
+        const choice = partlyDoneChoice(existing, aucklandToday(), member.workDays?.length ? member.workDays : DEFAULT_WORK_DAYS);
+        if ("blocked" in choice) { res.status(403).json({ error: choice.blocked }); return; }
+        if ("none" in choice) { res.status(400).json({ error: "No working day before the do by date. Pick a day or leave it for Harnold." }); return; }
+        carryOn = "planned" in choice ? choice.planned : choice.next;
+      }
+      if (carryOn) {
+        const check = checkPartlyDone(existing, aucklandToday(), carryOn);
         if (!check.ok) { res.status(check.status).json({ error: check.error }); return; }
         toDates = check.toDates;
         partlyFields = { scheduledDates: toDates, calendarStart: toDates[0] };
@@ -739,6 +755,10 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
       // A stale retry may be the completion whose first response failed after
       // persisting Done. Reconcile only that idempotent completion intent; all
       // other stale edits retain normal optimistic-concurrency protection.
+      // A Partly done on its own works its days out from the job as it is now, so a late one is still safe to save.
+      const partlyOnly = Boolean(partlyDone) && Object.keys(incoming).every((key) =>
+        ["task", "baseUpdatedAt", "clientOperationId", "clientTaskId"].includes(key),
+      ) && body.data.task === existing.task;
       const completionOnly = Object.keys(incoming).every((key) =>
         ["task", "done", "baseUpdatedAt", "clientOperationId", "clientTaskId"].includes(key),
       ) && body.data.task === existing.task;
@@ -748,8 +768,10 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         res.json(UpdateFarmTaskResponse.parse((await withAttachments([existing]))[0]));
         return;
       }
-      res.status(409).json({ error: "This task changed on the server.", currentTask: await withAttachments([existing]).then((items) => items[0]) });
-      return;
+      if (!partlyOnly) {
+        res.status(409).json({ error: "This task changed on the server.", currentTask: await withAttachments([existing]).then((items) => items[0]) });
+        return;
+      }
     }
     const input = isMaster(member)
       ? { ...sheetInput, ...(assignments ?? {}), ...skipFields, ...partlyFields }

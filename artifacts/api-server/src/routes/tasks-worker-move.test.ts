@@ -319,6 +319,32 @@ describe("worker moves", () => {
       expect(state.updateTask).toHaveBeenCalledWith("hedge", expect.objectContaining({ notes: "Partly done Wed 16 Dec (Kit): east side" }), undefined);
     });
 
+    it("works out the next working day itself, so a stale phone adds no extra day", async () => {
+      // Hedge already has Wed 23 ahead, so "next" carries on there; the phone's stale Thu 17 is ignored.
+      const response = await partly("2026-12-17", { partlyDone: { day: "2026-12-16", carryOn: "2026-12-17", next: true, note: "" } });
+      expect(response.status).toBe(200);
+      expect(state.updateTask).toHaveBeenCalledWith("hedge", expect.objectContaining({ scheduledDates: ["2026-12-23"], calendarStart: "2026-12-23" }), undefined);
+    });
+
+    it("saves a partly done sent late from an offline phone instead of a conflict", async () => {
+      const response = await partly("", { baseUpdatedAt: "2000-01-01T00:00:00.000Z", partlyDone: { day: "2026-12-16", carryOn: "2026-12-10", next: true, note: "late" } });
+      expect(response.status).toBe(200);
+      expect(state.recordMove).toHaveBeenCalledWith(expect.objectContaining({ kind: "partly", note: "late", toDates: ["2026-12-23"] }));
+    });
+
+    it("still refuses other stale edits sent with a partly done", async () => {
+      const response = await partly("", { baseUpdatedAt: "2000-01-01T00:00:00.000Z", notes: "changed" });
+      expect(response.status).toBe(409);
+    });
+
+    it("refuses a worked day that is not a real day or is after today", async () => {
+      for (const day of ["2026-13-40", "2026-12-17"]) {
+        const response = await request("PATCH", "/tasks/hedge", { task: "Job hedge", partlyDone: { day, carryOn: "", note: "" } });
+        expect(response.status).toBe(400);
+      }
+      expect(state.updateTask).not.toHaveBeenCalled();
+    });
+
     it("refuses a past day and a fixed date job", async () => {
       const past = await partly("2026-12-15");
       expect(past.status).toBe(400);

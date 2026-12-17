@@ -29,7 +29,7 @@ function MoveRow({ move, onSeen, onUndo }: { move: TaskMove; onSeen: (move: Task
   return (
     <li data-testid={`needs-move-${move.id}`} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
       {partly
-        ? <p className="text-sm">{move.movedByName}: partly done {move.taskTitle} on {dayLabel(move.workedDay)}. {unchanged || !later.length ? 'Needs another day.' : `Carries on ${days(later)}.`}</p>
+        ? <p className="text-sm">{move.movedByName}: partly done {move.taskTitle} on {dayLabel(move.workedDay)}. {later.length ? `Carries on ${days(later)}.` : 'Needs another day.'}</p>
         : <p className="text-sm">{move.movedByName} moved {move.taskTitle} from {days(move.fromDates)} to {days(move.toDates)}</p>}
       {partly && move.note && <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">What's left: {move.note}</p>}
       {error && <p role="alert" className="mt-2 rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">{error}</p>}

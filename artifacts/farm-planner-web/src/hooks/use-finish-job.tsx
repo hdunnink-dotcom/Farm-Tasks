@@ -80,11 +80,13 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
     );
   };
   /** Partly done: my hours and stock as for Done, the job stays open and carries on. */
-  const savePartly = ({ task, hours: worked, date, stockUsed }: Partly, carryOn: string, note: string) => {
+  const savePartly = ({ task, hours: worked, date, stockUsed }: Partly, carryOn: string, note: string, next?: true) => {
     if (worked !== null) hours.record({ taskId: task.id, date, hours: worked });
     postStock(task.id, stockUsed);
     forgetStart(task.id);
-    void saveTask(task, { task: task.task, partlyDone: { day: date, carryOn, note } }).then(
+    // A spray still needs its BioGro record for what was sprayed today.
+    if ((task.mix?.length ?? 0) > 0) setRecording({ task, date });
+    void saveTask(task, { task: task.task, partlyDone: next ? { day: date, carryOn, note, next } : { day: date, carryOn, note } }).then(
       () => toast({ title: isHarnold ? 'Saved.' : 'Saved. Harnold will check it.' }),
       failed('Could not save the job.'),
     );
@@ -126,10 +128,10 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
           today={today}
           choice={partlyDoneChoice(partly.task, today, workDays?.length ? workDays : DEFAULT_WORK_DAYS)}
           onClose={() => setPartly(null)}
-          onSave={({ carryOn, note }) => {
+          onSave={({ carryOn, note, next }) => {
             const current = partly;
             setPartly(null);
-            savePartly(current, carryOn, note);
+            savePartly(current, carryOn, note, next);
           }}
         />
       )}

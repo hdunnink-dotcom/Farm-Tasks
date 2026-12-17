@@ -72,7 +72,7 @@ export function HoursSheet({ task, mode, suggested, today, day, stock = [], onSa
   };
   const save = (send: (hours: number | null, date: string, stockUsed: StockUsed[]) => void = onSave) => {
     if (!text.trim()) {
-      if (mode === 'done') { send(null, date, used()); return; }
+      if (mode === 'done' && send === onSave) { send(null, date, used()); return; }
       setProblem('Put in the hours you worked.');
       return;
     }
@@ -160,13 +160,14 @@ export function PartlyDoneSheet({ task, today, choice, onSave, onClose }: {
   task: FarmTask;
   today: string;
   choice: PartlyDoneChoice;
-  onSave: (input: { carryOn: string; note: string }) => void;
+  /** next: the server works out the next working day or the day already planned. */
+  onSave: (input: { carryOn: string; note: string; next?: true }) => void;
   onClose: () => void;
 }) {
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState('');
   const [problem, setProblem] = useState('');
-  const send = (carryOn: string) => onSave({ carryOn, note: note.trim() });
+  const send = (carryOn: string, next?: true) => onSave(next ? { carryOn, note: note.trim(), next } : { carryOn, note: note.trim() });
   const doBy = task.doBy?.trim() || undefined;
   const blocked = 'blocked' in choice ? choice.blocked : null;
   const pick = () => {
@@ -187,8 +188,8 @@ export function PartlyDoneSheet({ task, today, choice, onSave, onClose }: {
       {blocked && <p className="mb-3 rounded-lg bg-[hsl(var(--muted))] p-2 text-sm">{blocked}</p>}
       {'none' in choice && <p className="mb-3 rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">No working day before the do by date. Pick a day or leave it for Harnold.</p>}
       <div className="flex flex-col gap-2">
-        {'next' in choice && <button type="button" onClick={() => send(choice.next)} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>Next working day: {shortDay(choice.next)}</button>}
-        {'planned' in choice && <button type="button" onClick={() => send(choice.planned)} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>Carry on {shortDay(choice.planned)} (already planned)</button>}
+        {'next' in choice && <button type="button" onClick={() => send(choice.next, true)} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>Next working day: {shortDay(choice.next)}</button>}
+        {'planned' in choice && <button type="button" onClick={() => send(choice.planned, true)} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>Carry on {shortDay(choice.planned)} (already planned)</button>}
         {!blocked && (
           <div className="flex items-center gap-2">
             <label htmlFor="sheet-carry-on" className="sr-only">Carry on day</label>

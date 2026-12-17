@@ -41,6 +41,14 @@ describe('NeedsYouView', () => {
     expect(props.onUndo).toHaveBeenCalledWith(partly);
   });
 
+  it('says a second partly done carries on the day already planned', () => {
+    const partly: TaskMove = { ...move, id: 'm4', kind: 'partly', fromDates: ['2026-12-22'], toDates: ['2026-12-22'], workedDay: '2026-12-17', note: '' };
+    renderView({ moves: [partly] });
+    const row = screen.getByTestId('needs-move-m4');
+    expect(row.textContent).toContain('Kit: partly done Mulch young trees on Thu 17. Carries on Tue 22.');
+    expect(within(row).queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
   it('says a partly done job left for Harnold needs another day, with Seen only', () => {
     const partly: TaskMove = { ...move, id: 'm3', kind: 'partly', fromDates: ['2026-12-16'], toDates: ['2026-12-16'], workedDay: '2026-12-16', note: '' };
     renderView({ moves: [partly] });

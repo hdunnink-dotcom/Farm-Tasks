@@ -1888,6 +1888,7 @@ components:
               properties:
                 day: { type: string, description: Auckland date the work was done. }
                 carryOn: { type: string, description: The day to carry on, or empty to leave it for Harnold. }
+                next: { type: boolean, description: Carry on to the next working day or the day already planned; the server works the day out and ignores carryOn. }
                 note: { type: string, maxLength: 500, description: What's left. }
               required: [day, carryOn]
           description: The server version the client edited, used for conflict detection.
