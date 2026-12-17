@@ -12,4 +12,10 @@ export interface WorkedHours {
   /** Auckland date the work was done. */
   date: string;
   hours: number;
+  /** Auckland date the entry was last saved. */
+  savedOn?: string;
+  /** True when saved again after it was first added. */
+  changed?: boolean;
+  /** Who saved it last */
+  changedByName?: string;
 }

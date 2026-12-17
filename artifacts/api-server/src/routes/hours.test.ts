@@ -1,0 +1,122 @@
+import express from "express";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { aucklandDate } from "@workspace/planner-rules";
+
+const state = vi.hoisted(() => ({
+  requireMember: vi.fn(),
+  isMaster: vi.fn(),
+  findTask: vi.fn(),
+  listHoursPeriod: vi.fn(),
+  recordHours: vi.fn(),
+  findWorkEntry: vi.fn(),
+}));
+
+vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
+vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask }));
+vi.mock("../lib/work-entries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/work-entries")>()),
+  listHoursPeriod: state.listHoursPeriod,
+  recordHours: state.recordHours,
+  findWorkEntry: state.findWorkEntry,
+}));
+
+import router from "./hours";
+
+async function request(method: "GET" | "PUT", path: string, body?: unknown) {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.log = { error: vi.fn(), warn: vi.fn() } as unknown as typeof req.log;
+    next();
+  });
+  app.use(router);
+  const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
+    const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("no port");
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
+      method,
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+const KIT = { clerkId: "kit", displayName: "Kit", role: "worker", status: "active" };
+const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master", status: "active" };
+const TODAY = aucklandDate(new Date());
+function daysAgo(days: number): string {
+  const [year, month, day] = TODAY.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day - days)).toISOString().slice(0, 10);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.requireMember.mockResolvedValue(KIT);
+  state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
+  state.listHoursPeriod.mockResolvedValue({ entries: [], history: [] });
+  state.findTask.mockImplementation(async (id: string) => id === "a"
+    ? { id: "a", task: "Mow rows", assigneeIds: ["kit", "lou"], assigneeNames: ["Kit", "Lou"] } : undefined);
+  state.findWorkEntry.mockResolvedValue(null);
+  state.recordHours.mockImplementation(async (input: Record<string, unknown>) => ({ ...input, hours: Number(input.minutes) / 60, note: "", savedOn: TODAY, changed: true, changedByName: "Harnold" }));
+});
+
+describe("GET /hours", () => {
+  it("gives a worker their own hours only, whoever they ask for", async () => {
+    const response = await request("GET", "/hours?from=2026-12-14&to=2026-12-20&memberId=lou");
+    expect(response.status).toBe(200);
+    expect(state.listHoursPeriod).toHaveBeenCalledWith("2026-12-14", "2026-12-20", "kit");
+    expect(response.body).toEqual({ from: "2026-12-14", to: "2026-12-20", entries: [], history: [] });
+  });
+
+  it("gives Harnold everyone, or the person he picks", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    await request("GET", "/hours?from=2026-12-14&to=2026-12-20");
+    expect(state.listHoursPeriod).toHaveBeenLastCalledWith("2026-12-14", "2026-12-20", undefined);
+    await request("GET", "/hours?from=2026-12-14&to=2026-12-20&memberId=lou");
+    expect(state.listHoursPeriod).toHaveBeenLastCalledWith("2026-12-14", "2026-12-20", "lou");
+  });
+
+  it("refuses a bad or very long period", async () => {
+    expect((await request("GET", "/hours?from=2026-12-20&to=2026-12-14")).status).toBe(400);
+    expect((await request("GET", "/hours?from=nope&to=2026-12-14")).status).toBe(400);
+    expect((await request("GET", "/hours?from=2026-01-01&to=2026-12-31")).status).toBe(400);
+  });
+});
+
+describe("PUT /hours/:memberId/:taskId", () => {
+  it("is for Harnold only", async () => {
+    const response = await request("PUT", "/hours/lou/a", { date: TODAY, hours: 2 });
+    expect(response.status).toBe(403);
+    expect(state.recordHours).not.toHaveBeenCalled();
+  });
+
+  it("lets Harnold correct a person's hours, keeping them as theirs and logging him", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    const response = await request("PUT", "/hours/lou/a", { date: daysAgo(40), hours: 2.5 });
+    expect(response.status).toBe(200);
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({
+      memberId: "lou", memberName: "Lou", taskId: "a", taskTitle: "Mow rows", date: daysAgo(40), minutes: 150, byId: "harnold", byName: "Harnold",
+    }));
+    expect(response.body).toMatchObject({ memberId: "lou", hours: 2.5, changedByName: "Harnold" });
+  });
+
+  it("keeps the name from the saved entry when the person is no longer on the job", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.findWorkEntry.mockResolvedValue({ memberId: "sam", memberName: "Sam", taskId: "a", taskTitle: "Mow rows", date: TODAY, hours: 1, note: "", savedOn: TODAY, changed: false, changedByName: "" });
+    await request("PUT", "/hours/sam/a", { date: TODAY, hours: 1.5 });
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ memberId: "sam", memberName: "Sam" }));
+  });
+
+  it("refuses a day still to come and a missing job", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    expect((await request("PUT", "/hours/lou/a", { date: "2999-01-01", hours: 2 })).status).toBe(400);
+    expect((await request("PUT", "/hours/lou/zz", { date: TODAY, hours: 2 })).status).toBe(404);
+  });
+});

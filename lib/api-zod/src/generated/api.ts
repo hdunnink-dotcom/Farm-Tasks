@@ -104,7 +104,10 @@ export const ListFarmTasksResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.')
 })),
   "source": zod.string(),
@@ -240,7 +243,10 @@ export const CreateFarmTaskResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.')
 })
 
@@ -454,7 +460,10 @@ export const UpdateFarmTaskResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.')
 })
 
@@ -570,7 +579,10 @@ export const ListPendingFarmTasksResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.')
 })),
   "pendingCount": zod.number()
@@ -660,7 +672,10 @@ export const ListSkippedFarmTasksResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.')
 })),
   "uncheckedCount": zod.number()
@@ -753,7 +768,10 @@ export const MarkSkipCheckedResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.')
 })
 
@@ -779,7 +797,80 @@ export const SetMyTaskHoursResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
+})
+
+
+/**
+ * @summary Hours and their change history for a period. Crew get their own only.
+ */
+export const ListHoursQueryParams = zod.object({
+  "from": zod.coerce.string(),
+  "to": zod.coerce.string(),
+  "memberId": zod.coerce.string().optional()
+})
+
+export const ListHoursResponse = zod.object({
+  "from": zod.string(),
+  "to": zod.string(),
+  "entries": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number(),
+  "note": zod.string(),
+  "savedOn": zod.string(),
+  "changed": zod.boolean(),
+  "changedByName": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "date": zod.string(),
+  "action": zod.enum(['added', 'changed', 'removed']),
+  "oldHours": zod.number().nullable(),
+  "newHours": zod.number().nullable(),
+  "byId": zod.string(),
+  "byName": zod.string(),
+  "at": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Harnold corrects a person's hours on a job on one day
+ */
+export const SetMemberTaskHoursParams = zod.object({
+  "memberId": zod.coerce.string(),
+  "taskId": zod.coerce.string()
+})
+
+export const setMemberTaskHoursBodyNoteMax = 200;
+
+
+
+export const SetMemberTaskHoursBody = zod.object({
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number().describe('0.25 to 16 in quarter steps. 0 removes the entry.'),
+  "note": zod.string().max(setMemberTaskHoursBodyNoteMax).optional()
+})
+
+export const SetMemberTaskHoursResponse = zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })
 
 
@@ -932,7 +1023,10 @@ export const UndoTaskMoveResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.')
 })
 
@@ -1188,7 +1282,10 @@ export const ApproveFarmTaskResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.')
 })
 
@@ -1287,7 +1384,10 @@ export const RejectFarmTaskResponse = zod.object({
   "memberId": zod.string(),
   "memberName": zod.string(),
   "date": zod.string().describe('Auckland date the work was done.'),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.')
 })
 

@@ -52,7 +52,7 @@ import { checkWorkerMove, sameDates } from "../lib/task-move-rules";
 import { sortDay, taskDays } from "@workspace/planner-rules";
 import { logger } from "../lib/logger";
 import { clearPinsForTask } from "../lib/task-pins";
-import { checkHours, deleteWorkEntry, listWorkedHours, saveWorkEntry, type WorkedHoursRecord } from "../lib/work-entries";
+import { checkHours, listWorkedHours, recordHours, workedHoursReply, type WorkedHoursRecord } from "../lib/work-entries";
 
 const AUCKLAND_TIME_ZONE = "Pacific/Auckland";
 
@@ -942,15 +942,11 @@ router.put("/tasks/:taskId/hours/me", async (req, res): Promise<void> => {
     if (!task) { res.status(404).json({ error: "Job not found." }); return; }
     const onJob = isMaster(member) || taskAssignedTo(task, member.clerkId) || task.submittedById === member.clerkId;
     if (!onJob) { res.status(403).json({ error: "You can only record hours on your own jobs." }); return; }
-    if (checked.minutes === 0) {
-      await deleteWorkEntry(member.clerkId, task.id, body.data.date);
-    } else {
-      await saveWorkEntry({
-        memberId: member.clerkId, memberName: member.displayName, taskId: task.id, taskTitle: task.task,
-        date: body.data.date, minutes: checked.minutes, note: body.data.note?.trim() ?? "", updatedById: member.clerkId,
-      });
-    }
-    res.json({ memberId: member.clerkId, memberName: member.displayName, date: body.data.date, hours: checked.minutes / 60 });
+    const saved = await recordHours({
+      memberId: member.clerkId, memberName: member.displayName, taskId: task.id, taskTitle: task.task,
+      date: body.data.date, minutes: checked.minutes, note: body.data.note?.trim() ?? "", byId: member.clerkId, byName: member.displayName,
+    });
+    res.json(workedHoursReply(saved, member.clerkId, member.displayName, body.data.date));
   } catch (error) {
     req.log.error({ err: error }, "Could not save hours");
     res.status(502).json({ error: "Could not save the hours." });

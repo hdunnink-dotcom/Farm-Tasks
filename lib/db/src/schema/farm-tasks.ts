@@ -154,9 +154,33 @@ export const farmWorkEntries = pgTable("farm_work_entries", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedById: text("updated_by_id").notNull().default(""),
+  updatedByName: text("updated_by_name").notNull().default(""),
 }, (table) => [
   index("farm_work_entries_task_idx").on(table.taskId),
   index("farm_work_entries_member_date_idx").on(table.memberId, table.workDate),
 ]);
 
 export type FarmWorkEntry = typeof farmWorkEntries.$inferSelect;
+
+/** Every add, change and removal of hours, with who did it and when. Kept for the records. */
+export const farmWorkEntryEvents = pgTable("farm_work_entry_events", {
+  id: text("id").primaryKey(),
+  entryId: text("entry_id").notNull(),
+  memberId: text("member_id").notNull(),
+  memberName: text("member_name").notNull().default(""),
+  taskId: text("task_id").notNull(),
+  taskTitle: text("task_title").notNull().default(""),
+  workDate: text("work_date").notNull(),
+  /** added, changed or removed */
+  action: text("action").notNull(),
+  oldMinutes: integer("old_minutes"),
+  newMinutes: integer("new_minutes"),
+  byId: text("by_id").notNull().default(""),
+  byName: text("by_name").notNull().default(""),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("farm_work_entry_events_member_date_idx").on(table.memberId, table.workDate),
+  index("farm_work_entry_events_at_idx").on(table.at),
+]);
+
+export type FarmWorkEntryEvent = typeof farmWorkEntryEvents.$inferSelect;

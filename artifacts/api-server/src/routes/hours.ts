@@ -1,0 +1,66 @@
+import { Router, type IRouter } from "express";
+import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMemberTaskHoursResponse } from "@workspace/api-zod";
+import { aucklandDate } from "@workspace/planner-rules";
+import { isMaster, requireMember } from "../lib/farm-access";
+import { findSheetTask } from "../lib/farm-sheet";
+import { checkHours, findWorkEntry, listHoursPeriod, recordHours, workedHoursReply } from "../lib/work-entries";
+
+const router: IRouter = Router();
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A pay period is at most a month; this leaves room for a two month check. */
+const MAX_DAYS = 62;
+
+function daysBetween(from: string, to: string): number {
+  return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+}
+
+/** Hours and their change history for a period. Crew only ever get their own. */
+router.get("/hours", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  const query = ListHoursQueryParams.safeParse(req.query);
+  if (!query.success || !DATE.test(query.data.from) || !DATE.test(query.data.to)
+    || query.data.from > query.data.to || daysBetween(query.data.from, query.data.to) > MAX_DAYS) {
+    res.status(400).json({ error: `Choose a period of up to ${MAX_DAYS} days.` });
+    return;
+  }
+  const { from, to } = query.data;
+  const memberId = isMaster(member) ? query.data.memberId || undefined : member.clerkId;
+  try {
+    const period = await listHoursPeriod(from, to, memberId);
+    res.set("Cache-Control", "no-store");
+    res.json(ListHoursResponse.parse({ from, to, ...period }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not list hours");
+    res.status(502).json({ error: "Could not load the hours." });
+  }
+});
+
+/** Harnold corrects someone's hours. The entry stays theirs; the history names him. */
+router.put("/hours/:memberId/:taskId", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  if (!isMaster(member)) { res.status(403).json({ error: "Only Harnold can change someone else's hours." }); return; }
+  const body = SetMemberTaskHoursBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Send a day and the hours worked." }); return; }
+  const checked = checkHours(body.data, aucklandDate(new Date()), { anyDay: true });
+  if ("error" in checked) { res.status(400).json({ error: checked.error }); return; }
+  const { memberId, taskId } = req.params;
+  try {
+    const task = await findSheetTask(taskId);
+    if (!task) { res.status(404).json({ error: "Job not found." }); return; }
+    const existing = await findWorkEntry(memberId, task.id, body.data.date);
+    const index = (task.assigneeIds ?? []).indexOf(memberId);
+    const memberName = existing?.memberName || (index >= 0 ? task.assigneeNames?.[index] : "") || (task.submittedById === memberId ? task.submittedByName ?? "" : "");
+    const saved = await recordHours({
+      memberId, memberName, taskId: task.id, taskTitle: task.task, date: body.data.date, minutes: checked.minutes,
+      note: body.data.note?.trim() ?? existing?.note ?? "", byId: member.clerkId, byName: member.displayName,
+    });
+    res.json(SetMemberTaskHoursResponse.parse(workedHoursReply(saved, memberId, memberName, body.data.date)));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not change hours");
+    res.status(502).json({ error: "Could not save the hours." });
+  }
+});
+
+export default router;

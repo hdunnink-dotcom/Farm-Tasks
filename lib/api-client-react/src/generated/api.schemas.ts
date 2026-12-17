@@ -109,6 +109,12 @@ export interface WorkedHours {
   /** Auckland date the work was done. */
   date: string;
   hours: number;
+  /** Auckland date the entry was last saved. */
+  savedOn?: string;
+  /** True when saved again after it was first added. */
+  changed?: boolean;
+  /** Who saved it last */
+  changedByName?: string;
 }
 
 export interface FarmTask {
@@ -388,6 +394,51 @@ export interface FarmSettingsUpdate {
   defaultUrgency?: FarmSettingsUpdateDefaultUrgency;
   /** @maxLength 100 */
   defaultLocation?: string;
+}
+
+export interface HoursEntry {
+  memberId: string;
+  memberName: string;
+  taskId: string;
+  taskTitle: string;
+  /** Auckland date the work was done. */
+  date: string;
+  hours: number;
+  note: string;
+  savedOn: string;
+  changed: boolean;
+  changedByName: string;
+}
+
+export type HoursEventAction = typeof HoursEventAction[keyof typeof HoursEventAction];
+
+
+export const HoursEventAction = {
+  added: 'added',
+  changed: 'changed',
+  removed: 'removed',
+} as const;
+
+export interface HoursEvent {
+  id: string;
+  memberId: string;
+  memberName: string;
+  taskId: string;
+  taskTitle: string;
+  date: string;
+  action: HoursEventAction;
+  oldHours: number | null;
+  newHours: number | null;
+  byId: string;
+  byName: string;
+  at: string;
+}
+
+export interface HoursPeriod {
+  from: string;
+  to: string;
+  entries: HoursEntry[];
+  history: HoursEvent[];
 }
 
 export interface HoursInput {
@@ -970,6 +1021,12 @@ export type GetFarmMonthlySummaryParams = {
  * @pattern ^\d{4}-(0[1-9]|1[0-2])$
  */
 month: string;
+};
+
+export type ListHoursParams = {
+from: string;
+to: string;
+memberId?: string;
 };
 
 export type ListTaskMovesParams = {

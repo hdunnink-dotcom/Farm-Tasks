@@ -43,6 +43,13 @@
       "when": 1797468039397,
       "tag": "0005_hours_skip",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797470083678,
+      "tag": "0006_hours_history",
+      "breakpoints": true
     }
   ]
 }

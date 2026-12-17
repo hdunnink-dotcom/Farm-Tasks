@@ -46,9 +46,11 @@ import type {
   GetFarmMonthlySummaryParams,
   HealthStatus,
   HoursInput,
+  HoursPeriod,
   ImportPlacesParams,
   ListAssistantProposalsParams,
   ListFarmTasksParams,
+  ListHoursParams,
   ListPlacesParams,
   ListTaskMovesParams,
   MonthlyTaskSummary,
@@ -930,6 +932,164 @@ export const useSetMyTaskHours = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getSetMyTaskHoursMutationOptions(options));
+    }
+
+export const getListHoursUrl = (params: ListHoursParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/hours?${stringifiedParams}` : `/api/hours`
+}
+
+/**
+ * @summary Hours and their change history for a period. Crew get their own only.
+ */
+export const listHours = async (params: ListHoursParams, options?: Parameters<typeof customFetch>[1]): Promise<HoursPeriod> => {
+
+  return customFetch<HoursPeriod>(getListHoursUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHoursQueryKey = (params?: ListHoursParams,) => {
+    return [
+    `/api/hours`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListHoursQueryOptions = <TData = Awaited<ReturnType<typeof listHours>>, TError = ErrorType<unknown>>(params: ListHoursParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHours>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHoursQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHours>>> = ({ signal }) => listHours(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHours>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListHoursQueryResult = NonNullable<Awaited<ReturnType<typeof listHours>>>
+export type ListHoursQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Hours and their change history for a period. Crew get their own only.
+ */
+
+export function useListHours<TData = Awaited<ReturnType<typeof listHours>>, TError = ErrorType<unknown>>(
+ params: ListHoursParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHours>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListHoursQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetMemberTaskHoursUrl = (memberId: string,
+    taskId: string,) => {
+
+
+
+
+  return `/api/hours/${memberId}/${taskId}`
+}
+
+/**
+ * @summary Harnold corrects a person's hours on a job on one day
+ */
+export const setMemberTaskHours = async (memberId: string,
+    taskId: string,
+    hoursInput: HoursInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkedHours> => {
+
+  return customFetch<WorkedHours>(getSetMemberTaskHoursUrl(memberId,taskId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(hoursInput)
+  }
+);}
+
+
+
+
+
+export const getSetMemberTaskHoursMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMemberTaskHours>>, TError,{memberId: string;taskId: string;data: BodyType<HoursInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMemberTaskHours>>, TError,{memberId: string;taskId: string;data: BodyType<HoursInput>}, TContext> => {
+
+const mutationKey = ['setMemberTaskHours'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMemberTaskHours>>, {memberId: string;taskId: string;data: BodyType<HoursInput>}> = (props) => {
+          const {memberId,taskId,data} = props ?? {};
+
+          return  setMemberTaskHours(memberId,taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMemberTaskHoursMutationResult = NonNullable<Awaited<ReturnType<typeof setMemberTaskHours>>>
+    export type SetMemberTaskHoursMutationBody = BodyType<HoursInput>
+    export type SetMemberTaskHoursMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold corrects a person's hours on a job on one day
+ */
+export const useSetMemberTaskHours = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMemberTaskHours>>, TError,{memberId: string;taskId: string;data: BodyType<HoursInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setMemberTaskHours>>,
+        TError,
+        {memberId: string;taskId: string;data: BodyType<HoursInput>},
+        TContext
+      > => {
+      return useMutation(getSetMemberTaskHoursMutationOptions(options));
     }
 
 export const getListTaskMovesUrl = (params?: ListTaskMovesParams,) => {

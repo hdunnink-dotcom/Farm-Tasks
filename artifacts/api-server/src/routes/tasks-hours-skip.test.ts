@@ -21,8 +21,7 @@ const state = vi.hoisted(() => ({
   findTask: vi.fn(),
   setDayOrder: vi.fn(),
   clearPinsForTask: vi.fn(),
-  saveWorkEntry: vi.fn(),
-  deleteWorkEntry: vi.fn(),
+  recordHours: vi.fn(),
   listWorkedHours: vi.fn(),
 }));
 
@@ -69,8 +68,10 @@ vi.mock("../lib/task-pins", () => ({
 
 vi.mock("../lib/work-entries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/work-entries")>()),
-  saveWorkEntry: state.saveWorkEntry,
-  deleteWorkEntry: state.deleteWorkEntry,
+  recordHours: state.recordHours,
+  workedHoursReply: (saved: Record<string, unknown> | null, memberId: string, memberName: string, date: string) => saved
+    ? { memberId: saved.memberId, memberName: saved.memberName, date: saved.date, hours: saved.hours, savedOn: saved.savedOn, changed: saved.changed, changedByName: saved.changedByName }
+    : { memberId, memberName, date, hours: 0, savedOn: TODAY, changed: false, changedByName: "" },
   listWorkedHours: state.listWorkedHours,
 }));
 
@@ -180,8 +181,8 @@ beforeEach(() => {
   state.listAttachments.mockResolvedValue(new Map());
   state.listMoves.mockResolvedValue([]);
   state.listWorkedHours.mockResolvedValue(new Map());
-  state.saveWorkEntry.mockResolvedValue(undefined);
-  state.deleteWorkEntry.mockResolvedValue(undefined);
+  state.recordHours.mockImplementation(async (input: { memberId: string; memberName: string; taskId: string; taskTitle: string; date: string; minutes: number }) =>
+    input.minutes ? { ...input, hours: input.minutes / 60, note: "", savedOn: TODAY, changed: false, changedByName: "" } : null);
   state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
   state.requireMember.mockResolvedValue(KIT);
   state.updateTask.mockImplementation(async (taskId: string, changes: Record<string, unknown>) => {
@@ -197,28 +198,28 @@ describe("hours on a job", () => {
   it("records my own hours on my job, in minutes", async () => {
     const response = await request("PUT", "/tasks/a/hours/me", { date: TODAY, hours: 2.5 });
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ memberId: "kit", memberName: "Kit", date: TODAY, hours: 2.5 });
-    expect(state.saveWorkEntry).toHaveBeenCalledWith(expect.objectContaining({ memberId: "kit", taskId: "a", taskTitle: "Job a", date: TODAY, minutes: 150, updatedById: "kit" }));
+    expect(response.body).toEqual({ memberId: "kit", memberName: "Kit", date: TODAY, hours: 2.5, savedOn: TODAY, changed: false, changedByName: "" });
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ memberId: "kit", taskId: "a", taskTitle: "Job a", date: TODAY, minutes: 150, byId: "kit", byName: "Kit" }));
   });
 
   it("refuses hours on a job I am not on", async () => {
     const response = await request("PUT", "/tasks/b/hours/me", { date: TODAY, hours: 2 });
     expect(response.status).toBe(403);
-    expect(state.saveWorkEntry).not.toHaveBeenCalled();
+    expect(state.recordHours).not.toHaveBeenCalled();
   });
 
   it("lets Harnold record his own hours on any job", async () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     const response = await request("PUT", "/tasks/b/hours/me", { date: TODAY, hours: 1 });
     expect(response.status).toBe(200);
-    expect(state.saveWorkEntry).toHaveBeenCalledWith(expect.objectContaining({ memberId: "boss", minutes: 60 }));
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ memberId: "boss", minutes: 60, byId: "boss" }));
   });
 
   it("removes my hours when I send 0", async () => {
     const response = await request("PUT", "/tasks/a/hours/me", { date: TODAY, hours: 0 });
     expect(response.status).toBe(200);
-    expect(state.deleteWorkEntry).toHaveBeenCalledWith("kit", "a", TODAY);
-    expect(state.saveWorkEntry).not.toHaveBeenCalled();
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ memberId: "kit", taskId: "a", date: TODAY, minutes: 0 }));
+    expect(response.body.hours).toBe(0);
   });
 
   it.each([
@@ -231,7 +232,7 @@ describe("hours on a job", () => {
   ])("refuses %j", async (body) => {
     const response = await request("PUT", "/tasks/a/hours/me", body);
     expect(response.status).toBe(400);
-    expect(state.saveWorkEntry).not.toHaveBeenCalled();
+    expect(state.recordHours).not.toHaveBeenCalled();
   });
 
   it("accepts hours from up to 14 days ago", async () => {
