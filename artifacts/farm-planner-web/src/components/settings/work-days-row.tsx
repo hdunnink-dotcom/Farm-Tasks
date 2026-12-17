@@ -6,11 +6,13 @@ const DAYS: Array<[number, string]> = [
 
 export type WorkDaysChange = { workDays: number[]; oddJobs: boolean };
 
-export function WorkDaysRow({ name, workDays, oddJobs, onChange }: {
+export function WorkDaysRow({ name, workDays, oddJobs, onChange, showOddJobs = true }: {
   name: string;
   workDays: number[];
   oddJobs: boolean;
   onChange: (next: WorkDaysChange) => Promise<void>;
+  /** Harnold's own row has no odd jobs switch. */
+  showOddJobs?: boolean;
 }) {
   const [days, setDays] = useState<number[]>(workDays);
   const [odd, setOdd] = useState(oddJobs);
@@ -61,7 +63,7 @@ export function WorkDaysRow({ name, workDays, oddJobs, onChange }: {
           {label}
         </label>
       ))}
-      <label className="inline-flex items-center gap-1">
+      {showOddJobs && <label className="inline-flex items-center gap-1">
         <input
           type="checkbox"
           aria-label={`${name} odd jobs only`}
@@ -70,7 +72,7 @@ export function WorkDaysRow({ name, workDays, oddJobs, onChange }: {
           onChange={() => void send({ workDays: days, oddJobs: !odd })}
         />
         Odd jobs only
-      </label>
+      </label>}
       {message && <p role="alert" className="w-full text-destructive">{message}</p>}
     </div>
   );

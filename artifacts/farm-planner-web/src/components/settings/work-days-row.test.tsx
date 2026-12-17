@@ -36,4 +36,9 @@ describe('WorkDaysRow', () => {
     fireEvent.click(screen.getByLabelText('Kit Fri'));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Team member not found.'));
   });
+
+  it("can leave out odd jobs only, for Harnold's own days", () => {
+    render(<WorkDaysRow name="Kit" workDays={[2]} oddJobs={false} showOddJobs={false} onChange={vi.fn()} />);
+    expect(screen.queryByLabelText('Kit odd jobs only')).toBeNull();
+  });
 });
