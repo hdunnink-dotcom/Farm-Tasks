@@ -154,6 +154,11 @@ describe("onHandColumn", () => {
     expect(onHandColumn(rows, [item("Lime sulphur", 12.5), item("Nordox 75WG", null, "kg")])).toEqual([["12.5 L"], ["5 bags"], [""], ["Not counted"]]);
   });
 
+  it("writes nothing on a row whose name is only part of the product name", () => {
+    const rows = [row("Lime", "was"), row("Grochem Lime Sulphur")];
+    expect(onHandColumn(rows, [item("Lime sulphur Grochem", 7)])).toEqual([["was"], [""]]);
+  });
+
   it("writes nothing on a row two products could both be, unless one has its exact name", () => {
     const rows = [row("Seaweed", "was"), row("Lime sulphur", "was")];
     const items = [item("BioSea seaweed", 40), item("Seaweed tonic", 2), item("Lime sulphur", 7), item("Grochem Lime Sulphur", 3)];

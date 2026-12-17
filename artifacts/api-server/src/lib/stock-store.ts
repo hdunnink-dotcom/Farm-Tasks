@@ -31,6 +31,11 @@ export function arrivedOnHand(current: number | null, amount: number | null): nu
   return current === null ? amount : round(current + amount);
 }
 
+/** A count at or under its low level goes on the To order list, once. */
+export function needsCountFlag(onHand: number | null, lowAt: number | null, hasOpenFlag: boolean): boolean {
+  return isLow(onHand, lowAt) && !hasOpenFlag;
+}
+
 /** A second "Running low" adds its note to the first. */
 export function appendNote(old: string, note: string): string {
   const extra = note.trim();
@@ -67,6 +72,12 @@ async function openFlag(productId: string) {
   return row ?? null;
 }
 
+async function flagIfLow(productId: string, productName: string, onHand: number | null, lowAt: number | null): Promise<void> {
+  if (!isLow(onHand, lowAt)) return;
+  if (!needsCountFlag(onHand, lowAt, Boolean(await openFlag(productId)))) return;
+  await db.insert(farmStockFlags).values({ id: randomUUID(), productId, productName, source: "count", raisedByName: "Stock count" });
+}
+
 /** Harnold's count and low level. False when there is no such product. */
 export async function setStock(productId: string, values: { onHand: number | null; lowAt: number | null }, by: StockBy): Promise<boolean> {
   const [product] = await db.select().from(farmSprayProducts).where(eq(farmSprayProducts.id, productId)).limit(1);
@@ -75,6 +86,7 @@ export async function setStock(productId: string, values: { onHand: number | nul
   await db.update(farmSprayProducts)
     .set({ onHand: text(values.onHand), lowAt: text(values.lowAt), updatedAt: new Date() })
     .where(eq(farmSprayProducts.id, productId));
+  await flagIfLow(productId, product.name, values.onHand, values.lowAt);
   if (values.onHand !== null && values.onHand !== before) {
     await db.insert(farmStockMoves).values({
       id: randomUUID(), productId, productName: product.name, change: String(round(values.onHand - (before ?? 0))), reason: "count",
@@ -120,9 +132,7 @@ export async function takeOff(lines: StockLine[], reason: StockReason, ref: { ta
       id: randomUUID(), productId, productName: after.name, change: String(-amount), reason,
       taskId: ref.taskId, recordId: ref.recordId, byId: by.id, byName: by.name,
     });
-    if (isLow(num(after.onHand), num(after.lowAt)) && !(await openFlag(productId))) {
-      await db.insert(farmStockFlags).values({ id: randomUUID(), productId, productName: after.name, source: "count", raisedByName: "Stock count" });
-    }
+    await flagIfLow(productId, after.name, num(after.onHand), num(after.lowAt));
   }
 }
 

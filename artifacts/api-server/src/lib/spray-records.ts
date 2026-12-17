@@ -131,7 +131,10 @@ export function onHandColumn(rows: string[][], items: Array<{ name: string; unit
   for (const item of items) {
     const row = inputsRowFor(rows, item.name);
     if (!row) continue;
-    const exact = words(String(row[0] ?? "")).join(" ") === words(item.name).join(" ");
+    const rowWords = words(String(row[0] ?? ""));
+    const exact = rowWords.join(" ") === words(item.name).join(" ");
+    // A row named only part of the product ("Lime" for "Lime sulphur") may be another product's.
+    if (!exact && !holdsWords(rowWords, words(item.name))) continue;
     claims.set(row, [...(claims.get(row) ?? []), { item, exact }]);
   }
   return rows.map((row) => {
