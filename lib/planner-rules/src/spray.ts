@@ -15,9 +15,17 @@ export type SprayProduct = {
   /** kg of copper in 1 kg of product, for the copper load. */
   copperFraction: number | null;
   hidden: boolean;
+  /** The farm's rates per 100 L, from the Inputs tab. Empty means check the label. */
+  rates?: SprayRate[];
 };
 
-export type SprayRuleKind = "never-mix" | "gap" | "not-on" | "alone" | "needs" | "last" | "on-hold";
+/** One rate per 100 L, with when or where it applies, e.g. "olives" or "Pink bud 210 to 230 g". */
+export type SprayRate = { label: string; amount: number; unit: SprayUnit };
+
+/** Orange: check before carrying on. Red: not compatible, or high risk for the crop at this place or time. */
+export type WarningLevel = "caution" | "danger";
+
+export type SprayRuleKind = "never-mix" | "gap" | "not-on" | "alone" | "needs" | "last" | "on-hold" | "season";
 
 export type SprayRule = {
   id: string;
@@ -30,10 +38,20 @@ export type SprayRule = {
   bothWays: boolean;
   message: string;
   on: boolean;
+  level?: WarningLevel;
+  /** Season window as MM-DD, for the season kind. May wrap the year end. */
+  from?: string;
+  to?: string;
 };
 
 export type RecentSpray = { date: string; placeIds: string[]; tags: string[] };
-export type MixWarning = { ruleId: string; message: string };
+export type MixWarning = { ruleId: string; message: string; level: WarningLevel };
+
+/** Level of a rule, by kind when an older saved rule has none. */
+export function ruleLevel(rule: Pick<SprayRule, "kind" | "level">): WarningLevel {
+  if (rule.level === "caution" || rule.level === "danger") return rule.level;
+  return rule.kind === "last" || rule.kind === "needs" || rule.kind === "alone" || rule.kind === "gap" ? "caution" : "danger";
+}
 
 const SMALLER: Record<SprayUnit, SprayUnit> = { L: "mL", kg: "g", mL: "mL", g: "g" };
 const BIGGER: Record<SprayUnit, SprayUnit> = { mL: "L", g: "kg", L: "L", kg: "kg" };
@@ -75,8 +93,9 @@ export function tagsForRegisterRow(category: string, name: string): string[] {
   const text = `${category} ${name}`.toLowerCase();
   const tags = new Set<string>();
   if (text.includes("copper")) tags.add("copper");
-  if (text.includes("lime sulphur")) { tags.add("lime-sulphur"); tags.add("sulphur"); }
-  else if (category.toLowerCase().includes("sulphur") || /\b(microthiol|wettable sulphur)\b/.test(text)) tags.add("sulphur");
+  // Lime sulphur and wettable sulphur (Microthiol) follow different label rules, so each has its own tag.
+  if (text.includes("lime sulphur")) tags.add("lime-sulphur");
+  else if (category.toLowerCase().includes("sulphur") || /\b(microthiol|wettable sulphur)\b/.test(text)) tags.add("wettable-sulphur");
   if (text.includes("microbial") || /\b(contego|compost tea)\b/.test(text)) tags.add("biology");
   if (/\bseaweed\b/.test(text)) tags.add("seaweed");
   if (/\b(fish|biomarinus)\b/.test(text)) tags.add("fish");
@@ -88,6 +107,8 @@ export function tagsForRegisterRow(category: string, name: string): string[] {
   if (category.toLowerCase().includes("calcium foliar") || name.toLowerCase().includes("qualical")) tags.add("calcium-foliar");
   if (/\boil\b/.test(name.toLowerCase())) tags.add("oil");
   if (category.toLowerCase().includes("humate")) tags.add("humate");
+  if (/k-humate|potassium humate/.test(name.toLowerCase())) tags.add("k-humate");
+  if (/\b(biobit|bacillus thuringiensis)\b/.test(text)) tags.add("bt");
   return [...tags].sort();
 }
 
@@ -100,31 +121,94 @@ export function copperFractionFrom(active: string): number | null {
   return percent ? Number(percent[1]) / 100 : null;
 }
 
-function rule(id: string, kind: SprayRuleKind, message: string, extra: Partial<SprayRule>): SprayRule {
-  return { id, kind, tagsA: [], tagsB: [], days: 0, places: [], bothWays: false, message, on: true, ...extra };
+function rule(id: string, kind: SprayRuleKind, level: WarningLevel, message: string, extra: Partial<SprayRule>): SprayRule {
+  return { id, kind, tagsA: [], tagsB: [], days: 0, places: [], bothWays: false, message, on: true, level, from: "", to: "", ...extra };
 }
 
-/** The farm Rules tab, as checked against the labels on 26 Oct 2026. Harnold can change these in the app. */
+const COPPER_OR_SULPHUR = ["copper", "lime-sulphur", "wettable-sulphur"];
+const PEARS_APRICOTS = ["pear", "apricot", "stonefruit"];
+
+/**
+ * The Master file's Rules and Inputs tabs (checked against the labels, Oct 2026),
+ * plus the Microthiol label on fish. Harnold can change these in the app.
+ */
 export function defaultSprayRules(): SprayRule[] {
   return [
-    rule("copper-lime-sulphur", "never-mix", "Never mix copper and lime sulphur.", { tagsA: ["copper"], tagsB: ["lime-sulphur"] }),
-    rule("copper-lime-sulphur-gap", "gap", "Keep copper and lime sulphur 10 or more days apart.", { tagsA: ["copper"], tagsB: ["lime-sulphur"], days: 10, bothWays: true }),
-    rule("biology-copper-sulphur", "never-mix", "Never mix biology with copper or sulphur.", { tagsA: ["biology"], tagsB: ["copper", "sulphur"] }),
-    rule("biology-after-copper", "gap", "Biology goes on 10 or more days after copper or sulphur.", { tagsA: ["copper", "sulphur"], tagsB: ["biology"], days: 10 }),
-    rule("oil-lime-sulphur", "gap", "No oil within 14 days of lime sulphur.", { tagsA: ["lime-sulphur"], tagsB: ["oil"], days: 14, bothWays: true }),
-    rule("no-lime-sulphur-apple", "not-on", "No lime sulphur on apples.", { tagsA: ["lime-sulphur"], places: ["apple"] }),
-    rule("no-sulphur-stonefruit", "not-on", "No sulphur of any kind on the stonefruit block (apricots).", { tagsA: ["sulphur", "lime-sulphur"], places: ["stonefruit"] }),
-    rule("qualical-alone", "alone", "QualiCal Pro goes in the tank alone.", { tagsA: ["calcium-foliar"] }),
-    rule("borozinc-last", "last", "Borozinc goes in last, slowly, then top up and spray straight away.", { tagsA: ["borozinc"] }),
-    rule("ulexite-on-hold", "on-hold", "Ulexite is on hold on the orchard until the January leaf tests.", { tagsA: ["ulexite"], places: ["orchard"] }),
-    rule("sulphates-with-fish-seaweed", "needs", "Metal sulphates go on with fish and seaweed.", { tagsA: ["metal-sulphate"], tagsB: ["fish", "seaweed"] }),
-    rule("zinc-copper", "never-mix", "Never mix zinc with copper.", { tagsA: ["zinc"], tagsB: ["copper"] }),
+    // Copper and lime sulphur (Rules: Sequence, Gap; Grochem label)
+    rule("copper-lime-sulphur", "never-mix", "danger", "Never mix copper and lime sulphur.", { tagsA: ["copper"], tagsB: ["lime-sulphur"] }),
+    rule("copper-lime-sulphur-gap", "gap", "danger", "Keep copper and lime sulphur 10 or more days apart.", { tagsA: ["copper"], tagsB: ["lime-sulphur"], days: 10, bothWays: true }),
+    rule("copper-lime-sulphur-alone", "alone", "caution", "Copper or lime sulphur goes on alone: then minerals, then biology. Never in one tank.", { tagsA: ["copper", "lime-sulphur"] }),
+    rule("no-lime-sulphur-pears-apricots", "not-on", "danger", "No lime sulphur on pears or apricots.", { tagsA: ["lime-sulphur"], places: PEARS_APRICOTS }),
+    rule("oil-lime-sulphur", "gap", "danger", "No oil within 14 days of lime sulphur.", { tagsA: ["lime-sulphur"], tagsB: ["oil"], days: 14, bothWays: true }),
+    // Biology (Rules: Sequence, Gap)
+    rule("biology-copper-sulphur", "never-mix", "danger", "Never mix biology with copper or sulphur.", { tagsA: ["biology"], tagsB: COPPER_OR_SULPHUR }),
+    rule("biology-after-copper", "gap", "caution", "Biology goes on 10 or more days after copper or sulphur.", { tagsA: COPPER_OR_SULPHUR, tagsB: ["biology"], days: 10 }),
+    rule("citrus-feijoa-copper-biology", "gap", "caution", "Feijoa and citrus: no copper within 10 days either side of biology.", { tagsA: ["copper"], tagsB: ["biology"], days: 10, bothWays: true, places: ["citrus", "feijoa"] }),
+    // Microthiol (Inputs tab, Microthiol label)
+    rule("no-microthiol-pears-apricots", "not-on", "danger", "No Microthiol on pears or apricots.", { tagsA: ["wettable-sulphur"], places: PEARS_APRICOTS }),
+    rule("oil-microthiol", "gap", "danger", "No oil within 21 days of Microthiol.", { tagsA: ["wettable-sulphur"], tagsB: ["oil"], days: 21, bothWays: true }),
+    rule("fish-microthiol", "never-mix", "danger", "Never mix Microthiol with Biomarinus fish (fish oil, label).", { tagsA: ["wettable-sulphur"], tagsB: ["fish"] }),
+    rule("fish-microthiol-gap", "gap", "danger", "Keep Biomarinus fish and Microthiol 21 days apart (label).", { tagsA: ["wettable-sulphur"], tagsB: ["fish"], days: 21, bothWays: true }),
+    rule("microthiol-feed-jar-test", "never-mix", "caution", "Microthiol with a foliar feed: oil-free only, jar test first (label).", { tagsA: ["wettable-sulphur"], tagsB: ["seaweed", "humate", "metal-sulphate", "borozinc"] }),
+    // Stonefruit (Rules: Stonefruit). In season dates are a starting point for Harnold to check.
+    rule("stonefruit-in-season", "season", "danger", "Stonefruit: no copper or sulphur in season. Copper at leaf fall and bud swell only.", { tagsA: COPPER_OR_SULPHUR, places: ["stonefruit"], from: "09-01", to: "04-30" }),
+    // Tank rules (Rules: Calcium tank, Sulphates; Inputs: K-humate, zinc, BioBit)
+    rule("qualical-alone", "alone", "danger", "QualiCal Pro goes in the tank alone: no sulphates, no Borozinc.", { tagsA: ["calcium-foliar"] }),
+    rule("borozinc-last", "last", "caution", "Borozinc goes in last, slowly, then top up and spray straight away.", { tagsA: ["borozinc"] }),
+    rule("sulphates-with-fish-seaweed", "needs", "caution", "Metal sulphates go on with fish and seaweed.", { tagsA: ["metal-sulphate"], tagsB: ["fish", "seaweed"] }),
+    rule("zinc-copper", "never-mix", "danger", "Never mix zinc with copper.", { tagsA: ["zinc"], tagsB: ["copper"] }),
+    rule("k-humate-acid", "never-mix", "danger", "Never mix K-humate with Borozinc, sulphates or calcium.", { tagsA: ["k-humate"], tagsB: ["borozinc", "metal-sulphate", "calcium-foliar"] }),
+    rule("bt-alkaline", "never-mix", "danger", "BioBit needs a tank that is not alkaline: never with lime sulphur.", { tagsA: ["bt"], tagsB: ["lime-sulphur"] }),
+    // Places and seasons (Rules: Apple, Boron, Olives, Beehive garden)
+    rule("k-humate-apple", "not-on", "danger", "No K-humate on apples (K is too high).", { tagsA: ["k-humate"], places: ["apple"] }),
+    rule("ulexite-on-hold", "on-hold", "danger", "Ulexite is on hold on the orchard until the January leaf tests.", { tagsA: ["ulexite"], places: ["orchard"] }),
+    rule("olives-flowering", "season", "danger", "No sprays on olives while they flower (about 15 Nov to 15 Dec).", { places: ["olive"], from: "11-15", to: "12-15" }),
+    rule("beehive-garden", "not-on", "danger", "Beehive garden: compost, fish, seaweed and biology only.", { tagsA: ["metal-sulphate", "zinc", "borozinc", "copper", "calcium-foliar"], places: ["beehive"] }),
   ];
+}
+
+/** Rates per 100 L from the Inputs tab "Rate in use" text. Per ha, per tree and label rates give none. */
+export function parseRates(text: string): SprayRate[] {
+  const whole = text.trim();
+  if (!whole || /suspended|deferred|withdrawn/i.test(whole)) return [];
+  const per100Text = /(\/\s*100\s*L|per\s*100\s*L)/i.test(whole);
+  const rates: SprayRate[] = [];
+  for (const raw of whole.split(";")) {
+    const segment = raw.trim();
+    if (!segment || /\/\s*(ha|m2|tree)|per\s+\d*\s*(ha|tree|trees|m2)\b|per\s+\d+\s+\w+\s+trees/i.test(segment)) continue;
+    const found = segment.match(/(\d+(?:\.\d+)?)(?:\s*to\s*(\d+(?:\.\d+)?))?\s*(mL|ml|kg|g|L)\b(?:\s*(?:\/|per)\s*(\d+)\s*L\b)?/);
+    if (!found) continue;
+    const volume = found[4] ? Number(found[4]) : per100Text ? 100 : 0;
+    if (!volume) continue;
+    const unitWord = found[3] === "ml" ? "mL" : found[3];
+    const unit = unitWord as SprayUnit;
+    const first = Number(found[1]);
+    const shown = `${found[1]}${found[2] ? ` to ${found[2]}` : ""} ${unit}`;
+    let label = segment.replace(found[0], found[2] ? shown : "").replace(/\s*per\s*100\s*L\b/i, "").replace(/\s+/g, " ").trim();
+    if (volume !== 100) label = `${label} (${shown} in ${volume} L)`.trim();
+    rates.push({ label, amount: tidy((first * 100) / volume), unit });
+  }
+  return rates;
+}
+
+const stem = (word: string) => word.toLowerCase().replace(/s$/, "").replace(/e$/, "");
+
+/** The rate whose label names one of the job's places, else the first rate, else null. */
+export function pickRate(rates: SprayRate[] | undefined, placeNames: string[]): SprayRate | null {
+  if (!rates?.length) return null;
+  const words = new Set(placeNames.flatMap((name) => name.split(/[^a-zA-Z]+/)).filter((word) => word.length > 3).map(stem));
+  return rates.find((rate) => rate.label.split(/[^a-zA-Z]+/).some((word) => word.length > 3 && words.has(stem(word)))) ?? rates[0];
 }
 
 function dayNumber(date: string): number {
   const [year, month, day] = date.split("-").map(Number);
   return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+/** Whether MM-DD is inside from..to, both included; a window may wrap the year end. */
+function inWindow(day: string, from: string, to: string): boolean {
+  if (!/^\d\d-\d\d$/.test(from) || !/^\d\d-\d\d$/.test(to)) return false;
+  return from <= to ? day >= from && day <= to : day >= from || day <= to;
 }
 
 const has = (tags: string[], wanted: string[]) => tags.some((tag) => wanted.includes(tag));
@@ -155,8 +239,13 @@ export function mixWarnings(input: {
         fires = items.some((a, i) => has(a.tags, current.tagsA) && items.some((b, j) => j !== i && has(b.tags, current.tagsB)));
         break;
       case "gap":
-        fires = (any(current.tagsB) && sprayedWithin(current.tagsA, current.days))
-          || (current.bothWays && any(current.tagsA) && sprayedWithin(current.tagsB, current.days));
+        fires = (!current.places.length || onPlaces(current.places)) && (
+          (any(current.tagsB) && sprayedWithin(current.tagsA, current.days))
+          || (current.bothWays && any(current.tagsA) && sprayedWithin(current.tagsB, current.days)));
+        break;
+      case "season":
+        fires = items.length > 0 && (!current.tagsA.length || any(current.tagsA))
+          && (!current.places.length || onPlaces(current.places)) && inWindow(date.slice(5, 10), current.from ?? "", current.to ?? "");
         break;
       case "not-on":
         fires = any(current.tagsA) && onPlaces(current.places);
@@ -176,10 +265,10 @@ export function mixWarnings(input: {
         break;
       }
     }
-    if (fires) warnings.push({ ruleId: current.id, message: current.message });
+    if (fires) warnings.push({ ruleId: current.id, message: current.message, level: ruleLevel(current) });
   }
   for (const item of items) {
-    if (!item.approved) warnings.push({ ruleId: `approval:${item.name}`, message: `Check BioGro approval before use: ${item.name}.` });
+    if (!item.approved) warnings.push({ ruleId: `approval:${item.name}`, message: `Check BioGro approval before use: ${item.name}.`, level: "danger" });
   }
   return warnings;
 }
