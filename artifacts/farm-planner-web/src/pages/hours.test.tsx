@@ -112,9 +112,11 @@ describe('HoursPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Change Admin: General admin/ }));
     fireEvent.change(screen.getAllByLabelText('Activity')[0], { target: { value: 'Planning and research' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(state.setMyOtherHours).toHaveBeenCalledTimes(2));
-    expect(state.setMyOtherHours.mock.calls[0][0]).toEqual({ date: today, hours: 2, category: 'Admin', activity: 'Planning and research', note: 'Reply emails' });
-    expect(state.setMyOtherHours.mock.calls[1][0]).toEqual({ date: today, hours: 0, category: 'Admin', activity: 'General admin' });
+    // One call naming the entry it changes: the server moves it in one go, so no hours are lost or doubled.
+    await waitFor(() => expect(state.setMyOtherHours).toHaveBeenCalledTimes(1));
+    expect(state.setMyOtherHours.mock.calls[0][0]).toEqual({
+      date: today, hours: 2, category: 'Admin', activity: 'Planning and research', note: 'Reply emails', replacesTaskId: entry({}).taskId,
+    });
     expect(state.setMyTaskHours).not.toHaveBeenCalled();
   });
 

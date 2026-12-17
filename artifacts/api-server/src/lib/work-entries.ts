@@ -90,48 +90,94 @@ function toEntry(row: typeof farmWorkEntries.$inferSelect): HoursEntryRecord {
  * Saves a person's hours on a job and day (0 removes them), and logs the change
  * with who made it. One entry a person, job and day: saving again replaces it.
  */
-export async function recordHours(input: {
+type HoursInputRecord = {
   memberId: string; memberName: string; taskId: string; taskTitle: string; date: string; minutes: number; note: string;
   byId: string; byName: string;
   /** Kept as saved when not given. */
   activity?: string;
   /** Kept as saved when not given. */
   category?: string;
-}): Promise<HoursEntryRecord | null> {
+};
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export async function recordHours(input: HoursInputRecord): Promise<HoursEntryRecord | null> {
+  return db.transaction((tx) => writeHours(tx, input));
+}
+
+/** recordHours inside a transaction that is already open. */
+async function writeHours(tx: Tx, input: HoursInputRecord): Promise<HoursEntryRecord | null> {
   const id = workEntryId(input.memberId, input.taskId, input.date);
+  const [existing] = await tx.select().from(farmWorkEntries).where(eq(farmWorkEntries.id, id));
+  const action = hoursAction(existing ? existing.minutes : null, input.minutes);
+  const now = new Date();
+  let saved: typeof farmWorkEntries.$inferSelect | null = existing ?? null;
+  if (input.minutes === 0) {
+    if (existing) await tx.delete(farmWorkEntries).where(eq(farmWorkEntries.id, id));
+    saved = null;
+  } else if (!existing) {
+    [saved] = await tx.insert(farmWorkEntries).values({
+      id, memberId: input.memberId, memberName: input.memberName, taskId: input.taskId, taskTitle: input.taskTitle,
+      workDate: input.date, minutes: input.minutes, note: input.note,
+      activity: input.activity ?? "", category: input.category ?? "",
+      createdAt: now, updatedAt: now, updatedById: input.byId, updatedByName: input.byName,
+    }).returning();
+  } else if (action || existing.note !== input.note
+    || (input.activity !== undefined && existing.activity !== input.activity)
+    || (input.category !== undefined && existing.category !== input.category)) {
+    [saved] = await tx.update(farmWorkEntries).set({
+      memberName: input.memberName || existing.memberName, taskTitle: input.taskTitle || existing.taskTitle,
+      minutes: input.minutes, note: input.note,
+      activity: input.activity ?? existing.activity, category: input.category ?? existing.category, updatedAt: now, updatedById: input.byId, updatedByName: input.byName,
+    }).where(eq(farmWorkEntries.id, id)).returning();
+  }
+  if (action) {
+    await tx.insert(farmWorkEntryEvents).values({
+      id: randomUUID(), entryId: id, memberId: input.memberId, memberName: input.memberName || existing?.memberName || "",
+      taskId: input.taskId, taskTitle: input.taskTitle || existing?.taskTitle || "", workDate: input.date, action,
+      oldMinutes: existing ? existing.minutes : null, newMinutes: input.minutes === 0 ? null : input.minutes,
+      byId: input.byId, byName: input.byName, at: now,
+    });
+  }
+  return saved ? toEntry(saved) : null;
+}
+
+export type OtherHoursPlan = { error: "not-found" | "taken" } | { remove?: string; save?: string };
+
+/**
+ * What saving hours not on a job does. The id holds the work type and activity, so
+ * a change addresses the entry by its own id (replacesTaskId) and moves it when the
+ * id changes. It never lands on, or adds over, another entry for the same day.
+ */
+export function planOtherHours(
+  input: { replacesTaskId?: string; taskId: string; minutes: number },
+  found: { replaced: boolean; target: boolean },
+): OtherHoursPlan {
+  const { replacesTaskId, taskId, minutes } = input;
+  if (replacesTaskId && !found.replaced) return { error: "not-found" };
+  if (minutes === 0) return { remove: replacesTaskId ?? taskId };
+  if (found.target && taskId !== replacesTaskId) return { error: "taken" };
+  if (replacesTaskId && replacesTaskId !== taskId) return { remove: replacesTaskId, save: taskId };
+  return { save: taskId };
+}
+
+/** Adds, changes, moves or removes hours not on a job, in one transaction. */
+export async function saveOtherHours(input: HoursInputRecord & { replacesTaskId?: string; activity: string; category: string }): Promise<
+  { saved: HoursEntryRecord | null } | { error: "not-found" | "taken" }
+> {
+  const { replacesTaskId, ...entry } = input;
   return db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(farmWorkEntries).where(eq(farmWorkEntries.id, id));
-    const action = hoursAction(existing ? existing.minutes : null, input.minutes);
-    const now = new Date();
-    let saved: typeof farmWorkEntries.$inferSelect | null = existing ?? null;
-    if (input.minutes === 0) {
-      if (existing) await tx.delete(farmWorkEntries).where(eq(farmWorkEntries.id, id));
-      saved = null;
-    } else if (!existing) {
-      [saved] = await tx.insert(farmWorkEntries).values({
-        id, memberId: input.memberId, memberName: input.memberName, taskId: input.taskId, taskTitle: input.taskTitle,
-        workDate: input.date, minutes: input.minutes, note: input.note,
-        activity: input.activity ?? "", category: input.category ?? "",
-        createdAt: now, updatedAt: now, updatedById: input.byId, updatedByName: input.byName,
-      }).returning();
-    } else if (action || existing.note !== input.note
-      || (input.activity !== undefined && existing.activity !== input.activity)
-      || (input.category !== undefined && existing.category !== input.category)) {
-      [saved] = await tx.update(farmWorkEntries).set({
-        memberName: input.memberName || existing.memberName, taskTitle: input.taskTitle || existing.taskTitle,
-        minutes: input.minutes, note: input.note,
-        activity: input.activity ?? existing.activity, category: input.category ?? existing.category, updatedAt: now, updatedById: input.byId, updatedByName: input.byName,
-      }).where(eq(farmWorkEntries.id, id)).returning();
-    }
-    if (action) {
-      await tx.insert(farmWorkEntryEvents).values({
-        id: randomUUID(), entryId: id, memberId: input.memberId, memberName: input.memberName || existing?.memberName || "",
-        taskId: input.taskId, taskTitle: input.taskTitle || existing?.taskTitle || "", workDate: input.date, action,
-        oldMinutes: existing ? existing.minutes : null, newMinutes: input.minutes === 0 ? null : input.minutes,
-        byId: input.byId, byName: input.byName, at: now,
-      });
-    }
-    return saved ? toEntry(saved) : null;
+    const exists = async (taskId: string) => {
+      const [row] = await tx.select({ id: farmWorkEntries.id }).from(farmWorkEntries).where(eq(farmWorkEntries.id, workEntryId(entry.memberId, taskId, entry.date)));
+      return Boolean(row);
+    };
+    const plan = planOtherHours(
+      { replacesTaskId, taskId: entry.taskId, minutes: entry.minutes },
+      { replaced: replacesTaskId ? await exists(replacesTaskId) : false, target: await exists(entry.taskId) },
+    );
+    if ("error" in plan) return { error: plan.error };
+    if (plan.remove) await writeHours(tx, { ...entry, taskId: plan.remove, taskTitle: "", minutes: 0 });
+    const saved = plan.save ? await writeHours(tx, { ...entry, taskId: plan.save }) : null;
+    return { saved };
   });
 }
 

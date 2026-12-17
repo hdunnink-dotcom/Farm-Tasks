@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   recordHours: vi.fn(),
   findWorkEntry: vi.fn(),
   listTasks: vi.fn(),
+  saveOtherHours: vi.fn(),
 }));
 
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
@@ -19,6 +20,7 @@ vi.mock("../lib/work-entries", async (importOriginal) => ({
   listHoursPeriod: state.listHoursPeriod,
   recordHours: state.recordHours,
   findWorkEntry: state.findWorkEntry,
+  saveOtherHours: state.saveOtherHours,
 }));
 
 import router from "./hours";
@@ -67,6 +69,9 @@ beforeEach(() => {
   state.findWorkEntry.mockResolvedValue(null);
   state.listTasks.mockResolvedValue([{ id: "a", group: "Orchard", location: " Apple block " }]);
   state.recordHours.mockImplementation(async (input: Record<string, unknown>) => ({ ...input, hours: Number(input.minutes) / 60, note: "", savedOn: TODAY, changed: true, changedByName: "Harnold" }));
+  state.saveOtherHours.mockImplementation(async (input: Record<string, unknown>) => ({
+    saved: { ...input, hours: Number(input.minutes) / 60, savedOn: TODAY, changed: false, changedByName: "" },
+  }));
 });
 
 describe("GET /hours", () => {
@@ -157,7 +162,7 @@ describe("PUT /hours/me/other", () => {
   it("saves hours that are not on a job, with work type, activity and note", async () => {
     const response = await request("PUT", "/hours/me/other", body);
     expect(response.status).toBe(200);
-    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({
+    expect(state.saveOtherHours).toHaveBeenCalledWith(expect.objectContaining({
       memberId: "kit", memberName: "Kit", taskId: "other-admin-general-admin", taskTitle: "Admin: General admin",
       category: "Admin", activity: "General admin", note: "Reply emails", minutes: 120, byId: "kit",
     }));
@@ -167,13 +172,13 @@ describe("PUT /hours/me/other", () => {
 
   it("uses the work type alone as the title when there is no activity", async () => {
     await request("PUT", "/hours/me/other", { date: TODAY, hours: 1, category: "Property & Grounds" });
-    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ taskId: "other-property-grounds-", taskTitle: "Property & Grounds", activity: "" }));
+    expect(state.saveOtherHours).toHaveBeenCalledWith(expect.objectContaining({ taskId: "other-property-grounds-", taskTitle: "Property & Grounds", activity: "" }));
   });
 
   it("refuses other hours with no work type, or a day too long ago for crew", async () => {
     expect((await request("PUT", "/hours/me/other", { ...body, category: " " })).status).toBe(400);
     expect((await request("PUT", "/hours/me/other", { ...body, date: daysAgo(15) })).status).toBe(400);
-    expect(state.recordHours).not.toHaveBeenCalled();
+    expect(state.saveOtherHours).not.toHaveBeenCalled();
     state.requireMember.mockResolvedValue(HARNOLD);
     expect((await request("PUT", "/hours/me/other", { ...body, date: daysAgo(15) })).status).toBe(200);
   });
@@ -181,6 +186,34 @@ describe("PUT /hours/me/other", () => {
   it("takes a note of 1000 characters, not 1001", async () => {
     expect((await request("PUT", "/hours/me/other", { ...body, note: "x".repeat(1000) })).status).toBe(200);
     expect((await request("PUT", "/hours/me/other", { ...body, note: "x".repeat(1001) })).status).toBe(400);
+  });
+
+  it("changes an entry by its own id, so a new activity moves it", async () => {
+    const response = await request("PUT", "/hours/me/other", { ...body, activity: "Planning", replacesTaskId: "other-admin-general-admin" });
+    expect(response.status).toBe(200);
+    expect(state.saveOtherHours).toHaveBeenCalledWith(expect.objectContaining({
+      memberId: "kit", replacesTaskId: "other-admin-general-admin", taskId: "other-admin-planning", taskTitle: "Admin: Planning", activity: "Planning",
+    }));
+    expect(state.recordHours).not.toHaveBeenCalled();
+  });
+
+  it("will not add over hours already saved for that work type, activity and day", async () => {
+    state.saveOtherHours.mockResolvedValue({ error: "taken" });
+    const response = await request("PUT", "/hours/me/other", body);
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "You already have hours for Admin: General admin that day. Change that line instead." });
+  });
+
+  it("says when the entry to change is gone", async () => {
+    state.saveOtherHours.mockResolvedValue({ error: "not-found" });
+    const response = await request("PUT", "/hours/me/other", { ...body, replacesTaskId: "other-admin-general-admin" });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Hours not found." });
+  });
+
+  it("only changes hours that are not on a job this way", async () => {
+    expect((await request("PUT", "/hours/me/other", { ...body, replacesTaskId: "a" })).status).toBe(400);
+    expect(state.saveOtherHours).not.toHaveBeenCalled();
   });
 });
 
@@ -194,8 +227,8 @@ describe("Harnold correcting hours not on a job", () => {
     const response = await request("PUT", "/hours/kit/other-admin-general-admin", { date: daysAgo(1), hours: 3 });
     expect(response.status).toBe(200);
     expect(state.findTask).not.toHaveBeenCalled();
-    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({
-      memberId: "kit", memberName: "Kit", taskId: "other-admin-general-admin", taskTitle: "Admin: General admin",
+    expect(state.saveOtherHours).toHaveBeenCalledWith(expect.objectContaining({
+      memberId: "kit", memberName: "Kit", replacesTaskId: "other-admin-general-admin", taskId: "other-admin-general-admin", taskTitle: "Admin: General admin",
       category: "Admin", activity: "General admin", note: "Reply emails", minutes: 180, byId: "harnold",
     }));
   });
@@ -205,6 +238,31 @@ describe("Harnold correcting hours not on a job", () => {
     const response = await request("PUT", "/hours/kit/other-admin-general-admin", { date: daysAgo(1), hours: 3 });
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "Hours not found." });
+  });
+
+  it("moves someone's other hours to the new activity, so their own later changes find it", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.findWorkEntry.mockResolvedValue({
+      memberId: "kit", memberName: "Kit", taskId: "other-admin-general-admin", taskTitle: "Admin: General admin", date: daysAgo(1),
+      hours: 2, note: "", activity: "General admin", category: "Admin", savedOn: daysAgo(1), changed: false, changedByName: "",
+    });
+    const response = await request("PUT", "/hours/kit/other-admin-general-admin", { date: daysAgo(1), hours: 2, activity: "Mowing" });
+    expect(response.status).toBe(200);
+    expect(state.saveOtherHours).toHaveBeenCalledWith(expect.objectContaining({
+      memberId: "kit", replacesTaskId: "other-admin-general-admin", taskId: "other-admin-mowing", taskTitle: "Admin: Mowing", activity: "Mowing",
+    }));
+  });
+
+  it("says when Harnold's new activity is already on that day", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.findWorkEntry.mockResolvedValue({
+      memberId: "kit", memberName: "Kit", taskId: "other-admin-general-admin", taskTitle: "Admin: General admin", date: daysAgo(1),
+      hours: 2, note: "", activity: "General admin", category: "Admin", savedOn: daysAgo(1), changed: false, changedByName: "",
+    });
+    state.saveOtherHours.mockResolvedValue({ error: "taken" });
+    const response = await request("PUT", "/hours/kit/other-admin-general-admin", { date: daysAgo(1), hours: 2, activity: "Mowing" });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "Kit already has hours for Admin: Mowing that day. Change that line instead." });
   });
 
   it("passes a new activity when Harnold sends one", async () => {

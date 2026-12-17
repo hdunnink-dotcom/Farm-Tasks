@@ -3,7 +3,7 @@ import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMem
 import { aucklandDate } from "@workspace/planner-rules";
 import { isMaster, requireMember } from "../lib/farm-access";
 import { findSheetTask, listSheetTasks } from "../lib/farm-sheet";
-import { checkHours, findWorkEntry, isOtherHoursId, listHoursPeriod, otherHoursId, recordHours, workedHoursReply } from "../lib/work-entries";
+import { checkHours, findWorkEntry, isOtherHoursId, listHoursPeriod, otherHoursId, recordHours, saveOtherHours, workedHoursReply } from "../lib/work-entries";
 
 const router: IRouter = Router();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -13,6 +13,13 @@ const MAX_DAYS = 62;
 function daysBetween(from: string, to: string): number {
   return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
 }
+
+/** A work type and activity make the title of hours not on a job. */
+function otherHoursTitle(category: string, activity: string): string {
+  return activity ? `${category}: ${activity}` : category;
+}
+
+const TAKEN = (title: string, who = "You already have") => `${who} hours for ${title} that day. Change that line instead.`;
 
 type JobDetails = Map<string, { category: string; location: string }>;
 
@@ -54,26 +61,36 @@ router.get("/hours", async (req, res): Promise<void> => {
   }
 });
 
-/** My hours that are not on a job: a work type, an activity and a note. Harnold may save any day. */
+/**
+ * My hours that are not on a job: a work type, an activity and a note. Harnold may save any day.
+ * A change names the entry it changes (replacesTaskId), so a new activity moves it.
+ */
 router.put("/hours/me/other", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member) return;
   const body = SetMyOtherHoursBody.safeParse(req.body);
   const category = body.success ? body.data.category.trim() : "";
   if (!body.success || !category) { res.status(400).json({ error: "Send a day, the hours and a work type." }); return; }
+  const replacesTaskId = body.data.replacesTaskId || undefined;
+  if (replacesTaskId && !isOtherHoursId(replacesTaskId)) { res.status(400).json({ error: "Only hours not on a job can be changed here." }); return; }
   const checked = checkHours(body.data, aucklandDate(new Date()), { anyDay: isMaster(member) });
   if ("error" in checked) { res.status(400).json({ error: checked.error }); return; }
   const activity = body.data.activity?.trim() ?? "";
   const taskId = otherHoursId(category, activity);
-  const taskTitle = activity ? `${category}: ${activity}` : category;
+  const taskTitle = otherHoursTitle(category, activity);
   const note = body.data.note?.trim() ?? "";
   try {
-    const saved = await recordHours({
-      memberId: member.clerkId, memberName: member.displayName, taskId, taskTitle, date: body.data.date, minutes: checked.minutes,
+    const result = await saveOtherHours({
+      memberId: member.clerkId, memberName: member.displayName, replacesTaskId, taskId, taskTitle, date: body.data.date, minutes: checked.minutes,
       note, activity, category, byId: member.clerkId, byName: member.displayName,
     });
-    const reply = workedHoursReply(saved, member.clerkId, member.displayName, body.data.date);
-    res.json(SetMyOtherHoursResponse.parse({ ...reply, taskId, taskTitle, note: saved?.note ?? note, category, location: "", activity }));
+    if ("error" in result) {
+      if (result.error === "taken") res.status(409).json({ error: TAKEN(taskTitle) });
+      else res.status(404).json({ error: "Hours not found." });
+      return;
+    }
+    const reply = workedHoursReply(result.saved, member.clerkId, member.displayName, body.data.date);
+    res.json(SetMyOtherHoursResponse.parse({ ...reply, taskId, taskTitle, note: result.saved?.note ?? note, category, location: "", activity }));
   } catch (error) {
     req.log.error({ err: error }, "Could not save other hours");
     res.status(502).json({ error: "Could not save the hours." });
@@ -94,12 +111,22 @@ router.put("/hours/:memberId/:taskId", async (req, res): Promise<void> => {
     if (isOtherHoursId(taskId)) {
       const entry = await findWorkEntry(memberId, taskId, body.data.date);
       if (!entry) { res.status(404).json({ error: "Hours not found." }); return; }
-      const saved = await recordHours({
-        memberId, memberName: entry.memberName, taskId, taskTitle: entry.taskTitle, date: body.data.date, minutes: checked.minutes,
-        note: body.data.note?.trim() ?? entry.note, activity: body.data.activity?.trim() ?? entry.activity, category: entry.category,
+      // A new activity moves the entry to the id it gives, so the person's own changes still find it.
+      const activity = body.data.activity?.trim() ?? entry.activity;
+      const changed = activity !== entry.activity;
+      const result = await saveOtherHours({
+        memberId, memberName: entry.memberName, replacesTaskId: taskId,
+        taskId: changed ? otherHoursId(entry.category, activity) : taskId,
+        taskTitle: changed ? otherHoursTitle(entry.category, activity) : entry.taskTitle,
+        date: body.data.date, minutes: checked.minutes, note: body.data.note?.trim() ?? entry.note, activity, category: entry.category,
         byId: member.clerkId, byName: member.displayName,
       });
-      res.json(SetMemberTaskHoursResponse.parse(workedHoursReply(saved, memberId, entry.memberName, body.data.date)));
+      if ("error" in result) {
+        if (result.error === "taken") res.status(409).json({ error: TAKEN(otherHoursTitle(entry.category, activity), `${entry.memberName} already has`) });
+        else res.status(404).json({ error: "Hours not found." });
+        return;
+      }
+      res.json(SetMemberTaskHoursResponse.parse(workedHoursReply(result.saved, memberId, entry.memberName, body.data.date)));
       return;
     }
     const task = await findSheetTask(taskId);

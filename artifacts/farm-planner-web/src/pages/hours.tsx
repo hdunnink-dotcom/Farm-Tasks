@@ -78,11 +78,8 @@ export default function HoursPage() {
       if (isHarnold) {
         await setMemberTaskHours(entry.memberId, entry.taskId, { date: entry.date, hours, activity, note });
       } else if (isOther(entry)) {
-        await setMyOtherHours({ date: entry.date, hours, category: entry.category, activity, note });
-        // The id holds the activity, so a new activity is a new entry: take the old one away.
-        if (hours > 0 && activity !== entry.activity) {
-          await setMyOtherHours({ date: entry.date, hours: 0, category: entry.category, activity: entry.activity });
-        }
+        // Names the entry it changes; the server moves it when the activity is new.
+        await setMyOtherHours({ date: entry.date, hours, category: entry.category, activity, note, replacesTaskId: entry.taskId });
       } else {
         await setMyTaskHours(entry.taskId, { date: entry.date, hours, activity, note });
       }

@@ -914,6 +914,11 @@ export interface OtherHoursInput {
   activity?: string;
   /** @maxLength 1000 */
   note?: string;
+  /**
+     * The entry being changed (an other- id). Saving with a new work type or activity moves it; 0 hours removes it.
+     * @maxLength 120
+     */
+  replacesTaskId?: string;
 }
 
 export interface HoursInput {

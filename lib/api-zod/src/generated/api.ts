@@ -978,6 +978,8 @@ export const setMyOtherHoursBodyActivityMax = 60;
 
 export const setMyOtherHoursBodyNoteMax = 1000;
 
+export const setMyOtherHoursBodyReplacesTaskIdMax = 120;
+
 
 
 export const SetMyOtherHoursBody = zod.object({
@@ -985,7 +987,8 @@ export const SetMyOtherHoursBody = zod.object({
   "hours": zod.number().describe('0.25 to 16 in quarter steps. 0 removes the entry.'),
   "category": zod.string().min(1).max(setMyOtherHoursBodyCategoryMax).describe('The work type.'),
   "activity": zod.string().max(setMyOtherHoursBodyActivityMax).optional(),
-  "note": zod.string().max(setMyOtherHoursBodyNoteMax).optional()
+  "note": zod.string().max(setMyOtherHoursBodyNoteMax).optional(),
+  "replacesTaskId": zod.string().max(setMyOtherHoursBodyReplacesTaskIdMax).optional().describe('The entry being changed (an other- id). Saving with a new work type or activity moves it; 0 hours removes it.')
 })
 
 export const SetMyOtherHoursResponse = zod.object({

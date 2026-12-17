@@ -1841,6 +1841,7 @@ components:
         category: { type: string, minLength: 1, maxLength: 60, description: The work type. }
         activity: { type: string, maxLength: 60 }
         note: { type: string, maxLength: 1000 }
+        replacesTaskId: { type: string, maxLength: 120, description: "The entry being changed (an other- id). Saving with a new work type or activity moves it; 0 hours removes it." }
       required: [date, hours, category]
     HoursInput:
       type: object
