@@ -88,7 +88,7 @@ export default function TasksPage() {
   const sprayProducts = useSpraySetup(Boolean(accountScope) && member?.role === 'master').data?.products;
   const offline = useOfflineFieldbook(true, accountScope, Boolean(isLoaded && isSignedIn && userId));
   const myPin = (usePins(Boolean(accountScope)).data ?? []).find((pin) => pin.memberId === accountScope);
-  const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today: aucklandDate(new Date()), saveTask: offline.saveTask, myPin, tasks: offline.tasks, isHarnold: member?.role === 'master' });
+  const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today: aucklandDate(new Date()), saveTask: offline.saveTask, myPin, tasks: offline.tasks, isHarnold: member?.role === 'master', workDays: member?.workDays });
   const [location, setLocation] = useLocation();
   const routeSearch = useSearch();
   const handledHandoff = useRef('');

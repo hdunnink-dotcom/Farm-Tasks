@@ -138,6 +138,9 @@ function normalizeScheduledDates(value: unknown, calendarStart: unknown): string
 
 const recurrenceValues = new Set(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']);
 
+/** A task save, with the skip reason and Partly done parts the server reads. */
+export type TaskSave = TaskInput & { skipReason?: string; partlyDone?: { day: string; carryOn: string; note?: string } };
+
 function normalizeQueuedTaskInput(value: unknown): { data?: TaskInput; repairedRecurrence: boolean; repairedSchedule: boolean } {
   if (!value || typeof value !== 'object') return { data: undefined, repairedRecurrence: false, repairedSchedule: false };
   const input = { ...(value as Record<string, unknown>) };
@@ -1068,13 +1071,14 @@ export function useOfflineFieldbook(
     queryClient.setQueryData(queryKey, { tasks: next.tasks.filter((task) => includeDone || !task.done), source: 'Local fieldbook' });
   }, [includeDone, queryClient, queryKey]);
 
-  const saveTask = useCallback(async (task: FarmTask | undefined, data: TaskInput & { skipReason?: string }) => {
+  const saveTask = useCallback(async (task: FarmTask | undefined, data: TaskSave) => {
     if (!hasVerifiedScope) throw new Error('Account identity has not been verified.');
     data = normalizeAssignmentInput(normalizeQueuedTaskInput(data).data ?? data);
     const mutationId = operationId();
     const syncState = online ? 'online' : 'offline';
     if (task) {
-      const { skipReason, ...fields } = data;
+      // Partly done goes to the server, which works out the new days; the job here keeps its days until the server answers.
+      const { skipReason, partlyDone: _partlyDone, ...fields } = data;
       const skipped = skipReason?.trim() ? { skippedReason: skipReason.trim() } : {};
       const next = { ...task, ...fields, ...skipped, updatedAt: new Date().toISOString() };
       showLocally((tasks) => tasks.map((item) => item.id === task.id ? next : item));

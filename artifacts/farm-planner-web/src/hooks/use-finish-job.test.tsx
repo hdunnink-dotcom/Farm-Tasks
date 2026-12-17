@@ -184,4 +184,44 @@ describe('useFinishJob', () => {
       expect(screen.getByRole('button', { name: 'Skip job' })).toBeTruthy();
     });
   });
+
+  describe('Partly done', () => {
+    // Thu 17 Dec. Kit works Tue to Thu, so the next working day is Tue 22 Dec.
+    it('saves the hours, keeps the job open and carries it on to the next working day', async () => {
+      vi.mocked(toast).mockClear();
+      const saveTask = vi.fn(async (task: FarmTask) => task);
+      const onFinished = vi.fn();
+      render(<Harness saveTask={saveTask} onFinished={onFinished} workDays={[2, 3, 4]} />);
+      act(() => api.done(job));
+      fireEvent.change(screen.getByLabelText('Hours you worked'), { target: { value: '2' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Partly done' }));
+      fireEvent.change(screen.getByLabelText("What's left?"), { target: { value: 'East side' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Next working day: Tue 22 Dec' }));
+      await waitFor(() => expect(saveTask).toHaveBeenCalledWith(job, { task: 'Fix the trough', partlyDone: { day: '2026-12-17', carryOn: '2026-12-22', note: 'East side' } }));
+      expect(pendingHours('me')).toEqual([expect.objectContaining({ taskId: 'a', date: '2026-12-17', hours: 2 })]);
+      expect(onFinished).not.toHaveBeenCalled();
+      await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Saved. Harnold will check it.' }));
+    });
+
+    it('says Saved for Harnold and uses the farm days when none are given', async () => {
+      vi.mocked(toast).mockClear();
+      const saveTask = vi.fn(async (task: FarmTask) => task);
+      render(<Harness saveTask={saveTask} isHarnold />);
+      act(() => api.done(job));
+      fireEvent.click(screen.getByRole('button', { name: 'Partly done' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next working day: Tue 22 Dec' }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Saved.' }));
+    });
+
+    it('asks the hours again if they close the carry on sheet, and saves nothing', () => {
+      const saveTask = vi.fn(async (task: FarmTask) => task);
+      render(<Harness saveTask={saveTask} />);
+      act(() => api.done(job));
+      fireEvent.change(screen.getByLabelText('Hours you worked'), { target: { value: '2' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Partly done' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(saveTask).not.toHaveBeenCalled();
+      expect(pendingHours('me')).toEqual([]);
+    });
+  });
 });

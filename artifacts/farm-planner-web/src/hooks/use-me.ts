@@ -9,6 +9,8 @@ export interface MeResponse {
   role: string;
   isManager: boolean;
   isHarnold: boolean;
+  workDays?: number[];
+  oddJobs?: boolean;
 }
 
 export function apiErrorStatus(error: unknown): number | null {

@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { useStock as postStockUsed, type FarmTask, type TaskInput } from '@workspace/api-client-react';
-import { HoursSheet, SkipSheet } from '@/components/plan/finish-sheets';
+import type { TaskSave } from '@/lib/offline-fieldbook';
+import { useStock as postStockUsed, type FarmTask } from '@workspace/api-client-react';
+import { HoursSheet, PartlyDoneSheet, SkipSheet, type StockUsed } from '@/components/plan/finish-sheets';
 import { SpraySkipSheet } from '@/components/plan/spray-skip-sheet';
 import { usePlaces } from '@/hooks/use-places';
 import { useSpraySetup } from '@/hooks/use-spray-setup';
 import { useSprayPlan } from '@/hooks/use-spray-plan';
 import { EMPTY_SPRAY_SETUP } from '@/lib/spray-mix';
 import { daysBetween, isSprayJob, shiftDates, withOwnJobs } from '@/lib/spray-plan';
-import { taskDays } from '@workspace/planner-rules';
+import { DEFAULT_WORK_DAYS, partlyDoneChoice, taskDays } from '@workspace/planner-rules';
 import { useHours } from '@/hooks/use-hours';
 import { useSprayRecords } from '@/hooks/use-spray-records';
 import { STOCK_QUERY_KEY, useStock } from '@/hooks/use-stock';
@@ -19,23 +20,27 @@ import { forgetStart } from '@/lib/job-start';
 import { startDayForHours, suggestedHoursFor } from '@/lib/my-hours';
 
 type Finishing = { task: FarmTask; mode: 'done' | 'hours'; suggested: number | null };
+type Partly = { task: FarmTask; hours: number | null; date: string; stockUsed: StockUsed[] };
 
 /** Done with hours, Add my hours and Skip job, shared by Home and Plan. */
-export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, onFinished, tasks = [], isHarnold = false }: {
+export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, onFinished, tasks = [], isHarnold = false, workDays }: {
   scope: string | null;
   online: boolean;
   refresh: () => unknown;
   today: string;
-  saveTask: (task: FarmTask, input: TaskInput & { skipReason?: string }) => Promise<unknown>;
+  saveTask: (task: FarmTask, input: TaskSave) => Promise<unknown>;
   myPin?: { taskId: string; pinnedAt: string };
   onFinished?: (task: FarmTask) => void;
   /** The job list, for the spray overview when a spray is skipped. */
   tasks?: FarmTask[];
   /** Harnold's moves need no check; crew moves go to him. */
   isHarnold?: boolean;
+  /** My work days, for "Next working day" on Partly done. */
+  workDays?: number[];
 }) {
   const [finishing, setFinishing] = useState<Finishing | null>(null);
   const [skipping, setSkipping] = useState<FarmTask | null>(null);
+  const [partly, setPartly] = useState<Partly | null>(null);
   const [sprayMoving, setSprayMoving] = useState<FarmTask | null>(null);
   const setup = useSpraySetup(Boolean(scope)).data ?? EMPTY_SPRAY_SETUP;
   const places = usePlaces(Boolean(scope)).data ?? [];
@@ -67,6 +72,23 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
       toast({ title: failures ? `Could not move ${failures} ${failures === 1 ? 'spray' : 'sprays'}.` : !isHarnold ? 'Sent. Harnold will check the move.' : moves.length > 1 ? `Moved ${moves.length} sprays.` : 'Spray moved.' });
     });
   };
+  const postStock = (taskId: string, stockUsed: StockUsed[]) => {
+    if (!stockUsed.length) return;
+    postStockUsed({ taskId, items: stockUsed }).then(
+      () => { void queryClient.invalidateQueries({ queryKey: STOCK_QUERY_KEY }); },
+      () => toast({ title: 'Could not save the stock used. Tell Harnold.' }),
+    );
+  };
+  /** Partly done: my hours and stock as for Done, the job stays open and carries on. */
+  const savePartly = ({ task, hours: worked, date, stockUsed }: Partly, carryOn: string, note: string) => {
+    if (worked !== null) hours.record({ taskId: task.id, date, hours: worked });
+    postStock(task.id, stockUsed);
+    forgetStart(task.id);
+    void saveTask(task, { task: task.task, partlyDone: { day: date, carryOn, note } }).then(
+      () => toast({ title: isHarnold ? 'Saved.' : 'Saved. Harnold will check it.' }),
+      failed('Could not save the job.'),
+    );
+  };
   /** "Record input" on a done spray job with no record yet. */
   const recordInput = (task: FarmTask) => setRecording({ task, date: today });
 
@@ -89,13 +111,25 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
             forgetStart(task.id);
             onFinished?.(task);
             if ((task.mix?.length ?? 0) > 0) setRecording({ task, date });
-            if (stockUsed.length) {
-              postStockUsed({ taskId: task.id, items: stockUsed }).then(
-                () => { void queryClient.invalidateQueries({ queryKey: STOCK_QUERY_KEY }); },
-                () => toast({ title: 'Could not save the stock used. Tell Harnold.' }),
-              );
-            }
+            postStock(task.id, stockUsed);
             void saveTask(task, { task: task.task, done: true }).then(() => toast({ title: 'Done.' }), failed('Could not mark the job done.'));
+          }}
+          onPartly={(worked, date, stockUsed) => {
+            setPartly({ task: finishing.task, hours: worked, date, stockUsed });
+            setFinishing(null);
+          }}
+        />
+      )}
+      {partly && (
+        <PartlyDoneSheet
+          task={partly.task}
+          today={today}
+          choice={partlyDoneChoice(partly.task, today, workDays?.length ? workDays : DEFAULT_WORK_DAYS)}
+          onClose={() => setPartly(null)}
+          onSave={({ carryOn, note }) => {
+            const current = partly;
+            setPartly(null);
+            savePartly(current, carryOn, note);
           }}
         />
       )}

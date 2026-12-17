@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { FarmTask, StockItem } from '@workspace/api-client-react';
-import type { SprayUnit } from '@workspace/planner-rules';
+import type { PartlyDoneChoice, SprayUnit } from '@workspace/planner-rules';
 import { Minus, Plus, X } from 'lucide-react';
 import { hoursDayChoices } from '@/lib/my-hours';
 
@@ -41,7 +41,7 @@ export type StockUsed = { productId: string; amount: number; unit: SprayUnit };
 type StockRow = { key: number; productId: string; amount: string; unit: SprayUnit };
 const STOCK_UNITS: SprayUnit[] = ['L', 'mL', 'kg', 'g'];
 
-export function HoursSheet({ task, mode, suggested, today, day, stock = [], onSave, onClose }: {
+export function HoursSheet({ task, mode, suggested, today, day, stock = [], onSave, onPartly, onClose }: {
   task: FarmTask;
   mode: 'done' | 'hours';
   suggested: number | null;
@@ -51,6 +51,8 @@ export function HoursSheet({ task, mode, suggested, today, day, stock = [], onSa
   /** Products the crew can say they used on a ground job. */
   stock?: StockItem[];
   onSave: (hours: number | null, date: string, stockUsed: StockUsed[]) => void;
+  /** Some of the job is done: save the hours and keep the job open. */
+  onPartly?: (hours: number | null, date: string, stockUsed: StockUsed[]) => void;
   onClose: () => void;
 }) {
   const [date, setDate] = useState(day);
@@ -68,15 +70,15 @@ export function HoursSheet({ task, mode, suggested, today, day, stock = [], onSa
     setText(String(Math.min(16, Math.max(0.25, Math.round((current + by) * 4) / 4))));
     setProblem('');
   };
-  const save = () => {
+  const save = (send: (hours: number | null, date: string, stockUsed: StockUsed[]) => void = onSave) => {
     if (!text.trim()) {
-      if (mode === 'done') { onSave(null, date, used()); return; }
+      if (mode === 'done') { send(null, date, used()); return; }
       setProblem('Put in the hours you worked.');
       return;
     }
     const hours = Number(text);
     if (!validHours(hours)) { setProblem('Hours must be a quarter hour to 16 hours, in quarter hours.'); return; }
-    onSave(hours, date, used());
+    send(hours, date, used());
   };
   const doneMode = mode === 'done';
   return (
@@ -138,7 +140,72 @@ export function HoursSheet({ task, mode, suggested, today, day, stock = [], onSa
       {problem && <p role="alert" className="mb-2 rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">{problem}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onClose} className={`${button} border border-[hsl(var(--border))]`}>Cancel</button>
-        <button type="button" onClick={save} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>{doneMode ? 'Done' : 'Save hours'}</button>
+        {doneMode && onPartly && <button type="button" onClick={() => save(onPartly)} className={`${button} border border-[hsl(var(--primary))] text-[hsl(var(--primary))]`}>Partly done</button>}
+        <button type="button" onClick={() => save()} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>{doneMode ? 'Done' : 'Save hours'}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Tue 22 Dec" for a YYYY-MM-DD key. */
+export function shortDay(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return `${DAY_NAMES[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]} ${day} ${MONTH_NAMES[month - 1]}`;
+}
+
+/** After Partly done: what is left, and the day to carry on. Harnold checks crew carry-ons. */
+export function PartlyDoneSheet({ task, today, choice, onSave, onClose }: {
+  task: FarmTask;
+  today: string;
+  choice: PartlyDoneChoice;
+  onSave: (input: { carryOn: string; note: string }) => void;
+  onClose: () => void;
+}) {
+  const [note, setNote] = useState('');
+  const [picked, setPicked] = useState('');
+  const [problem, setProblem] = useState('');
+  const send = (carryOn: string) => onSave({ carryOn, note: note.trim() });
+  const doBy = task.doBy?.trim() || undefined;
+  const blocked = 'blocked' in choice ? choice.blocked : null;
+  const pick = () => {
+    if (!picked) { setProblem('Pick the day to carry on.'); return; }
+    send(picked);
+  };
+  return (
+    <Sheet label={`Partly done ${task.task}`} eyebrow="Partly done" title={task.task} onClose={onClose}>
+      <label htmlFor="sheet-whats-left" className="mb-1 block text-sm font-semibold">What's left?</label>
+      <textarea
+        id="sheet-whats-left"
+        value={note}
+        maxLength={500}
+        rows={3}
+        onChange={(event) => setNote(event.target.value)}
+        className="mb-3 w-full rounded-lg border border-[hsl(var(--border))] bg-transparent p-2 text-base"
+      />
+      {blocked && <p className="mb-3 rounded-lg bg-[hsl(var(--muted))] p-2 text-sm">{blocked}</p>}
+      {'none' in choice && <p className="mb-3 rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">No working day before the do by date. Pick a day or leave it for Harnold.</p>}
+      <div className="flex flex-col gap-2">
+        {'next' in choice && <button type="button" onClick={() => send(choice.next)} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>Next working day: {shortDay(choice.next)}</button>}
+        {'planned' in choice && <button type="button" onClick={() => send(choice.planned)} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>Carry on {shortDay(choice.planned)} (already planned)</button>}
+        {!blocked && (
+          <div className="flex items-center gap-2">
+            <label htmlFor="sheet-carry-on" className="sr-only">Carry on day</label>
+            <input
+              id="sheet-carry-on"
+              type="date"
+              min={today}
+              max={doBy}
+              value={picked}
+              onChange={(event) => { setPicked(event.target.value); setProblem(''); }}
+              className="min-h-11 flex-1 rounded-lg border border-[hsl(var(--border))] bg-transparent px-3 text-base"
+            />
+            <button type="button" onClick={pick} className={`${button} border border-[hsl(var(--border))]`}>Pick a day</button>
+          </div>
+        )}
+        {problem && <p role="alert" className="rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">{problem}</p>}
+        <button type="button" onClick={() => send('')} className={`${button} border border-[hsl(var(--border))]`}>Leave it for Harnold</button>
       </div>
     </Sheet>
   );

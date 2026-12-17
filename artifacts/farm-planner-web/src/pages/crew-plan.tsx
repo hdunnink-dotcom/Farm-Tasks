@@ -511,7 +511,7 @@ export default function CrewPlanPage() {
   
   const { tasks, saveTask, removeTask, online, syncing, retrying, pendingCount, failedMutations, conflicts, resolveConflict, retryMutation, discardMutation, syncNow, ensureTaskSynced, readyForScope, sourceUrl } = useOfflineFieldbook(true, me?.clerkId ?? null);
   const myPin = (usePins(Boolean(me)).data ?? []).find((pin) => pin.memberId === me?.clerkId);
-  const finish = useFinishJob({ scope: me?.clerkId ?? null, online, refresh: syncNow, today: aucklandDate(new Date()), saveTask, myPin, tasks, isHarnold: me?.isHarnold === true });
+  const finish = useFinishJob({ scope: me?.clerkId ?? null, online, refresh: syncNow, today: aucklandDate(new Date()), saveTask, myPin, tasks, isHarnold: me?.isHarnold === true, workDays: me?.workDays });
   // Marking a job done on the board asks for the hours first.
   const saveTaskAsking = askHoursOnDone(saveTask, finish.done);
   const plannerSyncStatus = {
