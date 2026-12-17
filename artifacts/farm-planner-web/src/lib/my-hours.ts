@@ -13,3 +13,21 @@ export function canAddMyHours(task: FarmTask, memberId: string): boolean {
   const onJob = (task.assigneeIds ?? []).includes(memberId) || task.assigneeId === memberId || task.submittedById === memberId;
   return onJob && !(task.workedHours ?? []).some((entry) => entry.memberId === memberId);
 }
+
+/**
+ * Wraps a page's save so a plain "mark done" (a tick or a menu item) opens the
+ * hours sheet first; the sheet then saves the job. Every other change saves as before.
+ */
+export function askHoursOnDone<T extends FarmTask | undefined, I extends { task: string; done?: boolean }, R>(
+  save: (task: T, input: I) => Promise<R>,
+  ask: (task: FarmTask) => void,
+): (task: T, input: I) => Promise<R> {
+  return (task, input) => {
+    const plainDone = input.done === true && Object.keys(input).every((key) => key === 'task' || key === 'done');
+    if (task && !task.done && plainDone) {
+      ask(task);
+      return Promise.resolve(task as unknown as R);
+    }
+    return save(task, input);
+  };
+}

@@ -7,6 +7,7 @@ const tasks = [
   testJob('a', { scheduledDates: ['2026-12-17'] }),
   testJob('b', { scheduledDates: ['2026-12-17', '2026-12-18'] }),
   testJob('c', { scheduledDates: ['2026-12-17'], done: true }),
+  testJob('s', { scheduledDates: ['2026-12-17'], done: true, skippedReason: 'Not needed' } as never),
   testJob('r', { scheduledDates: ['2026-12-17'], reviewStatus: 'rejected' } as never),
   testJob('j', { scheduledDates: ['2027-01-05'] }),
 ];

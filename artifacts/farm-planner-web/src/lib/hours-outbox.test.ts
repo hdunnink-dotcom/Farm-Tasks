@@ -52,4 +52,13 @@ describe('hours outbox', () => {
     expect(pendingHours('kit')).toEqual([]);
     expect(result.dropped[0].message).toBe('You can only record hours on your own jobs.');
   });
+
+  it('keeps the hours on errors worth trying again', async () => {
+    for (const status of [401, 408, 429]) {
+      queueHours('kit', { taskId: 'a', date: '2026-12-17', hours: 2 });
+      const result = await flushHours('kit', vi.fn().mockRejectedValue(refused(status, 'Try again')));
+      expect(pendingHours('kit')).toHaveLength(1);
+      expect(result.dropped).toEqual([]);
+    }
+  });
 });

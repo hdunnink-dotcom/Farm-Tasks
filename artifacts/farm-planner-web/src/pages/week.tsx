@@ -6,6 +6,10 @@ import { type FarmTask } from '@workspace/api-client-react';
 import { ErrorState, PageHeader, PlannerShell, RetryPendingChangesButton, SourcePill, SyncNotice, TaskDetailsDialog } from '@/components/farm-planner';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
+import { useFinishJob } from '@/hooks/use-finish-job';
+import { usePins } from '@/hooks/use-pins';
+import { askHoursOnDone } from '@/lib/my-hours';
+import { aucklandDate } from '@workspace/planner-rules';
 import { getTaskWeekGroups, sortWeekTasks, ALL_GROUPS_IN_ORDER, type WeekGroup } from '@/lib/week-logic';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
@@ -27,6 +31,9 @@ export default function WeekPage() {
   const accountScope = member?.clerkId === activeIdentity ? member.clerkId : null;
   const places = usePlaces(Boolean(accountScope)).data ?? [];
   const offline = useOfflineFieldbook(true, accountScope);
+  const myPin = (usePins(Boolean(accountScope)).data ?? []).find((pin) => pin.memberId === accountScope);
+  const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today: aucklandDate(new Date()), saveTask: offline.saveTask, myPin });
+  const saveAsking = askHoursOnDone(offline.saveTask, finish.done);
   
   const [selectedWeekStart, setSelectedWeekStart] = useState<Date>(startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [detailTask, setDetailTask] = useState<FarmTask | undefined>();
@@ -197,7 +204,7 @@ export default function WeekPage() {
               <WeekSection 
                 title="Overdue" 
                 tasks={weekTasksByGroup['Overdue']} 
-                onToggle={(task, done) => offline.saveTask(task, { task: task.task, done })}
+                onToggle={(task, done) => saveAsking(task, { task: task.task, done })}
                 onClick={(task) => setDetailTask(task)}
                 pinNumbers={pinNumbers}
                 onLocate={locateOnMap}
@@ -214,7 +221,7 @@ export default function WeekPage() {
                     key={day}
                     title={day}
                     tasks={tasks}
-                    onToggle={(task, done) => offline.saveTask(task, { task: task.task, done })}
+                    onToggle={(task, done) => saveAsking(task, { task: task.task, done })}
                     onClick={(task) => setDetailTask(task)}
                     pinNumbers={pinNumbers}
                     onLocate={locateOnMap}
@@ -227,7 +234,7 @@ export default function WeekPage() {
               <WeekSection 
                 title="Unscheduled" 
                 tasks={weekTasksByGroup['Unscheduled']} 
-                onToggle={(task, done) => offline.saveTask(task, { task: task.task, done })}
+                onToggle={(task, done) => saveAsking(task, { task: task.task, done })}
                 onClick={(task) => setDetailTask(task)}
                 pinNumbers={pinNumbers}
                 onLocate={locateOnMap}
@@ -242,6 +249,7 @@ export default function WeekPage() {
         workerLabel={selectedWorkerLabel}
       />
       <TaskDetailsDialog task={accountScope ? detailTask : undefined} places={places} onClose={() => setDetailTask(undefined)} />
+      {finish.sheets}
     </PlannerShell>
   );
 }

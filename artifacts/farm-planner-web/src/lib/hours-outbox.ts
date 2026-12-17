@@ -58,6 +58,8 @@ export async function flushHours(
       const status = statusOf(error);
       const message = error instanceof Error ? error.message : 'The hours were not saved.';
       if (status === 404 && now - entry.queuedAt < WAIT_FOR_JOB_MS) continue;
+      // Sign-in renewing, a slow link or a busy server: try again later.
+      if (status === 401 || status === 408 || status === 429) continue;
       if (status !== null && status >= 400 && status < 500) {
         finish();
         dropped.push({ taskId: entry.taskId, message });

@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testJob } from '@/components/plan/plan-test-data';
-import { canAddMyHours, suggestedHoursFor } from './my-hours';
+import { askHoursOnDone, canAddMyHours, suggestedHoursFor } from './my-hours';
 import { rememberStart } from './job-start';
 
 afterEach(() => localStorage.clear());
@@ -40,5 +40,30 @@ describe('canAddMyHours', () => {
     expect(canAddMyHours(done({ skippedReason: 'Rained out' }), 'me')).toBe(false);
     expect(canAddMyHours(done({ assigneeIds: ['other'], assigneeId: 'other' }), 'me')).toBe(false);
     expect(canAddMyHours(done({ workedHours: [{ memberId: 'me', memberName: 'Kit', date: '2026-12-17', hours: 1 }] }), 'me')).toBe(false);
+  });
+});
+
+describe('askHoursOnDone', () => {
+  it('opens the hours sheet instead of saving a plain Done', async () => {
+    const save = vi.fn(async (task: unknown) => task);
+    const ask = vi.fn();
+    const job = testJob('a');
+    const wrapped = askHoursOnDone(save, ask);
+    await expect(wrapped(job, { task: job.task, done: true })).resolves.toBe(job);
+    expect(ask).toHaveBeenCalledWith(job);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('saves every other change as before', async () => {
+    const save = vi.fn(async (task: unknown) => task);
+    const ask = vi.fn();
+    const job = testJob('a');
+    const wrapped = askHoursOnDone(save, ask);
+    await wrapped(job, { task: job.task, done: false });
+    await wrapped(job, { task: job.task, done: true, urgency: 'High' });
+    await wrapped(undefined, { task: 'New', done: true });
+    await wrapped(testJob('b', { done: true }), { task: 'b', done: true });
+    expect(ask).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(4);
   });
 });

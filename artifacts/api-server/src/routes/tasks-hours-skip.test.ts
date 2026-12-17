@@ -275,6 +275,16 @@ describe("skipping a job", () => {
     expect(state.updateTask).toHaveBeenCalledWith("a", expect.objectContaining({ skippedReason: "Not this year", skipCheckedAt: expect.any(String) }), undefined);
   });
 
+  it("makes the next copy of a skipped repeating job open and not skipped", async () => {
+    state.tasks[0] = { ...state.tasks[0], recurrence: "weekly", repeatWeekly: true };
+    state.createTask.mockImplementation(async (input: Record<string, unknown>) => input);
+    const response = await request("PATCH", "/tasks/a", { task: "Job a", done: true, skipReason: "Did it Friday" });
+    expect(response.status).toBe(200);
+    expect(state.createTask).toHaveBeenCalledTimes(1);
+    expect(state.createTask).toHaveBeenCalledWith(expect.objectContaining({ done: false, skippedReason: "", skippedById: "", skippedByName: "", skipCheckedAt: null }));
+    expect(state.appendCompletion).toHaveBeenCalledWith(expect.objectContaining({ taskId: "a", outcome: "skipped" }));
+  });
+
   it("needs a reason to skip", async () => {
     const response = await request("PATCH", "/tasks/a", { task: "Job a", done: true, skipReason: "   " });
     expect(response.status).toBe(400);
@@ -315,5 +325,28 @@ describe("skipping a job", () => {
     const response = await request("POST", "/tasks/a/skip-checked");
     expect(response.status).toBe(200);
     expect(state.updateTask).toHaveBeenCalledWith("a", expect.objectContaining({ skipCheckedAt: expect.any(String) }));
+  });
+});
+
+describe("skipped jobs in the counts", () => {
+  const record = (taskId: string, outcome: "done" | "skipped") => ({
+    eventId: `completion:${taskId}`, taskId, taskTitle: `Job ${taskId}`, scheduledDate: TODAY, completedAt: `${TODAY}T10:00:00+13:00`,
+    completedById: "kit", completedByName: "Kit", group: "Orchards", location: "", source: "Manual", recurrence: "none",
+    assigneeIds: ["kit"], assigneeNames: ["Kit"], outcome,
+  });
+
+  it("leaves skips out of the jobs done this month", async () => {
+    state.tasks[0] = { ...state.tasks[0], done: true };
+    state.listCompletions.mockResolvedValue([record("a", "done"), record("z", "skipped")]);
+    const response = await request("GET", `/tasks/monthly-summary?month=${TODAY.slice(0, 7)}`);
+    expect(response.status).toBe(200);
+    expect(response.body.completed).toBe(1);
+  });
+
+  it("leaves skips out of the done count", async () => {
+    state.tasks[0] = { ...state.tasks[0], done: true, skippedReason: "Not needed" };
+    const response = await request("GET", "/tasks/summary");
+    expect(response.status).toBe(200);
+    expect(response.body.done).toBe(0);
   });
 });

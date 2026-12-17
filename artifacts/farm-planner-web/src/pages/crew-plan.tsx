@@ -12,6 +12,10 @@ import { CrewWeatherForecast } from '@/components/crew-weather-forecast';
 import { MobileCrewAgenda } from '@/components/mobile-crew-agenda';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
+import { useFinishJob } from '@/hooks/use-finish-job';
+import { usePins } from '@/hooks/use-pins';
+import { askHoursOnDone } from '@/lib/my-hours';
+import { aucklandDate } from '@workspace/planner-rules';
 import { failedMutationReason } from '@/lib/failed-mutation';
 import { localAucklandDateKey, calendarStartDayKey, formatAucklandDateTimeInput, formatTaskScheduledDates, parseAucklandDateTimeInput, taskScheduledDateKeys } from '@/lib/task-calendar';
 import { orderCrewPlanTasks } from '@/lib/task-sort';
@@ -506,6 +510,10 @@ export default function CrewPlanPage() {
   const places = usePlaces(Boolean(me)).data ?? [];
   
   const { tasks, saveTask, removeTask, online, syncing, retrying, pendingCount, failedMutations, conflicts, resolveConflict, retryMutation, discardMutation, syncNow, ensureTaskSynced, readyForScope, sourceUrl } = useOfflineFieldbook(true, me?.clerkId ?? null);
+  const myPin = (usePins(Boolean(me)).data ?? []).find((pin) => pin.memberId === me?.clerkId);
+  const finish = useFinishJob({ scope: me?.clerkId ?? null, online, refresh: syncNow, today: aucklandDate(new Date()), saveTask, myPin });
+  // Marking a job done on the board asks for the hours first.
+  const saveTaskAsking = askHoursOnDone(saveTask, finish.done);
   const plannerSyncStatus = {
     online,
     syncing,
@@ -764,7 +772,7 @@ export default function CrewPlanPage() {
           {boardError && <p role="alert" className="m-4 rounded-xl bg-[hsl(var(--destructive)/.1)] p-3 text-sm text-[hsl(var(--destructive))]">{boardError}</p>}
           <ConflictNotice conflicts={conflicts} onResolve={(conflict, choice) => void resolveConflict(conflict, choice)} />
           {failedMutations.length > 0 && <section className="m-4 rounded-xl border border-[hsl(var(--destructive)/.3)] bg-[hsl(var(--destructive)/.06)] p-4" aria-labelledby="needs-attention-title"><h2 id="needs-attention-title" className="font-semibold text-[hsl(var(--destructive))]">Changes needing attention</h2><ul className="mt-3 space-y-3">{failedMutations.map((mutation) => <li key={mutation.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3"><div><p className="text-sm font-semibold">{mutation.task?.task ?? `Task ${mutation.taskId}`}</p><p className="text-xs text-[hsl(var(--muted-foreground))]">{mutation.kind} failed: {failedMutationReason(mutation)}</p></div><div className="flex gap-2"><button type="button" onClick={() => void retryMutation(mutation.id).catch((cause: unknown) => setBoardError(cause instanceof Error ? cause.message : 'Could not retry the change.'))} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))]">Retry</button><button type="button" onClick={() => void discardMutation(mutation.id).catch((cause: unknown) => setBoardError(cause instanceof Error ? cause.message : 'Could not discard the local change.'))} className="rounded-lg border border-[hsl(var(--border))] px-3 py-2 text-xs font-semibold">Discard local change</button>{mutation.kind !== 'delete' && <button type="button" onClick={() => openEditor(mutation.taskId)} className="rounded-lg border border-[hsl(var(--border))] px-3 py-2 text-xs font-semibold">Edit task</button>}</div></li>)}</ul></section>}
-          {tasks.filter((task) => !task.done && !calendarStartDayKey(task.calendarStart || '')).length > 0 && <section className="m-4 rounded-xl border border-dashed border-[hsl(var(--border))] p-3"><h2 className="text-sm font-semibold">Unscheduled open work</h2><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">These tasks are unassigned to a day and remain visible until scheduled.</p><div className="mt-3 grid gap-2 md:grid-cols-3">{tasks.filter((task) => !task.done && !calendarStartDayKey(task.calendarStart || '')).map((task) => <BoardTask key={task.id} task={task} workers={activeWorkers} saveTask={saveTask} onEdit={() => openEditor(task.id)} onDelete={() => handleDeleteTask(task)} visibleDates={dates} />)}</div></section>}
+          {tasks.filter((task) => !task.done && !calendarStartDayKey(task.calendarStart || '')).length > 0 && <section className="m-4 rounded-xl border border-dashed border-[hsl(var(--border))] p-3"><h2 className="text-sm font-semibold">Unscheduled open work</h2><p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">These tasks are unassigned to a day and remain visible until scheduled.</p><div className="mt-3 grid gap-2 md:grid-cols-3">{tasks.filter((task) => !task.done && !calendarStartDayKey(task.calendarStart || '')).map((task) => <BoardTask key={task.id} task={task} workers={activeWorkers} saveTask={saveTaskAsking} onEdit={() => openEditor(task.id)} onDelete={() => handleDeleteTask(task)} visibleDates={dates} />)}</div></section>}
           <table className="border-collapse min-w-max w-full">
             <thead>
               <tr>
@@ -804,7 +812,7 @@ export default function CrewPlanPage() {
                           onMove={handleMove}
                           onQuickCreate={handleQuickCreateClick}
                           workers={activeWorkers}
-                          saveTask={saveTask}
+                          saveTask={saveTaskAsking}
                            onEdit={(taskId) => openEditor(taskId)}
                            onOpen={openDetails}
                            onDelete={handleDeleteTask}
@@ -859,11 +867,12 @@ export default function CrewPlanPage() {
         online={online}
         workers={activeWorkers}
         canAssign={me?.role === 'master'}
-        saveTask={saveTask}
+        saveTask={saveTaskAsking}
         ensureTaskSynced={ensureTaskSynced}
         onDone={() => setEditor(null)}
         onClose={() => setEditor(null)}
       />}
+      {finish.sheets}
     </PlannerShell>
   );
 }

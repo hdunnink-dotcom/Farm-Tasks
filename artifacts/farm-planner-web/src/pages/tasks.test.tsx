@@ -66,6 +66,7 @@ vi.mock('@clerk/react', () => ({
 vi.mock('@/hooks/use-places', () => ({ usePlaces: () => ({ data: [] }) }));
 
 vi.mock('@tanstack/react-query', () => ({
+  useQuery: () => ({ data: undefined }),
   useQueryClient: () => ({
     invalidateQueries: vi.fn(),
     setQueryData: vi.fn(),

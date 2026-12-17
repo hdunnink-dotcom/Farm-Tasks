@@ -20,6 +20,10 @@ import { CURRENT_MONTH, localMonthKey, monthLabel, monthOptions } from '@/lib/ta
 import { attachmentErrorMessage, uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { defaultTaskViewPreferences, normalizeTaskViewPreferences, readTaskViewPreferences, useOfflineFieldbook, writeTaskViewPreferences, type TaskViewPreferences } from '@/lib/offline-fieldbook';
+import { useFinishJob } from '@/hooks/use-finish-job';
+import { usePins } from '@/hooks/use-pins';
+import { askHoursOnDone } from '@/lib/my-hours';
+import { aucklandDate } from '@workspace/planner-rules';
 import { FARM_MAP_START_URL, googleMapsRouteUrl } from '@/lib/task-map-links';
 import { PrintPlanner } from '@/components/print-planner';
 import { isTaskOverdue, taskMatchesMonthWithUrgentPin } from '@/lib/task-filter';
@@ -77,6 +81,8 @@ export default function TasksPage() {
   const accountScope = member?.clerkId === activeIdentity ? member.clerkId : null;
   const places = usePlaces(Boolean(accountScope)).data ?? [];
   const offline = useOfflineFieldbook(true, accountScope, Boolean(isLoaded && isSignedIn && userId));
+  const myPin = (usePins(Boolean(accountScope)).data ?? []).find((pin) => pin.memberId === accountScope);
+  const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today: aucklandDate(new Date()), saveTask: offline.saveTask, myPin });
   const [location, setLocation] = useLocation();
   const routeSearch = useSearch();
   const handledHandoff = useRef('');
@@ -333,6 +339,8 @@ export default function TasksPage() {
     setDialogOpen(true);
   };
   const toggle = (task: FarmTask, done: boolean) => {
+    // Ticking a job done asks for the hours first.
+    if (done && !task.done) { finish.done(task); return; }
     void offline.saveTask(task, { task: task.task, done }).then(() => setFeedback(done ? 'Task complete. It will stay in the record.' : 'Task reopened.'));
   };
   const toggleSubtask = (task: FarmTask, subtaskId: string, done: boolean) => {
@@ -459,6 +467,7 @@ export default function TasksPage() {
       <CompactTaskCreate open={Boolean(accountScope && quickCreateOpen)} onOpenChange={setQuickCreateOpen} workers={workers} places={places} onSave={async (draft) => { await offline.saveTask(undefined, draft); setFeedback('New task added.'); }} onContinue={continueQuickCreate} />
       <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} initialDraft={initialDraft} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); setInitialDraft(undefined); }} onSave={save} workers={workers} canAssign={member?.role === 'master'} places={places} />
       <TaskDetailsDialog task={accountScope ? detailTask : undefined} places={places} onClose={() => setDetailTask(undefined)} />
+      {finish.sheets}
     </PlannerShell>
   );
 }

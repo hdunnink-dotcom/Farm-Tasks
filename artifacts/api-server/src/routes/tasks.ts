@@ -229,6 +229,11 @@ export async function ensureNextOccurrence(task: SheetTask): Promise<void> {
     recurrence,
     repeatWeekly: recurrence === "weekly",
     attachmentIds: [],
+    // A skip belongs to this copy only; the next one starts fresh.
+    skippedReason: "",
+    skippedById: "",
+    skippedByName: "",
+    skipCheckedAt: null,
   });
 }
 
@@ -1033,13 +1038,14 @@ router.get("/tasks/summary", async (req, res): Promise<void> => {
     const summary = {
       total: tasks.length,
       open: tasks.filter((task) => !task.done).length,
-      done: tasks.filter((task) => task.done).length,
+      // A skipped job is closed but not work done.
+      done: tasks.filter((task) => task.done && !task.skippedReason).length,
       highPriority: tasks.filter((task) => !task.done && (task.urgency === "Urgent" || task.urgency === "High")).length,
       dueThisMonth: tasks.filter((task) => !task.done && (task.month.toLowerCase().includes(currentMonth) || task.month === currentMonthKey)).length,
       workerProgress: isMaster(member) ? (await db.select().from(farmMembers)).filter((worker) => worker.role === "worker").map((worker) => {
         const workerIds = [worker.clerkId, worker.invitationId].filter((id): id is string => Boolean(id));
         const assigned = allTasks.filter((task) => workerIds.some((id) => taskAssignedTo(task, id)));
-        return { workerId: worker.clerkId, workerName: worker.displayName, total: assigned.length, done: assigned.filter((task) => task.done).length };
+        return { workerId: worker.clerkId, workerName: worker.displayName, total: assigned.length, done: assigned.filter((task) => task.done && !task.skippedReason).length };
       }) : [],
     };
     res.set("Cache-Control", "no-store");
@@ -1077,7 +1083,7 @@ router.get("/tasks/monthly-summary", async (req, res): Promise<void> => {
       taskScheduledDates(task).some((date) => date.startsWith(month))
       || (!task.calendarStart && task.month === month));
     const completions = visibleCompletions.filter((record) =>
-      aucklandDateKey(record.completedAt).startsWith(month));
+      record.outcome !== "skipped" && aucklandDateKey(record.completedAt).startsWith(month));
     const completedTaskIds = new Set(visibleCompletions.map(({ taskId }) => taskId));
     const today = aucklandDateKey(new Date().toISOString());
     const outstandingTasks = scheduledTasks.filter(({ done }) => !done);

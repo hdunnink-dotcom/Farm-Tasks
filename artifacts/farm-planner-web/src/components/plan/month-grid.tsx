@@ -16,7 +16,8 @@ function shiftMonth(month: string, by: number): string {
 function countsByDay(tasks: FarmTask[]): Map<string, { open: number; done: number }> {
   const counts = new Map<string, { open: number; done: number }>();
   for (const task of tasks) {
-    if (task.reviewStatus === 'rejected') continue;
+    // Rejected and skipped jobs are neither open nor work done.
+    if (task.reviewStatus === 'rejected' || task.skippedReason) continue;
     for (const day of taskDays(task)) {
       const count = counts.get(day) ?? { open: 0, done: 0 };
       if (task.done) count.done += 1; else count.open += 1;

@@ -383,6 +383,8 @@ describe('authenticated /crew-plan browser smoke path', () => {
 
     openTaskOptions('Check water troughs');
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark complete' }));
+    // Marking done asks for the hours first; leaving them empty still finishes the job.
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Finish Check water troughs' })).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(state.saveTask).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'complete-task' }),
       { task: 'Check water troughs', done: true },
