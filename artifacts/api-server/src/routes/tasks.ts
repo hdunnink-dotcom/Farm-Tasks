@@ -200,7 +200,7 @@ const OCCURRENCE_SUFFIX = /--(?:weekly|biweekly|every4weeks|monthly|quarterly|ye
 /** Sheet-only recovery for a completed routine whose follow-up write failed. */
 export async function ensureNextOccurrence(task: SheetTask): Promise<void> {
   const recurrence = task.recurrence ?? (task.repeatWeekly ? "weekly" : "none");
-  if (task.source !== "Manual" || recurrence === "none" || !task.done || !task.calendarStart || (task.reviewStatus && task.reviewStatus !== "approved")) return;
+  if (isCalendarLinked(task) || recurrence === "none" || !task.done || !task.calendarStart || (task.reviewStatus && task.reviewStatus !== "approved")) return;
   const seriesId = task.id.replace(OCCURRENCE_SUFFIX, "");
   let calendarStart = nextAucklandOccurrence(task.calendarStart, recurrence);
   // An overdue routine ticked late (a weekly check from 7 Sep ticked on
@@ -236,6 +236,11 @@ export async function ensureNextOccurrence(task: SheetTask): Promise<void> {
     skippedById: "",
     skippedByName: "",
     skipCheckedAt: null,
+    // With the calendar link off, a copy of an imported job is a normal job:
+    // no calendar event belongs to it.
+    source: "Manual",
+    calendarEventId: "",
+    calendarRecurringEventId: "",
   });
 }
 

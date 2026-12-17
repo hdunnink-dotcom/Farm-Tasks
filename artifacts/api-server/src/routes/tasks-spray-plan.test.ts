@@ -110,11 +110,11 @@ function task(
     calendarUpdated: "",
     updatedAt: "2026-08-30T00:00:00.000Z",
     assigneeId: workerId,
-    assigneeName: workerId === "jason" ? "Jason" : "Tom",
+    assigneeName: workerId === "kit" ? "Kit" : "Lou",
     repeatWeekly: false,
     reviewStatus,
     submittedById: workerId,
-    submittedByName: workerId === "jason" ? "Jason" : "Tom",
+    submittedByName: workerId === "kit" ? "Kit" : "Lou",
     ...(reviewStatus === "rejected"
       ? { reviewNote: "Add a photo of the repaired gate." }
       : {}),

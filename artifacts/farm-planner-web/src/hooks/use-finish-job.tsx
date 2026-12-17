@@ -21,7 +21,7 @@ import { startDayForHours, suggestedHoursFor } from '@/lib/my-hours';
 type Finishing = { task: FarmTask; mode: 'done' | 'hours'; suggested: number | null };
 
 /** Done with hours, Add my hours and Skip job, shared by Home and Plan. */
-export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, onFinished, tasks = [] }: {
+export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, onFinished, tasks = [], isHarnold = false }: {
   scope: string | null;
   online: boolean;
   refresh: () => unknown;
@@ -31,6 +31,8 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
   onFinished?: (task: FarmTask) => void;
   /** The job list, for the spray overview when a spray is skipped. */
   tasks?: FarmTask[];
+  /** Harnold's moves need no check; crew moves go to him. */
+  isHarnold?: boolean;
 }) {
   const [finishing, setFinishing] = useState<Finishing | null>(null);
   const [skipping, setSkipping] = useState<FarmTask | null>(null);
@@ -62,7 +64,7 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
     });
     void Promise.allSettled(moves).then((results) => {
       const failures = results.filter((result) => result.status === 'rejected').length;
-      toast({ title: failures ? `Could not move ${failures} ${failures === 1 ? 'spray' : 'sprays'}.` : moves.length > 1 ? `Moved ${moves.length} sprays.` : 'Spray moved.' });
+      toast({ title: failures ? `Could not move ${failures} ${failures === 1 ? 'spray' : 'sprays'}.` : !isHarnold ? 'Sent. Harnold will check the move.' : moves.length > 1 ? `Moved ${moves.length} sprays.` : 'Spray moved.' });
     });
   };
   /** "Record input" on a done spray job with no record yet. */
@@ -129,6 +131,7 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
           places={places}
           setup={setup}
           today={today}
+          isHarnold={isHarnold}
           onClose={() => setSprayMoving(null)}
           onSkip={(task, reason) => { setSprayMoving(null); skipWith(task, reason); }}
           onMove={(task, date, also) => { setSprayMoving(null); moveSprays(task, date, also); }}

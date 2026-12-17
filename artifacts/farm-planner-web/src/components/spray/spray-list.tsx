@@ -81,7 +81,7 @@ export function SprayListView({ tasks, places, today, onPrint }: { tasks: FarmTa
                     <td className="p-2 font-semibold">{row.title}</td>
                     <td className="p-2">{row.rates}</td>
                     <td className="whitespace-nowrap p-2">{row.volume}</td>
-                    <td className="p-2 text-center text-lg leading-none">{row.done ? '☑' : '☐'}</td>
+                    <td className="p-2 text-center text-lg leading-none">{row.skipped ? <span className="text-sm">Skipped</span> : row.done ? '☑' : '☐'}</td>
                     <td className="p-2">{row.doneBy}</td>
                   </tr>
                 ))}

@@ -80,6 +80,41 @@ describe('SpraySkipSheet', () => {
     expect(onMove.mock.calls[0][2]).toEqual([]);
   });
 
+  it('tells crew a fixed spray needs Harnold and will not save the move', () => {
+    const onMove = vi.fn();
+    const fixed = { ...job, fixedDate: true };
+    render(<SpraySkipSheet task={fixed} tasks={[fixed, ...TASKS.slice(1)]} places={PLACES} setup={setup} today={TODAY} onMove={onMove} onSkip={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Move to another day' }));
+    fireEvent.change(screen.getByLabelText('New day'), { target: { value: '2026-12-21' } });
+    expect(screen.getByTestId('move-rule').textContent).toBe('This job has a fixed date. Ask Harnold to move it.');
+    expect((screen.getByRole('button', { name: 'Move spray' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('leaves out later sprays crew may not move, with the reason', () => {
+    const onMove = vi.fn();
+    const tasks = [job, spray('cu', ['2026-12-20'], { mix: [copper], fixedDate: true }), spray('b', ['2026-12-28'])];
+    render(<SpraySkipSheet task={job} tasks={tasks} places={PLACES} setup={setup} today={TODAY} onMove={onMove} onSkip={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Move to another day' }));
+    fireEvent.change(screen.getByLabelText('New day'), { target: { value: '2026-12-21' } });
+    const fixedBox = within(screen.getByTestId('later-sprays')).getByLabelText(/Spray cu/) as HTMLInputElement;
+    expect(fixedBox.disabled).toBe(true);
+    expect(fixedBox.checked).toBe(false);
+    expect(screen.getByTestId('later-sprays').textContent).toContain('This job has a fixed date. Ask Harnold to move it.');
+    fireEvent.click(screen.getByRole('button', { name: 'Move spray' }));
+    expect(onMove.mock.calls[0][2].map((task: FarmTask) => task.id)).toEqual(['b']);
+  });
+
+  it('lets Harnold move a fixed spray', () => {
+    const onMove = vi.fn();
+    const fixed = { ...job, fixedDate: true };
+    render(<SpraySkipSheet task={fixed} tasks={[fixed]} places={PLACES} setup={setup} today={TODAY} isHarnold onMove={onMove} onSkip={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Move to another day' }));
+    fireEvent.change(screen.getByLabelText('New day'), { target: { value: '2026-12-21' } });
+    expect(screen.queryByTestId('move-rule')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Move spray' }));
+    expect(onMove).toHaveBeenCalled();
+  });
+
   it('will not move to a day before today', () => {
     const { onMove } = renderSheet();
     fireEvent.click(screen.getByRole('button', { name: 'Move to another day' }));

@@ -122,7 +122,7 @@ export default function HomePage() {
   const doingNow = useDoingNow(offline, accountScope ? member : null, homeToday);
   const myPin = (usePins(Boolean(accountScope)).data ?? []).find((pin) => pin.memberId === accountScope);
   const finish = useFinishJob({
-    scope: accountScope, online: offline.online, refresh: offline.refresh, today: homeToday, saveTask: offline.saveTask, myPin, tasks: offline.tasks,
+    scope: accountScope, online: offline.online, refresh: offline.refresh, today: homeToday, saveTask: offline.saveTask, myPin, tasks: offline.tasks, isHarnold,
     onFinished: (task) => setJustCompleted((prev) => new Set(prev).add(task.id)),
   });
   const approveFarmTask = useApproveFarmTask({ mutation: { onSuccess: () => { trackEvent('worker_submission_reviewed', { outcome: 'approved' }); void pendingTasksQuery.refetch(); invalidateAll(); setFeedback('Worker submission approved.'); }, onError: () => setFeedback('Could not approve that submission.') } });

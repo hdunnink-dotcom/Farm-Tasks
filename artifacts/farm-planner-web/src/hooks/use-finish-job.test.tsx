@@ -158,6 +158,25 @@ describe('useFinishJob', () => {
       await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Could not move 1 spray.' }));
     });
 
+    it('tells crew Harnold will check the move, and Harnold that it moved', async () => {
+      vi.mocked(toast).mockClear();
+      const saveTask = vi.fn(async (task: FarmTask) => task);
+      render(<Harness saveTask={saveTask} tasks={[first]} />);
+      act(() => api.skip(first));
+      fireEvent.click(screen.getByRole('button', { name: 'Move to another day' }));
+      fireEvent.change(screen.getByLabelText('New day'), { target: { value: '2026-12-20' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Move spray' }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Sent. Harnold will check the move.' }));
+      cleanup();
+      vi.mocked(toast).mockClear();
+      render(<Harness saveTask={saveTask} tasks={[first]} isHarnold />);
+      act(() => api.skip(first));
+      fireEvent.click(screen.getByRole('button', { name: 'Move to another day' }));
+      fireEvent.change(screen.getByLabelText('New day'), { target: { value: '2026-12-20' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Move spray' }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Spray moved.' }));
+    });
+
     it('keeps the plain skip for other jobs', () => {
       render(<Harness saveTask={vi.fn()} tasks={tasks} />);
       act(() => api.skip(job));

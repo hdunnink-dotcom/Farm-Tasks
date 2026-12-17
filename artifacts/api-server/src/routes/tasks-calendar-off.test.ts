@@ -104,11 +104,11 @@ function task(
     calendarUpdated: "",
     updatedAt: "2026-08-30T00:00:00.000Z",
     assigneeId: workerId,
-    assigneeName: workerId === "jason" ? "Jason" : "Tom",
+    assigneeName: workerId === "kit" ? "Kit" : "Lou",
     repeatWeekly: false,
     reviewStatus,
     submittedById: workerId,
-    submittedByName: workerId === "jason" ? "Jason" : "Tom",
+    submittedByName: workerId === "kit" ? "Kit" : "Lou",
     ...(reviewStatus === "rejected"
       ? { reviewNote: "Add a photo of the repaired gate." }
       : {}),
@@ -194,4 +194,16 @@ describe("with the calendar link off", () => {
     const response = await request("PATCH", "/tasks/old", { task: "Fence check", assigneeIds: ["kit", "sam"], baseUpdatedAt: "2026-08-30T00:00:00.000Z" });
     expect(response.status).toBe(400);
   });
+
+  it("makes the next copy of an imported job set to repeat, as a normal job", async () => {
+    const cal = state.tasks[0];
+    Object.assign(cal, { recurrence: "weekly", repeatWeekly: true });
+    state.createTask.mockImplementation(async (input: Record<string, unknown>) => input);
+    const response = await request("PATCH", "/tasks/cal", { task: "Seaweed foliar", done: true, baseUpdatedAt: "2026-08-30T00:00:00.000Z" });
+    expect(response.status).toBe(200);
+    expect(state.createTask).toHaveBeenCalledWith(expect.objectContaining({
+      id: "cal--weekly-2026-12-29", done: false, source: "Manual", calendarEventId: "", calendarRecurringEventId: "",
+    }));
+  });
 });
+

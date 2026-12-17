@@ -88,6 +88,15 @@ describe('shiftDates', () => {
 });
 
 describe('moveWarnings', () => {
+  it('warns when copper moves to just before a planned biology spray on the block', () => {
+    const cu = spray('cu', ['2026-12-10'], { mix: [copper] });
+    const tasks = [cu, spray('bio', ['2026-12-23'], { mix: [biology], task: 'Bug brew on the top rows' })];
+    const warnings = moveWarnings(cu, '2026-12-18', tasks, setup, PLACES);
+    const clash = warnings.find((warning) => warning.ruleId?.startsWith('biology-after-copper'));
+    expect(clash?.message).toBe('Bug brew on the top rows (Wed, 23 Dec): Biology goes on 10 or more days after copper or sulphur.');
+    expect(moveWarnings(cu, '2026-12-05', tasks, setup, PLACES).some((warning) => warning.ruleId?.startsWith('biology-after-copper'))).toBe(false);
+  });
+
   it('warns when biology lands 5 days after a planned copper spray on the block', () => {
     const bio = spray('bio', ['2026-12-18'], { mix: [biology] });
     const tasks = [bio, spray('cu', ['2026-12-20'], { mix: [copper] })];

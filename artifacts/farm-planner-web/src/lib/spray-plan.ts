@@ -11,6 +11,8 @@ export type SprayRow = {
   rates: string;
   volume: string;
   done: boolean;
+  /** Done because it was skipped, not sprayed. */
+  skipped: boolean;
   doneBy: string;
   priority: string;
 };
@@ -51,7 +53,7 @@ export function sprayRows(tasks: FarmTask[], from: string, to: string, places: P
       if (date < from || date > to) continue;
       rows.push({
         date, taskId: task.id, title: task.task, blocks: blocksOf(task, places), rates: ratesOf(task),
-        volume: volumeOf(task), done: task.done, doneBy: doneByOf(task), priority: task.urgency,
+        volume: volumeOf(task), done: task.done, skipped: Boolean(task.skippedReason), doneBy: doneByOf(task), priority: task.urgency,
       });
     }
   }
@@ -89,22 +91,37 @@ export function shiftDates(dates: string[], days: number): string[] {
   return dates.map((date) => dateOf(dayNumber(date) + days));
 }
 
+function tagsOf(task: FarmTask, setup: SpraySetup): string[] {
+  return [...new Set((task.mix ?? []).flatMap((item) => productFor(item, setup.products)?.tags ?? []))];
+}
+
+const shortDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short' });
+
 /**
  * The mix warnings for the job on a new day: the sprays already sent, plus the
- * other open spray jobs planned in the 30 days before that day.
+ * other open spray jobs planned in the 30 days before that day. Then the other
+ * way: each open spray planned in the 30 days after the new day is checked with
+ * this job as the earlier spray, and a new gap warning names that spray.
  */
 export function moveWarnings(task: FarmTask, newDate: string, tasks: FarmTask[], setup: SpraySetup, places: Place[]): MixWarning[] {
-  const start = dayNumber(newDate) - 30;
-  const planned: RecentSpray[] = tasks
-    .filter((other) => other.id !== task.id && !other.done && isSprayJob(other))
-    .flatMap((other) => taskDays(other)
-      .filter((date) => date < newDate && dayNumber(date) >= start)
-      .map((date) => ({
-        date,
-        placeIds: other.placeIds ?? [],
-        tags: [...new Set((other.mix ?? []).flatMap((item) => productFor(item, setup.products)?.tags ?? []))],
-      })));
-  return warningsForMix({ items: task.mix ?? [], task, places, setup: { ...setup, recent: [...setup.recent, ...planned] }, date: newDate });
+  const day = dayNumber(newDate);
+  const others = tasks.filter((other) => other.id !== task.id && !other.done && isSprayJob(other));
+  const planned: RecentSpray[] = others.flatMap((other) => taskDays(other)
+    .filter((date) => date < newDate && dayNumber(date) >= day - 30)
+    .map((date) => ({ date, placeIds: other.placeIds ?? [], tags: tagsOf(other, setup) })));
+  const own = warningsForMix({ items: task.mix ?? [], task, places, setup: { ...setup, recent: [...setup.recent, ...planned] }, date: newDate });
+
+  const moved: RecentSpray = { date: newDate, placeIds: task.placeIds ?? [], tags: tagsOf(task, setup) };
+  const later = others.flatMap((other) => taskDays(other)
+    .filter((date) => date > newDate && dayNumber(date) <= day + 30)
+    .flatMap((date) => {
+      const check = (recent: RecentSpray[]) => warningsForMix({ items: other.mix ?? [], task: other, places, setup: { ...setup, recent }, date });
+      const before = new Set(check(setup.recent).map((warning) => warning.ruleId));
+      return check([...setup.recent, moved])
+        .filter((warning) => !before.has(warning.ruleId))
+        .map((warning) => ({ ...warning, ruleId: `${warning.ruleId}:${other.id}:${date}`, message: `${other.task} (${shortDay(date)}): ${warning.message}` }));
+    }));
+  return [...own, ...later];
 }
 
 /** The crew's spray jobs with this phone's copy of your own jobs, which may hold changes not sent yet. */

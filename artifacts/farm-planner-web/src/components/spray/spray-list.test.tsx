@@ -52,6 +52,14 @@ describe('SprayListView', () => {
     expect(within(row).getByText('Kit')).toBeTruthy();
   });
 
+  it('prints a skipped spray as skipped, not ticked', () => {
+    render(<SprayListView tasks={[spray('sk', ['2026-12-18'], { done: true, skippedReason: 'Too windy', skippedByName: 'Sam' })]} places={PLACES} today={TODAY} onPrint={vi.fn()} />);
+    fireEvent.click(screen.getByLabelText('Show done sprays'));
+    const row = screen.getByTestId('spray-row-sk-2026-12-18');
+    expect(within(row).queryByText('☑')).toBeNull();
+    expect(within(row).getByText('Skipped')).toBeTruthy();
+  });
+
   it('picks a month', () => {
     render(<SprayListView tasks={TASKS} places={PLACES} today={TODAY} onPrint={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Show'), { target: { value: 'month2' } });
