@@ -16,6 +16,7 @@ describe('HoursSheet', () => {
     const onSave = vi.fn();
     render(<HoursSheet task={job} mode="done" suggested={2} today="2026-12-17" day="2026-12-17" stock={stock} onSave={onSave} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Add stock used' }));
+    expect(screen.getByText('Stock used')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Amount used 1'), { target: { value: '12.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add stock used' }));
     fireEvent.change(screen.getByLabelText('Product 2'), { target: { value: 'p2' } });

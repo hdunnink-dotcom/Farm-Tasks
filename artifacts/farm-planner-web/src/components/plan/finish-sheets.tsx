@@ -111,6 +111,7 @@ export function HoursSheet({ task, mode, suggested, today, day, stock = [], onSa
       {doneMode && <p className="mb-2 text-xs text-[hsl(var(--muted-foreground))]">Your own hours only. Others on the job add theirs from the card.</p>}
       {showStock && (
         <div className="mb-3 space-y-2">
+          {rows.length > 0 && <p className="text-sm font-semibold">Stock used</p>}
           {rows.map((row, index) => {
             const n = index + 1;
             return (
