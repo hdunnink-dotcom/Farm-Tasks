@@ -36,7 +36,7 @@ export function warningsForMix(input: { items: MixItem[]; task: Pick<FarmTask, '
   return mixWarnings({
     items: items.map((item) => {
       const product = productFor(item, setup.products);
-      return { name: item.name, tags: product?.tags ?? [], approved: product ? product.approved : true };
+      return { name: item.name, tags: product?.tags ?? [], approved: product ? product.approved : true, productId: product?.id ?? (item.productId || undefined) };
     }),
     places: jobPlaces(task, places).map((place) => ({ id: place.id, name: place.name, group: place.group })),
     date,

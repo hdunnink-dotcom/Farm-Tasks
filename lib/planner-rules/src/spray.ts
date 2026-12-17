@@ -227,7 +227,7 @@ const has = (tags: string[], wanted: string[]) => tags.some((tag) => wanted.incl
 
 /** Warnings for a mix on these places on this day. Each rule gives one warning at most. */
 export function mixWarnings(input: {
-  items: Array<{ name: string; tags: string[]; approved: boolean }>;
+  items: Array<{ name: string; tags: string[]; approved: boolean; productId?: string }>;
   places: Array<{ id: string; name: string; group: string }>;
   date: string;
   recent: RecentSpray[];
@@ -279,7 +279,16 @@ export function mixWarnings(input: {
     }
     if (fires) warnings.push({ ruleId: current.id, message: current.message, level: ruleLevel(current) });
   }
-  for (const item of items) {
+  const key = (name: string) => name.trim().toLowerCase();
+  const same = (a: (typeof items)[number], b: (typeof items)[number]) =>
+    (Boolean(a.productId) && a.productId === b.productId) || key(a.name) === key(b.name);
+  const firsts = items.filter((item, i) => !items.slice(0, i).some((earlier) => same(earlier, item)));
+  for (const item of firsts) {
+    if (items.filter((other) => same(item, other)).length > 1) {
+      warnings.push({ ruleId: `twice:${key(item.name)}`, message: `${item.name.trim()} is in the mix twice. Check the rate.`, level: "caution" });
+    }
+  }
+  for (const item of firsts) {
     if (!item.approved) warnings.push({ ruleId: `approval:${item.name}`, message: `Check BioGro approval before use: ${item.name}.`, level: "danger" });
   }
   return warnings;

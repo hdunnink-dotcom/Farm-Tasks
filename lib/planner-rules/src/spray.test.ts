@@ -82,6 +82,20 @@ describe("mixWarnings", () => {
   const contego = item("Contego Bsub", ["biology"]);
   const warn = (input: Partial<Parameters<typeof mixWarnings>[0]>) => mixWarnings({ items: [], places: [apple], date: "2026-12-17", recent: [], rules, ...input }).map((w) => w.message);
 
+  it("warns once, in orange, when a product is in the mix twice", () => {
+    const all = (items: Parameters<typeof mixWarnings>[0]["items"]) => mixWarnings({ items, places: [apple], date: "2026-12-17", recent: [], rules });
+    const twice = all([fish, seaweed, item(" biomarinus ", ["fish"]), item("Biomarinus", ["fish"])]).filter((w) => w.ruleId.startsWith("twice:"));
+    expect(twice).toEqual([{ ruleId: "twice:biomarinus", message: "Biomarinus is in the mix twice. Check the rate.", level: "caution" }]);
+    const byId = all([{ ...copper, productId: "p4" }, { ...item("Nordox", ["copper"]), productId: "p4" }]);
+    expect(byId.map((w) => w.message)).toContain("Nordox 75WG is in the mix twice. Check the rate.");
+    expect(warn({ items: [seaweed, fish] })).toEqual([]);
+  });
+
+  it("asks about BioGro approval once for a product put in twice", () => {
+    const odd = item("Mystery tonic", [], false);
+    expect(warn({ items: [odd, odd] }).filter((m) => m.startsWith("Check BioGro"))).toHaveLength(1);
+  });
+
   it("says nothing for a plain fish and seaweed tank", () => {
     expect(warn({ items: [seaweed, fish] })).toEqual([]);
   });

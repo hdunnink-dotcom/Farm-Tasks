@@ -78,7 +78,7 @@ export function MixEditor({ value, onChange, products, notes, rules = defaultSpr
   const warnings = mixWarnings({
     items: value.filter((item) => item.name.trim()).map((item) => {
       const product = productFor(item, products);
-      return { name: item.name, tags: product?.tags ?? [], approved: product ? product.approved : true };
+      return { name: item.name, tags: product?.tags ?? [], approved: product ? product.approved : true, productId: product?.id ?? (item.productId || undefined) };
     }),
     places, date, recent: [], rules,
   });

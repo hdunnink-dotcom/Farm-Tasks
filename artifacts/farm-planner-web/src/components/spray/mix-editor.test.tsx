@@ -74,6 +74,12 @@ describe('MixEditor', () => {
     expect(levels.some((line) => line.startsWith('caution') && line.includes('jar test first'))).toBe(true);
   });
 
+  it('gives an orange check when Harnold adds the same stock product twice', () => {
+    render(<Harness start={[testLine('a', 'p2', 'Fish brew', 1, 'L'), testLine('b', 'p2', 'Fish brew hydrolysate', 1, 'L')]} />);
+    const line = screen.getByTestId('mix-editor-warnings').querySelector('li[data-level="caution"]');
+    expect(line?.textContent).toContain('Fish brew is in the mix twice. Check the rate.');
+  });
+
   it('warns about the job places and day', () => {
     render(<Harness start={[testLine('a', 'p1', 'Sea tonic', 2, 'L')]} extra={{ places: [{ id: 'o9', name: 'Olive grove', group: 'Orchards' }], date: '2026-12-01' }} />);
     expect(screen.getByTestId('mix-editor-warnings').textContent).toContain('No sprays on olives while they flower');
