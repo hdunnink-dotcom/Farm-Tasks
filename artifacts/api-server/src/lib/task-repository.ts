@@ -22,6 +22,8 @@ export function taskFromRow(row: typeof farmTasks.$inferSelect): SheetTask {
     fixedDate: row.fixedDate ?? false, weatherNeed: (row.weatherNeed ?? "") as SheetTask["weatherNeed"],
     placeIds: row.placeIds ?? [],
     dayOrder: row.dayOrder ?? {},
+    skippedReason: row.skippedReason ?? "", skippedById: row.skippedById ?? "", skippedByName: row.skippedByName ?? "",
+    skipCheckedAt: row.skipCheckedAt ? row.skipCheckedAt.toISOString() : null,
   };
 }
 
@@ -49,6 +51,8 @@ export function taskRowValues(input: TaskInput, id: string, current?: SheetTask)
     doBy: merged.doBy ?? "", estimatedHours: merged.estimatedHours === null || merged.estimatedHours === undefined ? null : String(merged.estimatedHours),
     fixedDate: merged.fixedDate ?? false, weatherNeed: merged.weatherNeed ?? "", placeIds: merged.placeIds ?? [],
     dayOrder: prunedDayOrder(merged.dayOrder, taskDays({ scheduledDates: merged.scheduledDates ?? [], calendarStart: merged.calendarStart ?? "" })),
+    skippedReason: merged.skippedReason ?? "", skippedById: merged.skippedById ?? "", skippedByName: merged.skippedByName ?? "",
+    skipCheckedAt: merged.skipCheckedAt ? new Date(merged.skipCheckedAt) : null,
     updatedAt: new Date(),
   };
 }
@@ -195,7 +199,7 @@ export async function appendAuthoritativeCompletion(record: CompletionRecord): P
     eventId: record.eventId, taskId: record.taskId, taskTitle: record.taskTitle, scheduledDate: record.scheduledDate,
     completedAt: new Date(record.completedAt), completedById: record.completedById, completedByName: record.completedByName,
     group: record.group, location: record.location, source: record.source, recurrence: record.recurrence,
-    assigneeIds: record.assigneeIds, assigneeNames: record.assigneeNames,
+    assigneeIds: record.assigneeIds, assigneeNames: record.assigneeNames, outcome: record.outcome ?? "done",
    }).onConflictDoNothing().returning({ eventId: farmTaskCompletionEvents.eventId });
    if (inserted) await outbox(tx, record.taskId, "completion", record);
    return record;
@@ -207,6 +211,7 @@ export async function listAuthoritativeCompletions(): Promise<CompletionRecord[]
     completedAt: row.completedAt.toISOString(), completedById: row.completedById, completedByName: row.completedByName,
     group: row.group, location: row.location, source: row.source as CompletionRecord["source"], recurrence: row.recurrence as CompletionRecord["recurrence"],
     assigneeIds: row.assigneeIds ?? [], assigneeNames: row.assigneeNames ?? [],
+    outcome: row.outcome === "skipped" ? "skipped" as const : "done" as const,
   }));
 }
 export async function readMutationReceipt(operationId: string, memberId = "", operationKind = "", taskId = "") {

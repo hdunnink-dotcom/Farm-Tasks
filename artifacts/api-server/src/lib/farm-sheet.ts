@@ -135,6 +135,12 @@ export type SheetTask = {
   placeIds?: string[];
   /** Position on each day, keyed by Auckland date. */
   dayOrder?: Record<string, number>;
+  /** Why the job was skipped as no longer needed; "" when not skipped. */
+  skippedReason?: string;
+  skippedById?: string;
+  skippedByName?: string;
+  /** When Harnold checked the skip; null until then. */
+  skipCheckedAt?: string | null;
 };
 
 export { TASK_WEATHER_NEEDS, type TaskWeatherNeed } from "./task-weather";
@@ -153,6 +159,8 @@ export type CompletionRecord = {
   recurrence: TaskRecurrence;
   assigneeIds: string[];
   assigneeNames: string[];
+  /** "done", or "skipped" when the job was no longer needed. */
+  outcome?: "done" | "skipped";
 };
 
 type SheetSnapshot = {

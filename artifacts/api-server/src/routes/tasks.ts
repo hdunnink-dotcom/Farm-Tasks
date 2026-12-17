@@ -16,6 +16,9 @@ import {
   UpdateFarmTaskBody,
   UpdateFarmTaskParams,
   UpdateFarmTaskResponse,
+  SetMyTaskHoursBody,
+  ListSkippedFarmTasksResponse,
+  MarkSkipCheckedResponse,
 } from "@workspace/api-zod";
 import {
   appendCompletionRecord,
@@ -49,6 +52,7 @@ import { checkWorkerMove, sameDates } from "../lib/task-move-rules";
 import { sortDay, taskDays } from "@workspace/planner-rules";
 import { logger } from "../lib/logger";
 import { clearPinsForTask } from "../lib/task-pins";
+import { checkHours, deleteWorkEntry, listWorkedHours, saveWorkEntry, type WorkedHoursRecord } from "../lib/work-entries";
 
 const AUCKLAND_TIME_ZONE = "Pacific/Auckland";
 
@@ -167,6 +171,7 @@ function completionRecord(task: SheetTask, member: { clerkId: string; displayNam
     recurrence: task.recurrence ?? (task.repeatWeekly ? "weekly" : "none"),
     assigneeIds: task.assigneeIds ?? (task.assigneeId ? [task.assigneeId] : []),
     assigneeNames: task.assigneeNames ?? (task.assigneeName ? [task.assigneeName] : []),
+    outcome: task.skippedReason ? "skipped" as const : "done" as const,
   };
 }
 
@@ -249,7 +254,7 @@ async function pendingMovesFor(taskIds: string[]): Promise<Map<string, TaskMoveR
 
 async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTasks>>[number]>(tasks: T[]) {
   const ids = tasks.map((task) => task.id);
-  const [attachments, pendingMoves] = await Promise.all([listReadyAttachments(ids), pendingMovesFor(ids)]);
+  const [attachments, pendingMoves, workedHours] = await Promise.all([listReadyAttachments(ids), pendingMovesFor(ids), workedHoursFor(ids)]);
   return tasks.map((task) => ({
     ...task,
     scheduledDates: taskScheduledDates(task),
@@ -258,7 +263,19 @@ async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTask
     reviewedAt: task.reviewedAt?.trim() || undefined,
     attachments: attachments.get(task.id) ?? [],
     pendingMove: pendingMoves.get(task.id) ?? null,
+    skipCheckedAt: task.skipCheckedAt ?? null,
+    workedHours: workedHours.get(task.id) ?? [],
   }));
+}
+
+/** Hours are extra: if they can't be read, the jobs still load. */
+async function workedHoursFor(ids: string[]): Promise<Map<string, WorkedHoursRecord[]>> {
+  try {
+    return await listWorkedHours(ids);
+  } catch (error) {
+    logger.warn({ err: error }, "Could not read hours worked");
+    return new Map();
+  }
 }
 
 const router: IRouter = Router();
@@ -544,7 +561,18 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     // sends scheduledDates too. Without this, completing or reassigning a
     // recurring task whose saved start is blank fails and jams the phone's
     // offline queue.
-    const incoming = { ...body.data };
+    const { skipReason, ...incoming } = { ...body.data };
+    const skipping = body.data.done === true && skipReason !== undefined;
+    if (skipping && !skipReason.trim()) {
+      res.status(400).json({ error: "Say why the job is no longer needed." });
+      return;
+    }
+    // Skipping marks the job done with the reason; putting it back clears the reason.
+    const skipFields = skipping && !existing.done
+      ? { skippedReason: skipReason.trim().slice(0, 200), skippedById: member.clerkId, skippedByName: member.displayName, skipCheckedAt: null }
+      : body.data.done === false && existing.skippedReason
+        ? { skippedReason: "", skippedById: "", skippedByName: "", skipCheckedAt: null }
+        : {};
     if (incoming.calendarStart === "" && incoming.scheduledDates === undefined) delete incoming.calendarStart;
     // The mirror case: phones on an older app added an empty date list to
     // every change (a tick, a new priority). Alone, that is not an unschedule
@@ -632,7 +660,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
       return;
     }
     const input = isMaster(member)
-      ? { ...sheetInput, ...(assignments ?? {}) }
+      ? { ...sheetInput, ...(assignments ?? {}), ...skipFields }
       : {
         task: body.data.task,
         done: body.data.done,
@@ -640,6 +668,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         notes: body.data.notes,
         reviewStatus: existing.reviewStatus === "pending" ? "pending" as const : existing.reviewStatus,
         ...(workerMove ? { scheduledDates: workerMove.toDates, calendarStart: workerMove.toDates[0] } : {}),
+        ...skipFields,
       };
     if (isMaster(member) && existing.source === "Google Calendar") {
       // Changes to an imported calendar task are written to its Google
@@ -894,6 +923,63 @@ async function reviewTask(
     res.status(502).json({ error: "Could not save the task review." });
   }
 }
+
+router.put("/tasks/:taskId/hours/me", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  const body = SetMyTaskHoursBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Send a day and the hours worked." }); return; }
+  const checked = checkHours(body.data, aucklandToday());
+  if ("error" in checked) { res.status(400).json({ error: checked.error }); return; }
+  try {
+    const task = await findSheetTask(req.params.taskId);
+    if (!task) { res.status(404).json({ error: "Job not found." }); return; }
+    const onJob = isMaster(member) || taskAssignedTo(task, member.clerkId) || task.submittedById === member.clerkId;
+    if (!onJob) { res.status(403).json({ error: "You can only record hours on your own jobs." }); return; }
+    if (checked.minutes === 0) {
+      await deleteWorkEntry(member.clerkId, task.id, body.data.date);
+    } else {
+      await saveWorkEntry({
+        memberId: member.clerkId, memberName: member.displayName, taskId: task.id, taskTitle: task.task,
+        date: body.data.date, minutes: checked.minutes, note: body.data.note?.trim() ?? "", updatedById: member.clerkId,
+      });
+    }
+    res.json({ memberId: member.clerkId, memberName: member.displayName, date: body.data.date, hours: checked.minutes / 60 });
+  } catch (error) {
+    req.log.error({ err: error }, "Could not save hours");
+    res.status(502).json({ error: "Could not save the hours." });
+  }
+});
+
+router.get("/tasks/skipped", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  if (!isMaster(member)) { res.status(403).json({ error: "Only Harnold checks skipped jobs." }); return; }
+  try {
+    const skipped = (await listSheetTasks()).filter((task) => task.skippedReason && !task.skipCheckedAt);
+    res.set("Cache-Control", "no-store");
+    res.json(ListSkippedFarmTasksResponse.parse({ tasks: await withAttachments(skipped), uncheckedCount: skipped.length }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not list skipped jobs");
+    res.status(502).json({ error: "Could not load the skipped jobs." });
+  }
+});
+
+router.post("/tasks/:taskId/skip-checked", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  if (!isMaster(member)) { res.status(403).json({ error: "Only Harnold checks skipped jobs." }); return; }
+  try {
+    const existing = await findSheetTask(req.params.taskId);
+    if (!existing) { res.status(404).json({ error: "Job not found." }); return; }
+    const task = await updateSheetTask(existing.id, { task: existing.task, skipCheckedAt: new Date().toISOString() });
+    if (!task) { res.status(404).json({ error: "Job not found." }); return; }
+    res.json(MarkSkipCheckedResponse.parse((await withAttachments([task]))[0]));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not mark a skip as checked");
+    res.status(502).json({ error: "Could not save the check." });
+  }
+});
 
 router.post("/tasks/:taskId/approve", async (req, res): Promise<void> => reviewTask(req, res, "approved"));
 router.post("/tasks/:taskId/reject", async (req, res): Promise<void> => reviewTask(req, res, "rejected"));
