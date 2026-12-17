@@ -150,3 +150,66 @@ describe("PUT /hours/:memberId/:taskId", () => {
     expect((await request("PUT", "/hours/lou/zz", { date: TODAY, hours: 2 })).status).toBe(404);
   });
 });
+
+describe("PUT /hours/me/other", () => {
+  const body = { date: TODAY, hours: 2, category: "Admin", activity: "General admin", note: "Reply emails" };
+
+  it("saves hours that are not on a job, with work type, activity and note", async () => {
+    const response = await request("PUT", "/hours/me/other", body);
+    expect(response.status).toBe(200);
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({
+      memberId: "kit", memberName: "Kit", taskId: "other-admin-general-admin", taskTitle: "Admin: General admin",
+      category: "Admin", activity: "General admin", note: "Reply emails", minutes: 120, byId: "kit",
+    }));
+    expect(state.findTask).not.toHaveBeenCalled();
+    expect(response.body).toMatchObject({ taskId: "other-admin-general-admin", category: "Admin", activity: "General admin", hours: 2 });
+  });
+
+  it("uses the work type alone as the title when there is no activity", async () => {
+    await request("PUT", "/hours/me/other", { date: TODAY, hours: 1, category: "Property & Grounds" });
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ taskId: "other-property-grounds-", taskTitle: "Property & Grounds", activity: "" }));
+  });
+
+  it("refuses other hours with no work type, or a day too long ago for crew", async () => {
+    expect((await request("PUT", "/hours/me/other", { ...body, category: " " })).status).toBe(400);
+    expect((await request("PUT", "/hours/me/other", { ...body, date: daysAgo(15) })).status).toBe(400);
+    expect(state.recordHours).not.toHaveBeenCalled();
+    state.requireMember.mockResolvedValue(HARNOLD);
+    expect((await request("PUT", "/hours/me/other", { ...body, date: daysAgo(15) })).status).toBe(200);
+  });
+
+  it("takes a note of 1000 characters, not 1001", async () => {
+    expect((await request("PUT", "/hours/me/other", { ...body, note: "x".repeat(1000) })).status).toBe(200);
+    expect((await request("PUT", "/hours/me/other", { ...body, note: "x".repeat(1001) })).status).toBe(400);
+  });
+});
+
+describe("Harnold correcting hours not on a job", () => {
+  it("lets Harnold correct someone's other hours", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.findWorkEntry.mockResolvedValue({
+      memberId: "kit", memberName: "Kit", taskId: "other-admin-general-admin", taskTitle: "Admin: General admin", date: daysAgo(1),
+      hours: 2, note: "Reply emails", activity: "General admin", category: "Admin", savedOn: daysAgo(1), changed: false, changedByName: "",
+    });
+    const response = await request("PUT", "/hours/kit/other-admin-general-admin", { date: daysAgo(1), hours: 3 });
+    expect(response.status).toBe(200);
+    expect(state.findTask).not.toHaveBeenCalled();
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({
+      memberId: "kit", memberName: "Kit", taskId: "other-admin-general-admin", taskTitle: "Admin: General admin",
+      category: "Admin", activity: "General admin", note: "Reply emails", minutes: 180, byId: "harnold",
+    }));
+  });
+
+  it("says when the other hours are not there", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    const response = await request("PUT", "/hours/kit/other-admin-general-admin", { date: daysAgo(1), hours: 3 });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Hours not found." });
+  });
+
+  it("passes a new activity when Harnold sends one", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    await request("PUT", "/hours/lou/a", { date: daysAgo(1), hours: 2, activity: "Mowing" });
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ taskId: "a", activity: "Mowing" }));
+  });
+});

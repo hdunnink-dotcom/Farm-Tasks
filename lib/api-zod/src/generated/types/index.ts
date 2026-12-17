@@ -82,6 +82,7 @@ export * from './mixItem';
 export * from './monthlyCompletionBucket';
 export * from './monthlyCompletionWorker';
 export * from './monthlyTaskSummary';
+export * from './otherHoursInput';
 export * from './pendingTaskList';
 export * from './pinInput';
 export * from './place';

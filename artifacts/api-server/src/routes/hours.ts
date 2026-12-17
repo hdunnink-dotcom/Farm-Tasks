@@ -1,9 +1,9 @@
 import { Router, type IRouter } from "express";
-import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMemberTaskHoursResponse } from "@workspace/api-zod";
+import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMemberTaskHoursResponse, SetMyOtherHoursBody, SetMyOtherHoursResponse } from "@workspace/api-zod";
 import { aucklandDate } from "@workspace/planner-rules";
 import { isMaster, requireMember } from "../lib/farm-access";
 import { findSheetTask, listSheetTasks } from "../lib/farm-sheet";
-import { checkHours, findWorkEntry, isOtherHoursId, listHoursPeriod, recordHours, workedHoursReply } from "../lib/work-entries";
+import { checkHours, findWorkEntry, isOtherHoursId, listHoursPeriod, otherHoursId, recordHours, workedHoursReply } from "../lib/work-entries";
 
 const router: IRouter = Router();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,6 +54,32 @@ router.get("/hours", async (req, res): Promise<void> => {
   }
 });
 
+/** My hours that are not on a job: a work type, an activity and a note. Harnold may save any day. */
+router.put("/hours/me/other", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  const body = SetMyOtherHoursBody.safeParse(req.body);
+  const category = body.success ? body.data.category.trim() : "";
+  if (!body.success || !category) { res.status(400).json({ error: "Send a day, the hours and a work type." }); return; }
+  const checked = checkHours(body.data, aucklandDate(new Date()), { anyDay: isMaster(member) });
+  if ("error" in checked) { res.status(400).json({ error: checked.error }); return; }
+  const activity = body.data.activity?.trim() ?? "";
+  const taskId = otherHoursId(category, activity);
+  const taskTitle = activity ? `${category}: ${activity}` : category;
+  const note = body.data.note?.trim() ?? "";
+  try {
+    const saved = await recordHours({
+      memberId: member.clerkId, memberName: member.displayName, taskId, taskTitle, date: body.data.date, minutes: checked.minutes,
+      note, activity, category, byId: member.clerkId, byName: member.displayName,
+    });
+    const reply = workedHoursReply(saved, member.clerkId, member.displayName, body.data.date);
+    res.json(SetMyOtherHoursResponse.parse({ ...reply, taskId, taskTitle, note: saved?.note ?? note, category, location: "", activity }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not save other hours");
+    res.status(502).json({ error: "Could not save the hours." });
+  }
+});
+
 /** Harnold corrects someone's hours. The entry stays theirs; the history names him. */
 router.put("/hours/:memberId/:taskId", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
@@ -65,6 +91,17 @@ router.put("/hours/:memberId/:taskId", async (req, res): Promise<void> => {
   if ("error" in checked) { res.status(400).json({ error: checked.error }); return; }
   const { memberId, taskId } = req.params;
   try {
+    if (isOtherHoursId(taskId)) {
+      const entry = await findWorkEntry(memberId, taskId, body.data.date);
+      if (!entry) { res.status(404).json({ error: "Hours not found." }); return; }
+      const saved = await recordHours({
+        memberId, memberName: entry.memberName, taskId, taskTitle: entry.taskTitle, date: body.data.date, minutes: checked.minutes,
+        note: body.data.note?.trim() ?? entry.note, activity: body.data.activity?.trim() ?? entry.activity, category: entry.category,
+        byId: member.clerkId, byName: member.displayName,
+      });
+      res.json(SetMemberTaskHoursResponse.parse(workedHoursReply(saved, memberId, entry.memberName, body.data.date)));
+      return;
+    }
     const task = await findSheetTask(taskId);
     if (!task) { res.status(404).json({ error: "Job not found." }); return; }
     const existing = await findWorkEntry(memberId, task.id, body.data.date);
@@ -72,7 +109,7 @@ router.put("/hours/:memberId/:taskId", async (req, res): Promise<void> => {
     const memberName = existing?.memberName || (index >= 0 ? task.assigneeNames?.[index] : "") || (task.submittedById === memberId ? task.submittedByName ?? "" : "");
     const saved = await recordHours({
       memberId, memberName, taskId: task.id, taskTitle: task.task, date: body.data.date, minutes: checked.minutes,
-      note: body.data.note?.trim() ?? existing?.note ?? "", byId: member.clerkId, byName: member.displayName,
+      note: body.data.note?.trim() ?? existing?.note ?? "", activity: body.data.activity?.trim(), byId: member.clerkId, byName: member.displayName,
     });
     res.json(SetMemberTaskHoursResponse.parse(workedHoursReply(saved, memberId, memberName, body.data.date)));
   } catch (error) {

@@ -202,6 +202,11 @@ describe("hours on a job", () => {
     expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ memberId: "kit", taskId: "a", taskTitle: "Job a", date: TODAY, minutes: 150, byId: "kit", byName: "Kit" }));
   });
 
+  it("keeps the activity sent with job hours", async () => {
+    await request("PUT", "/tasks/a/hours/me", { date: TODAY, hours: 1, activity: "Mowing" });
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ taskId: "a", activity: "Mowing" }));
+  });
+
   it("refuses hours on a job I am not on", async () => {
     const response = await request("PUT", "/tasks/b/hours/me", { date: TODAY, hours: 2 });
     expect(response.status).toBe(403);

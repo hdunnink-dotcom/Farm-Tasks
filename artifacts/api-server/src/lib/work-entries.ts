@@ -7,6 +7,15 @@ export type HoursFlags = { savedOn: string; changed: boolean; changedByName: str
 export type WorkedHoursRecord = { memberId: string; memberName: string; date: string; hours: number } & HoursFlags;
 export type HoursEntryRecord = WorkedHoursRecord & { taskId: string; taskTitle: string; note: string; activity: string; category: string };
 
+function slug(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+/** One id a work type and activity, so a second save on the same day replaces the first. */
+export function otherHoursId(category: string, activity: string): string {
+  return `other-${slug(category)}-${slug(activity)}`.slice(0, 80);
+}
+
 /** Hours not on a job have task ids starting "other-". */
 export function isOtherHoursId(taskId: string): boolean {
   return taskId.startsWith("other-");

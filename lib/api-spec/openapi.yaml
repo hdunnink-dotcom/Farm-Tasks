@@ -225,6 +225,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HoursPeriod" }
+  /hours/me/other:
+    put:
+      operationId: setMyOtherHours
+      tags: [hours]
+      summary: Save my hours that are not on a job, with a work type, activity and note. 0 hours removes them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OtherHoursInput" }
+      responses:
+        "200":
+          description: The saved hours (hours 0 when removed)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HoursEntry" }
   /hours/{memberId}/{taskId}:
     put:
       operationId: setMemberTaskHours
@@ -1817,6 +1833,15 @@ components:
           type: array
           items: { $ref: "#/components/schemas/HoursEvent" }
       required: [from, to, entries, history]
+    OtherHoursInput:
+      type: object
+      properties:
+        date: { type: string, description: Auckland date the work was done. }
+        hours: { type: number, description: 0.25 to 16 in quarter steps. 0 removes the entry. }
+        category: { type: string, minLength: 1, maxLength: 60, description: The work type. }
+        activity: { type: string, maxLength: 60 }
+        note: { type: string, maxLength: 1000 }
+      required: [date, hours, category]
     HoursInput:
       type: object
       properties:

@@ -970,6 +970,42 @@ export const ListHoursResponse = zod.object({
 
 
 /**
+ * @summary Save my hours that are not on a job, with a work type, activity and note. 0 hours removes them.
+ */
+export const setMyOtherHoursBodyCategoryMax = 60;
+
+export const setMyOtherHoursBodyActivityMax = 60;
+
+export const setMyOtherHoursBodyNoteMax = 1000;
+
+
+
+export const SetMyOtherHoursBody = zod.object({
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number().describe('0.25 to 16 in quarter steps. 0 removes the entry.'),
+  "category": zod.string().min(1).max(setMyOtherHoursBodyCategoryMax).describe('The work type.'),
+  "activity": zod.string().max(setMyOtherHoursBodyActivityMax).optional(),
+  "note": zod.string().max(setMyOtherHoursBodyNoteMax).optional()
+})
+
+export const SetMyOtherHoursResponse = zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number(),
+  "note": zod.string(),
+  "savedOn": zod.string(),
+  "changed": zod.boolean(),
+  "changedByName": zod.string(),
+  "category": zod.string().describe('The job\'s work type (task group), or the saved work type for hours not on a job. Blank when unknown.'),
+  "location": zod.string().describe('The job\'s block. Blank for hours not on a job or a job that is gone.'),
+  "activity": zod.string().describe('What kind of work, such as Mowing or General admin. Blank when not given.')
+})
+
+
+/**
  * @summary Harnold corrects a person's hours on a job on one day
  */
 export const SetMemberTaskHoursParams = zod.object({

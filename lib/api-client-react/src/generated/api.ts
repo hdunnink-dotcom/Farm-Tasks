@@ -45,6 +45,7 @@ import type {
   FarmTask,
   GetFarmMonthlySummaryParams,
   HealthStatus,
+  HoursEntry,
   HoursInput,
   HoursPeriod,
   ImportPlacesParams,
@@ -55,6 +56,7 @@ import type {
   ListSprayRecordsParams,
   ListTaskMovesParams,
   MonthlyTaskSummary,
+  OtherHoursInput,
   PendingTaskList,
   PinInput,
   Place,
@@ -1037,6 +1039,77 @@ export function useListHours<TData = Awaited<ReturnType<typeof listHours>>, TErr
 
 
 
+
+export const getSetMyOtherHoursUrl = () => {
+
+
+
+
+  return `/api/hours/me/other`
+}
+
+/**
+ * @summary Save my hours that are not on a job, with a work type, activity and note. 0 hours removes them.
+ */
+export const setMyOtherHours = async (otherHoursInput: OtherHoursInput, options?: Parameters<typeof customFetch>[1]): Promise<HoursEntry> => {
+
+  return customFetch<HoursEntry>(getSetMyOtherHoursUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(otherHoursInput)
+  }
+);}
+
+
+
+
+
+export const getSetMyOtherHoursMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyOtherHours>>, TError,{data: BodyType<OtherHoursInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMyOtherHours>>, TError,{data: BodyType<OtherHoursInput>}, TContext> => {
+
+const mutationKey = ['setMyOtherHours'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMyOtherHours>>, {data: BodyType<OtherHoursInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setMyOtherHours(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMyOtherHoursMutationResult = NonNullable<Awaited<ReturnType<typeof setMyOtherHours>>>
+    export type SetMyOtherHoursMutationBody = BodyType<OtherHoursInput>
+    export type SetMyOtherHoursMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Save my hours that are not on a job, with a work type, activity and note. 0 hours removes them.
+ */
+export const useSetMyOtherHours = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyOtherHours>>, TError,{data: BodyType<OtherHoursInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setMyOtherHours>>,
+        TError,
+        {data: BodyType<OtherHoursInput>},
+        TContext
+      > => {
+      return useMutation(getSetMyOtherHoursMutationOptions(options));
+    }
 
 export const getSetMemberTaskHoursUrl = (memberId: string,
     taskId: string,) => {

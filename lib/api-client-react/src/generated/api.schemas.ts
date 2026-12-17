@@ -899,6 +899,23 @@ export interface HoursPeriod {
   history: HoursEvent[];
 }
 
+export interface OtherHoursInput {
+  /** Auckland date the work was done. */
+  date: string;
+  /** 0.25 to 16 in quarter steps. 0 removes the entry. */
+  hours: number;
+  /**
+     * The work type.
+     * @minLength 1
+     * @maxLength 60
+     */
+  category: string;
+  /** @maxLength 60 */
+  activity?: string;
+  /** @maxLength 1000 */
+  note?: string;
+}
+
 export interface HoursInput {
   /** Auckland date the work was done. */
   date: string;
