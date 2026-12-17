@@ -59,8 +59,9 @@ describe('RecordSheet', () => {
   });
 
   it('needs the Checked with Harnold tick when the mix had a warning', () => {
-    const onSave = show({ warnings: ['Never mix copper and lime sulphur.'] });
+    const onSave = show({ warnings: [{ ruleId: 'x', message: 'Never mix copper and lime sulphur.', level: 'danger' }] });
     expect(screen.getByTestId('record-warnings').textContent).toContain('Never mix copper and lime sulphur.');
+    expect(screen.getByTestId('record-warnings').getAttribute('data-level')).toBe('danger');
     fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('Tick Checked with Harnold to save this record.');
@@ -70,7 +71,7 @@ describe('RecordSheet', () => {
   });
 
   it('keeps the tick from the mix panel', () => {
-    const onSave = show({ warnings: ['A warning.'], checked: true });
+    const onSave = show({ warnings: [{ ruleId: 'y', message: 'A warning.', level: 'caution' }], checked: true });
     fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ checkedWithHarnold: true }));
   });

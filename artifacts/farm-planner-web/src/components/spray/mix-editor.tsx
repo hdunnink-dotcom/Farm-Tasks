@@ -1,8 +1,9 @@
-import { useId } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
-import type { MixItem, SprayProduct } from '@workspace/api-client-react';
-import { defaultSprayRules, mixWarnings, parseMixNotes, type SprayRule, type SprayUnit } from '@workspace/planner-rules';
+import { useId, useState } from 'react';
+import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
+import type { MixItem, SavedMix, SprayProduct } from '@workspace/api-client-react';
+import { defaultSprayRules, mixWarnings, parseMixNotes, pickRate, type SprayRule, type SprayUnit } from '@workspace/planner-rules';
 import { productFor } from '@/lib/spray-mix';
+import { WarningLines } from './warning-lines';
 
 const UNITS: SprayUnit[] = ['L', 'mL', 'kg', 'g'];
 const field = 'min-h-11 rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 text-sm';
@@ -11,20 +12,61 @@ const iconButton = 'flex size-11 shrink-0 items-center justify-center rounded-fu
 const newId = () => `mix-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 /** Harnold's spray mix on the job form: products per 100 L of water, in mixing order. */
-export function MixEditor({ value, onChange, products, notes, rules = defaultSprayRules() }: {
+export function MixEditor({ value, onChange, products, notes, rules = defaultSprayRules(), places = [], date = '0000-01-01', savedMixes = [], mixId = '', onMixIdChange, onSaveMix }: {
   value: MixItem[];
   onChange: (mix: MixItem[]) => void;
   products: SprayProduct[];
   notes: string;
   rules?: SprayRule[];
+  /** The job's places and first day, for the place and season rules and the farm rates. */
+  places?: Array<{ id: string; name: string; group: string }>;
+  date?: string;
+  savedMixes?: SavedMix[];
+  /** The saved mix this job is linked to. */
+  mixId?: string;
+  onMixIdChange?: (mixId: string) => void;
+  onSaveMix?: (name: string, items: MixItem[]) => Promise<SavedMix>;
 }) {
   const listId = useId();
   const stock = products.filter((product) => !product.hidden);
   const fromNotes = parseMixNotes(notes);
+  const [naming, setNaming] = useState(false);
+  const [mixName, setMixName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveProblem, setSaveProblem] = useState('');
+  const [savedName, setSavedName] = useState<Record<string, string>>({});
+  const linkedName = savedMixes.find((mix) => mix.id === mixId)?.name ?? savedName[mixId];
+  const named = value.filter((item) => item.name.trim());
 
   const link = (item: MixItem): MixItem => {
     const product = productFor({ ...item, productId: '' }, stock);
-    return product ? { ...item, productId: product.id, name: product.name } : { ...item, productId: '' };
+    if (!product) return { ...item, productId: '' };
+    // A newly picked stock product with no amount yet takes the farm rate.
+    const rate = product.id !== item.productId && !item.amount ? pickRate(product.rates, places.map((place) => place.name)) : null;
+    return { ...item, productId: product.id, name: product.name, ...(rate ? { amount: rate.amount, unit: rate.unit } : {}) };
+  };
+  const useSaved = (id: string) => {
+    const mix = savedMixes.find((item) => item.id === id);
+    if (!mix) return;
+    onChange(mix.items.map((item) => ({ ...item, id: newId() })));
+    onMixIdChange?.(mix.id);
+  };
+  const saveMix = async () => {
+    const name = mixName.trim();
+    if (!name || !onSaveMix) return;
+    setSaving(true);
+    setSaveProblem('');
+    try {
+      const saved = await onSaveMix(name, named);
+      setSavedName((current) => ({ ...current, [saved.id]: saved.name }));
+      onMixIdChange?.(saved.id);
+      setNaming(false);
+      setMixName('');
+    } catch {
+      setSaveProblem('Could not save the mix. Try again.');
+    } finally {
+      setSaving(false);
+    }
   };
   const change = (index: number, next: MixItem) => onChange(value.map((item, at) => at === index ? next : item));
   const move = (index: number, by: number) => {
@@ -38,7 +80,7 @@ export function MixEditor({ value, onChange, products, notes, rules = defaultSpr
       const product = productFor(item, products);
       return { name: item.name, tags: product?.tags ?? [], approved: product ? product.approved : true };
     }),
-    places: [], date: '0000-01-01', recent: [], rules,
+    places, date, recent: [], rules,
   });
 
   return (
@@ -69,10 +111,12 @@ export function MixEditor({ value, onChange, products, notes, rules = defaultSpr
           })}
         </ol>
       )}
-      {warnings.length > 0 && (
-        <ul data-testid="mix-editor-warnings" className="space-y-1 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
-          {warnings.map((warning) => <li key={warning.ruleId} className="flex gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{warning.message}</li>)}
-        </ul>
+      <WarningLines testId="mix-editor-warnings" warnings={warnings} />
+      {mixId && linkedName && (
+        <p data-testid="mix-link" className="flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
+          Saved mix: <span className="font-semibold text-[hsl(var(--foreground))]">{linkedName}</span>
+          <button type="button" onClick={() => onMixIdChange?.('')} className="underline">Unlink</button>
+        </p>
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => onChange([...value, { id: newId(), productId: '', name: '', amount: 0, unit: 'L' }])}
@@ -81,7 +125,26 @@ export function MixEditor({ value, onChange, products, notes, rules = defaultSpr
           <button type="button" onClick={() => onChange(fromNotes.map((line) => link({ id: newId(), productId: '', name: line.name, amount: line.amount, unit: line.unit })))}
             className="inline-flex min-h-11 items-center rounded-lg border border-[hsl(var(--border))] px-3 text-sm font-semibold">Read from notes</button>
         )}
+        {savedMixes.length > 0 && (
+          <select aria-label="Use a saved mix" value="" onChange={(event) => useSaved(event.target.value)} className={field}>
+            <option value="">Use a saved mix</option>
+            {savedMixes.map((mix) => <option key={mix.id} value={mix.id}>{mix.name}</option>)}
+          </select>
+        )}
+        {onSaveMix && named.length > 0 && !naming && (
+          <button type="button" onClick={() => { setNaming(true); setMixName(linkedName ?? ''); }}
+            className="inline-flex min-h-11 items-center rounded-lg border border-[hsl(var(--border))] px-3 text-sm font-semibold">Save as a mix</button>
+        )}
       </div>
+      {naming && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input aria-label="Mix name" value={mixName} maxLength={80} placeholder="Olive foliar" onChange={(event) => setMixName(event.target.value)} className={`${field} min-w-0 flex-1`} />
+          <button type="button" disabled={!mixName.trim() || saving} onClick={() => void saveMix()}
+            className="inline-flex min-h-11 items-center rounded-lg bg-[hsl(var(--primary))] px-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] disabled:opacity-40">Save mix</button>
+          <button type="button" onClick={() => { setNaming(false); setSaveProblem(''); }} className="inline-flex min-h-11 items-center rounded-lg border border-[hsl(var(--border))] px-3 text-sm font-semibold">Cancel</button>
+          {saveProblem && <p role="alert" className="w-full text-sm text-red-700">{saveProblem}</p>}
+        </div>
+      )}
     </div>
   );
 }

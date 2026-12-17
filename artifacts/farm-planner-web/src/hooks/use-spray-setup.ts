@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getSpraySetup, type SpraySetup } from '@workspace/api-client-react';
+import { getSpraySetup, listSavedMixes, type SpraySetup } from '@workspace/api-client-react';
 
 /** Same key the generated client uses for GET /spray/setup. */
 export const SPRAY_SETUP_QUERY_KEY = ['/api/spray/setup'] as const;
@@ -35,4 +35,12 @@ export function useSpraySetup(enabled: boolean) {
     initialData: readKeptSetup,
     initialDataUpdatedAt: 0,
   });
+}
+
+/** Same key the generated client uses for GET /spray/mixes. */
+export const SAVED_MIXES_QUERY_KEY = ['/api/spray/mixes'] as const;
+
+/** Harnold's saved mixes, to start a job's mix from. */
+export function useSavedMixes(enabled: boolean) {
+  return useQuery({ queryKey: SAVED_MIXES_QUERY_KEY, queryFn: async () => (await listSavedMixes()).mixes, enabled, staleTime: 60 * 1000 });
 }

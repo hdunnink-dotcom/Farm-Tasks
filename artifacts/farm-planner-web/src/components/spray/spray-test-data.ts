@@ -18,6 +18,7 @@ export const TEST_STOCK: SprayProduct[] = [
   testProduct('p5', 'Mystery mix', [], { approved: false }),
   testProduct('p6', 'Borozinc', ['borozinc']),
   testProduct('p7', 'Old stuff', [], { hidden: true }),
+  testProduct('p8', 'Sulphur dust', ['wettable-sulphur'], { unit: 'kg' }),
 ];
 
 export const TEST_SETUP: SpraySetup = { products: TEST_STOCK, rules: defaultSprayRules(), recent: [], blocks: [] };

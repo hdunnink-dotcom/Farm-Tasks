@@ -1,16 +1,23 @@
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { MixItem } from '@workspace/api-client-react';
+import type { MixItem, SavedMix } from '@workspace/api-client-react';
 import { MixEditor } from './mix-editor';
-import { TEST_STOCK, testLine } from './spray-test-data';
+import { TEST_STOCK, testLine, testProduct } from './spray-test-data';
 
 let latest: MixItem[] = [];
-function Harness({ start = [], notes = '' }: { start?: MixItem[]; notes?: string }) {
+let linked = '';
+type Extra = Partial<Parameters<typeof MixEditor>[0]>;
+function Harness({ start = [], notes = '', extra = {} }: { start?: MixItem[]; notes?: string; extra?: Extra }) {
   const [mix, setMix] = useState<MixItem[]>(start);
+  const [mixId, setMixId] = useState('');
   latest = mix;
-  return <MixEditor value={mix} onChange={(next) => { latest = next; setMix(next); }} products={TEST_STOCK} notes={notes} />;
+  linked = mixId;
+  return <MixEditor value={mix} onChange={(next) => { latest = next; setMix(next); }} products={TEST_STOCK} notes={notes}
+    mixId={mixId} onMixIdChange={(id) => { linked = id; setMixId(id); }} {...extra} />;
 }
+const RATED = [...TEST_STOCK, testProduct('r1', 'Leaf feed', ['seaweed'], { rates: [{ label: 'apples', amount: 3, unit: 'L' }, { label: 'olives', amount: 1.5, unit: 'L' }] })];
+const SAVED: SavedMix = { id: 'mix-olive', name: 'Olive foliar', notes: '', items: [testLine('s1', 'p1', 'Sea tonic', 2, 'L'), testLine('s2', 'p2', 'Fish brew', 1, 'L')], updatedAt: '2026-12-17T00:00:00.000Z' };
 const names = () => latest.map((item) => item.name);
 
 describe('MixEditor', () => {
@@ -58,5 +65,48 @@ describe('MixEditor', () => {
   it('shows the warnings for the mix as Harnold builds it', () => {
     render(<Harness start={[testLine('a', 'p3', 'Copper powder', 90, 'g'), testLine('b', 'p4', 'Lime sulphur', 2, 'L')]} />);
     expect(screen.getByTestId('mix-editor-warnings').textContent).toContain('Never mix copper and lime sulphur.');
+  });
+
+  it('shows a red stop for sulphur with fish and an orange check for sulphur with seaweed', () => {
+    render(<Harness start={[testLine('a', 'p8', 'Sulphur dust', 300, 'g'), testLine('b', 'p2', 'Fish brew', 1, 'L'), testLine('c', 'p1', 'Sea tonic', 2, 'L')]} />);
+    const levels = Array.from(screen.getByTestId('mix-editor-warnings').querySelectorAll('li')).map((line) => `${line.getAttribute('data-level')} ${line.textContent}`);
+    expect(levels).toContain('danger !Never mix Microthiol with Biomarinus fish (fish oil, label).');
+    expect(levels.some((line) => line.startsWith('caution') && line.includes('jar test first'))).toBe(true);
+  });
+
+  it('warns about the job places and day', () => {
+    render(<Harness start={[testLine('a', 'p1', 'Sea tonic', 2, 'L')]} extra={{ places: [{ id: 'o9', name: 'Olive grove', group: 'Orchards' }], date: '2026-12-01' }} />);
+    expect(screen.getByTestId('mix-editor-warnings').textContent).toContain('No sprays on olives while they flower');
+  });
+
+  it('fills the amount from the farm rate for the job places when a stock product is picked', () => {
+    render(<Harness extra={{ products: RATED, places: [{ id: 'o9', name: 'Olive grove', group: 'Orchards' }] }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
+    fireEvent.change(screen.getByLabelText('Product 1'), { target: { value: 'Leaf feed' } });
+    expect(latest[0]).toMatchObject({ productId: 'r1', amount: 1.5, unit: 'L' });
+  });
+
+  it('keeps an amount Harnold already typed', () => {
+    render(<Harness start={[testLine('a', '', 'Leaf', 4, 'L')]} extra={{ products: RATED }} />);
+    fireEvent.change(screen.getByLabelText('Product 1'), { target: { value: 'Leaf feed' } });
+    expect(latest[0]).toMatchObject({ productId: 'r1', amount: 4 });
+  });
+
+  it('uses a saved mix and links the job to it', () => {
+    render(<Harness extra={{ savedMixes: [SAVED] }} />);
+    fireEvent.change(screen.getByLabelText('Use a saved mix'), { target: { value: 'mix-olive' } });
+    expect(names()).toEqual(['Sea tonic', 'Fish brew']);
+    expect(linked).toBe('mix-olive');
+    expect(screen.getByTestId('mix-link').textContent).toContain('Olive foliar');
+  });
+
+  it('saves the mix under a name and links the job to it', async () => {
+    const onSaveMix = vi.fn(async (name: string, items: MixItem[]) => ({ ...SAVED, id: 'mix-new', name, items }));
+    render(<Harness start={[testLine('a', 'p1', 'Sea tonic', 2, 'L')]} extra={{ onSaveMix }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a mix' }));
+    fireEvent.change(screen.getByLabelText('Mix name'), { target: { value: ' Olive foliar ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save mix' }));
+    await vi.waitFor(() => expect(linked).toBe('mix-new'));
+    expect(onSaveMix).toHaveBeenCalledWith('Olive foliar', [expect.objectContaining({ name: 'Sea tonic' })]);
   });
 });

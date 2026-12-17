@@ -25,7 +25,7 @@ import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
-import { useSpraySetup } from '@/hooks/use-spray-setup';
+import { useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
 import { useWindowWidth } from '@/hooks/use-window-width';
 
 export default function PlanPage() {
@@ -63,6 +63,7 @@ export default function PlanPage() {
   const editingTask = editingId ? tasks.find((task) => task.id === editingId) : undefined;
   const workers = useWorkers(isHarnold).data ?? [];
   const places = usePlaces(Boolean(member)).data ?? [];
+  const savedMixes = useSavedMixes(isHarnold).data;
   const sprayProducts = useSpraySetup(isHarnold).data?.products;
   const pins = usePins(Boolean(member)).data ?? [];
   const myPin = member ? pins.find((pin) => pin.memberId === member.clerkId) : undefined;
@@ -188,7 +189,7 @@ export default function PlanPage() {
           workers={workers}
           canAssign
           places={places}
-          sprayProducts={sprayProducts}
+          sprayProducts={sprayProducts} savedMixes={savedMixes}
         />
       )}
     </PlannerShell>

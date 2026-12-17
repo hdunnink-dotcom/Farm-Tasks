@@ -7,7 +7,7 @@ import { BiogroCheck } from '@/components/spray/biogro-check';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
-import { SPRAY_SETUP_QUERY_KEY, useSpraySetup } from '@/hooks/use-spray-setup';
+import { SPRAY_SETUP_QUERY_KEY, useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
 import { SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, WAITING_RECORDS_QUERY_KEY, useSkippedJobs, useUnseenMoves, useWaitingJobs, useWaitingSprayRecords } from '@/hooks/use-moves';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
@@ -125,6 +125,7 @@ export default function NeedsYouPage() {
   const places = usePlaces(isHarnold).data ?? [];
   const spraySetup = useSpraySetup(isHarnold).data;
   const sprayProducts = spraySetup?.products;
+  const savedMixes = useSavedMixes(isHarnold).data;
   const records = useWaitingSprayRecords(isHarnold);
   const queryClient = useQueryClient();
   const [changing, setChanging] = useState<FarmTask | undefined>();
@@ -187,6 +188,7 @@ export default function NeedsYouPage() {
           canAssign
           places={places}
           sprayProducts={sprayProducts}
+          savedMixes={savedMixes}
         />
       )}
     </PlannerShell>

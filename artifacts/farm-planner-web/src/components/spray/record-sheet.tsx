@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import type { MixWarning } from '@workspace/planner-rules';
+import { WarningLines } from './warning-lines';
 import type { FarmTask, MixItem, Place, SprayBlockInfo, SprayRecordInput } from '@workspace/api-client-react';
 import { Sheet } from '@/components/plan/finish-sheets';
 import { productTotal, recordProducts, splitLitres, startingBlocks } from '@/lib/spray-record';
@@ -11,7 +12,7 @@ const button = 'min-h-11 rounded-lg px-4 text-sm font-semibold';
 export function RecordSheet({ task, items, warnings, checked: startChecked, tankLitres, tanks: startTanks, blocksInfo, places, date, onSave, onClose }: {
   task: FarmTask;
   items: MixItem[];
-  warnings: string[];
+  warnings: Array<Pick<MixWarning, 'message' | 'level'> & { ruleId?: string }>;
   checked: boolean;
   tankLitres: number;
   tanks: number;
@@ -48,7 +49,7 @@ export function RecordSheet({ task, items, warnings, checked: startChecked, tank
       taskId: task.id, date, tankLitres, tanks: count,
       blocks: blocks.map((block, index) => ({ ...block, litres: amounts[index] })),
       products: products.map((product) => ({ ...product, batch: product.batch.trim() })),
-      weather: weather.trim(), equipment: equipment.trim(), warnings, checkedWithHarnold: warnings.length ? checked : false,
+      weather: weather.trim(), equipment: equipment.trim(), warnings: warnings.map((warning) => warning.message), checkedWithHarnold: warnings.length ? checked : false,
     });
   };
 
@@ -96,12 +97,11 @@ export function RecordSheet({ task, items, warnings, checked: startChecked, tank
         </label>
 
         {warnings.length > 0 && (
-          <div data-testid="record-warnings" className="space-y-2 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
-            <ul className="space-y-1">{warnings.map((warning) => <li key={warning} className="flex gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{warning}</li>)}</ul>
+          <WarningLines testId="record-warnings" warnings={warnings}>
             <label className="flex min-h-11 items-center gap-3 font-semibold">
               <input type="checkbox" checked={checked} onChange={(event) => { setChecked(event.target.checked); setProblem(''); }} className="size-5 accent-amber-600" />Checked with Harnold
             </label>
-          </div>
+          </WarningLines>
         )}
 
         {problem && <p role="alert" className="rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">{problem}</p>}

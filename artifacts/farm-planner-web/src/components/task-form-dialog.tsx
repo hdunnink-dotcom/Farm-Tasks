@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, useMemo } from 'react';
 import { Check, Loader2, Plus, X, Trash2, Paperclip, Camera, FileUp, Crosshair, MapPinned, ExternalLink } from 'lucide-react';
 import { useAuth } from '@clerk/react';
-import { useGetFarmSettings, useRequestFarmAttachmentUpload, useCompleteFarmAttachmentUpload, useDeleteFarmAttachment, getGetFarmSettingsQueryKey, getListFarmTasksQueryKey, type FarmAttachment, type FarmTask, type Place, type SprayProduct, type TaskInput, type TaskRecurrence, type TaskSubtask } from '@workspace/api-client-react';
+import { useGetFarmSettings, useRequestFarmAttachmentUpload, useCompleteFarmAttachmentUpload, useDeleteFarmAttachment, getGetFarmSettingsQueryKey, getListFarmTasksQueryKey, saveSavedMix, type FarmAttachment, type FarmTask, type MixItem, type Place, type SavedMix, type SprayProduct, type TaskInput, type TaskRecurrence, type TaskSubtask } from '@workspace/api-client-react';
 import { MixEditor } from '@/components/spray/mix-editor';
 import { useQueryClient } from '@tanstack/react-query';
 import { FormField } from './farm-planner';
 import { monthChoices, monthLabel } from '@/lib/task-month';
-import { calendarStartDayKey, isValidAucklandDateKey, normalizeTaskSchedule, taskScheduledDateKeys } from '@/lib/task-calendar';
+import { calendarStartDayKey, isValidAucklandDateKey, localAucklandDateKey, normalizeTaskSchedule, taskScheduledDateKeys } from '@/lib/task-calendar';
 import { attachmentErrorMessage, MAX_ATTACHMENT_SIZE, uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { FARM_MAP_START_URL } from '@/lib/task-map-links';
@@ -40,6 +40,8 @@ type TaskFormDialogProps = {
   places?: Place[];
   /** The farm's spray stock, for Harnold's mix editor. */
   sprayProducts?: SprayProduct[];
+  /** Harnold's saved mixes, to start the job's mix from. */
+  savedMixes?: SavedMix[];
 };
 
 const blankDraft: TaskDraft = {
@@ -96,7 +98,7 @@ function taskAssignees(task?: Pick<TaskInput, 'assigneeId' | 'assigneeName' | 'a
   return { ids, names };
 }
 
-export function TaskFormDialog({ open, task, pending = false, error, onClose, onSave, workers = [], canAssign = false, initialDraft, places = [], sprayProducts = [] }: TaskFormDialogProps) {
+export function TaskFormDialog({ open, task, pending = false, error, onClose, onSave, workers = [], canAssign = false, initialDraft, places = [], sprayProducts = [], savedMixes = [] }: TaskFormDialogProps) {
   const [draft, setDraft] = useState<TaskDraft>(blankDraft);
   const [subtasksText, setSubtasksText] = useState('');
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
@@ -130,6 +132,14 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
   const [uploadingFiles, setUploadingFiles] = useState<Record<string, { name: string; progress: number }>>({});
 
   const settingsQuery = useGetFarmSettings({ query: { queryKey: getGetFarmSettingsQueryKey(), enabled: open } });
+  // Place and season rules check the job's first day, or today.
+  const mixDate = [...(draft.scheduledDates ?? [])].sort()[0] ?? calendarStartDayKey(draft.calendarStart ?? '') ?? localAucklandDateKey();
+  const saveMix = async (name: string, items: MixItem[]): Promise<SavedMix> => {
+    const id = `mix-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const { mix } = await saveSavedMix(id, { name, notes: '', items });
+    await queryClient.invalidateQueries({ queryKey: ['/api/spray/mixes'] });
+    return mix;
+  };
   const groups = settingsQuery.data?.groups?.length ? settingsQuery.data.groups : DEFAULT_FARM_GROUPS;
   const locations = settingsQuery.data?.locations ?? [];
 
@@ -534,7 +544,9 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
               <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" checked={Boolean(draft.fixedDate)} onChange={(event) => set('fixedDate', event.target.checked)} data-testid="input-task-fixed" className="size-5" />Fixed date (crew can't move it)</label>
             </div>
           )}
-          {canAssign && <MixEditor value={draft.mix ?? []} onChange={(mix) => setDraft((current) => ({ ...current, mix }))} products={sprayProducts} notes={draft.notes ?? ''} />}
+          {canAssign && <MixEditor value={draft.mix ?? []} onChange={(mix) => setDraft((current) => ({ ...current, mix }))} products={sprayProducts} notes={draft.notes ?? ''}
+            places={places.filter((place) => (draft.placeIds ?? []).includes(place.id))} date={mixDate}
+            savedMixes={savedMixes} mixId={draft.mixId ?? ''} onMixIdChange={(mixId) => setDraft((current) => ({ ...current, mixId }))} onSaveMix={saveMix} />}
           <div className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted)/.28)] p-4">
             <p className="font-mono text-[10px] uppercase tracking-[.12em] text-[hsl(var(--muted-foreground))]">Field pin</p>
             <p className="mt-1 text-xs leading-5 text-[hsl(var(--muted-foreground))]">Add coordinates from a phone-captured pin or map. The block name above remains separate.</p>

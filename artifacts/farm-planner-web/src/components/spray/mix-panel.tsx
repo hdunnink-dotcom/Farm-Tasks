@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import type { FarmTask, MixItem, Place, SpraySetup } from '@workspace/api-client-react';
-import { formatAmount, scaleAmount, type SprayUnit } from '@workspace/planner-rules';
+import { formatAmount, pickRate, scaleAmount, type SprayUnit } from '@workspace/planner-rules';
 import { nextTank, readSprayProgress, saveSprayProgress, type SprayProgress } from '@/lib/spray-progress';
-import { orderedMix, warningsForMix } from '@/lib/spray-mix';
+import { jobPlaces, orderedMix, warningsForMix } from '@/lib/spray-mix';
+import { WarningLines } from './warning-lines';
 
 export const TANK_SIZES = [2, 20, 40, 100, 300] as const;
 const UNITS: SprayUnit[] = ['L', 'mL', 'kg', 'g'];
@@ -56,16 +57,13 @@ export function MixPanel({ task, setup, places, today }: { task: FarmTask; setup
         ))}
       </ol>
       <p className="text-xs text-[hsl(var(--muted-foreground))]">Amounts are for a {progress.tankLitres} L tank. Put them in from the top down.</p>
-      {warnings.length > 0 && (
-        <div data-testid="mix-warnings" className="space-y-2 rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
-          <ul className="space-y-1">{warnings.map((warning) => <li key={warning.ruleId} className="flex gap-2"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{warning.message}</li>)}</ul>
-          <label className="flex min-h-11 items-center gap-3 font-semibold">
-            <input type="checkbox" checked={progress.checked} disabled={readOnly} onChange={(event) => update({ ...progress, checked: event.target.checked })} className="size-5 accent-amber-600" />Checked with Harnold
-          </label>
-        </div>
-      )}
+      <WarningLines testId="mix-warnings" warnings={warnings}>
+        <label className="flex min-h-11 items-center gap-3 font-semibold">
+          <input type="checkbox" checked={progress.checked} disabled={readOnly} onChange={(event) => update({ ...progress, checked: event.target.checked })} className="size-5 accent-amber-600" />Checked with Harnold
+        </label>
+      </WarningLines>
       {!readOnly && (adding
-        ? <AddFromStock setup={setup} onCancel={() => setAdding(false)} onAdd={(item) => { update({ ...progress, extras: [...progress.extras, item] }); setAdding(false); }} />
+        ? <AddFromStock setup={setup} placeNames={jobPlaces(task, places).map((place) => place.name)} onCancel={() => setAdding(false)} onAdd={(item) => { update({ ...progress, extras: [...progress.extras, item] }); setAdding(false); }} />
         : <div className="flex flex-wrap gap-2">
             <button type="button" className={button} onClick={() => update(nextTank(progress))}>Next tank</button>
             <button type="button" className={button} onClick={() => setAdding(true)}><Plus size={15} aria-hidden="true" />Add from stock</button>
@@ -74,19 +72,26 @@ export function MixPanel({ task, setup, places, today }: { task: FarmTask; setup
   );
 }
 
-function AddFromStock({ setup, onAdd, onCancel }: { setup: SpraySetup; onAdd: (item: MixItem) => void; onCancel: () => void }) {
+function AddFromStock({ setup, placeNames, onAdd, onCancel }: { setup: SpraySetup; placeNames: string[]; onAdd: (item: MixItem) => void; onCancel: () => void }) {
   const stock = setup.products.filter((product) => !product.hidden);
+  const rateFor = (id: string) => pickRate(stock.find((item) => item.id === id)?.rates, placeNames);
   const [productId, setProductId] = useState(stock[0]?.id ?? '');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(() => String(rateFor(stock[0]?.id ?? '')?.amount ?? ''));
   const product = stock.find((item) => item.id === productId);
-  const [unit, setUnit] = useState<SprayUnit>(product?.unit ?? 'L');
+  const [unit, setUnit] = useState<SprayUnit>(rateFor(productId)?.unit ?? product?.unit ?? 'L');
+  const choose = (id: string) => {
+    const rate = rateFor(id);
+    setProductId(id);
+    setAmount(rate ? String(rate.amount) : '');
+    setUnit(rate?.unit ?? stock.find((item) => item.id === id)?.unit ?? 'L');
+  };
   const value = Number(amount);
   const ready = Boolean(product) && amount.trim() !== '' && Number.isFinite(value) && value > 0;
   const field = 'min-h-11 rounded-xl border border-[hsl(var(--border))] bg-transparent px-2 text-sm';
   return (
     <div className="space-y-2 rounded-xl bg-[hsl(var(--muted))] p-3">
       <label className="block text-sm font-semibold">Product
-        <select value={productId} onChange={(event) => { setProductId(event.target.value); setUnit(stock.find((item) => item.id === event.target.value)?.unit ?? 'L'); }} className={`${field} mt-1 block w-full`}>
+        <select value={productId} onChange={(event) => choose(event.target.value)} className={`${field} mt-1 block w-full`}>
           {stock.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
@@ -100,6 +105,15 @@ function AddFromStock({ setup, onAdd, onCancel }: { setup: SpraySetup; onAdd: (i
           </select>
         </label>
       </div>
+      {(product?.rates?.length ?? 0) > 1 && (
+        <div role="group" aria-label="Farm rates" className="flex flex-wrap gap-2">
+          {product!.rates!.map((rate) => {
+            const text = `${rate.amount} ${rate.unit}${rate.label ? ` ${rate.label}` : ''}`;
+            return <button key={text} type="button" onClick={() => { setAmount(String(rate.amount)); setUnit(rate.unit); }} className={`${button} min-h-9 text-xs`}>{text}</button>;
+          })}
+        </div>
+      )}
+      {product && !product.rates?.length && <p className="text-xs text-[hsl(var(--muted-foreground))]">No farm rate for this one: check the label.</p>}
       <div className="flex gap-2">
         <button type="button" disabled={!ready} onClick={() => product && onAdd({ id: `extra-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, productId: product.id, name: product.name, amount: value, unit })} className={`${button} disabled:opacity-40`}>Add to mix</button>
         <button type="button" onClick={onCancel} className={button}>Cancel</button>

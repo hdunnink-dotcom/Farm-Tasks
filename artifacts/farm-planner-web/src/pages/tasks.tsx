@@ -32,7 +32,7 @@ import { compareTasksBySort, type TaskSort } from '@/lib/task-sort';
 import { DEFAULT_FARM_GROUPS } from '@/lib/farm-settings-options';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
-import { useSpraySetup } from '@/hooks/use-spray-setup';
+import { useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
 import { useWorkers } from '@/hooks/use-workers';
 
 export function resolveEditTaskHandoff<T extends { id: string }>(
@@ -81,6 +81,7 @@ export default function TasksPage() {
   const [handoffError, setHandoffError] = useState('');
   const accountScope = member?.clerkId === activeIdentity ? member.clerkId : null;
   const places = usePlaces(Boolean(accountScope)).data ?? [];
+  const savedMixes = useSavedMixes(Boolean(accountScope) && member?.role === 'master').data;
   const sprayProducts = useSpraySetup(Boolean(accountScope) && member?.role === 'master').data?.products;
   const offline = useOfflineFieldbook(true, accountScope, Boolean(isLoaded && isSignedIn && userId));
   const myPin = (usePins(Boolean(accountScope)).data ?? []).find((pin) => pin.memberId === accountScope);
@@ -467,7 +468,7 @@ export default function TasksPage() {
         {tasks.length > 0 && <div className="mt-7 flex items-center justify-between border-t border-[hsl(var(--border))] pt-4 text-[11px] text-[hsl(var(--muted-foreground))]"><span data-testid="text-task-count">{filteredTasks.length} of {tasks.length} tasks shown</span><span className="inline-flex items-center gap-1.5"><Check size={13} /> changes sync to source</span></div>}
       </div>
       <CompactTaskCreate open={Boolean(accountScope && quickCreateOpen)} onOpenChange={setQuickCreateOpen} workers={workers} places={places} onSave={async (draft) => { await offline.saveTask(undefined, draft); setFeedback('New task added.'); }} onContinue={continueQuickCreate} />
-      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} initialDraft={initialDraft} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); setInitialDraft(undefined); }} onSave={save} workers={workers} canAssign={member?.role === 'master'} places={places} sprayProducts={sprayProducts} />
+      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} initialDraft={initialDraft} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); setInitialDraft(undefined); }} onSave={save} workers={workers} canAssign={member?.role === 'master'} places={places} sprayProducts={sprayProducts} savedMixes={savedMixes} />
       <TaskDetailsDialog task={accountScope ? detailTask : undefined} places={places} onClose={() => setDetailTask(undefined)} />
       {finish.sheets}
     </PlannerShell>

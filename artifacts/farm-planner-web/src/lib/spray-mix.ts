@@ -26,15 +26,19 @@ export function orderedMix(mix: MixItem[], extras: MixItem[], products: SprayPro
  * Warnings for this mix on the job's places today. A line Harnold typed that
  * is not in the stock list is taken as approved: he set the job.
  */
+/** The job's places, in the order picked. */
+export function jobPlaces(task: Pick<FarmTask, 'placeIds'>, places: Place[]): Place[] {
+  return (task.placeIds ?? []).map((id) => places.find((place) => place.id === id)).filter((place): place is Place => Boolean(place));
+}
+
 export function warningsForMix(input: { items: MixItem[]; task: Pick<FarmTask, 'placeIds'>; places: Place[]; setup: SpraySetup; date: string }): MixWarning[] {
   const { items, task, places, setup, date } = input;
-  const jobPlaces = (task.placeIds ?? []).map((id) => places.find((place) => place.id === id)).filter((place): place is Place => Boolean(place));
   return mixWarnings({
     items: items.map((item) => {
       const product = productFor(item, setup.products);
       return { name: item.name, tags: product?.tags ?? [], approved: product ? product.approved : true };
     }),
-    places: jobPlaces.map((place) => ({ id: place.id, name: place.name, group: place.group })),
+    places: jobPlaces(task, places).map((place) => ({ id: place.id, name: place.name, group: place.group })),
     date,
     recent: setup.recent,
     rules: setup.rules,

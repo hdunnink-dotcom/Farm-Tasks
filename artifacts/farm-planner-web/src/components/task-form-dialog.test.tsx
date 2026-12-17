@@ -10,6 +10,7 @@ const farmSettingsState = vi.hoisted(() => ({ data: undefined as {
 } | undefined }));
 const attachmentMutation = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
 const queryClient = vi.hoisted(() => ({ invalidateQueries: vi.fn() }));
+const saveSavedMix = vi.hoisted(() => vi.fn());
 
 vi.mock('@clerk/react', () => ({ useAuth: () => ({ isSignedIn: true }) }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => queryClient }));
@@ -20,6 +21,7 @@ vi.mock('@workspace/api-client-react', () => ({
   useRequestFarmAttachmentUpload: () => ({ mutateAsync: vi.fn() }),
   useCompleteFarmAttachmentUpload: () => ({ mutateAsync: vi.fn() }),
   useDeleteFarmAttachment: () => ({ ...attachmentMutation, isPending: false }),
+  saveSavedMix,
 }));
 
 import { TaskFormDialog } from './task-form-dialog';
@@ -450,6 +452,27 @@ describe('TaskFormDialog planning fields and places', () => {
     fireEvent.change(screen.getByLabelText('Amount 1 per 100 L'), { target: { value: '2' } });
     fireEvent.click(screen.getByTestId('button-save-task'));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ mix: [expect.objectContaining({ productId: 'p1', name: 'Sea tonic', amount: 2, unit: 'L' })] }), []);
+  });
+
+  it('links the job to a saved mix Harnold picks', () => {
+    const onSave = vi.fn();
+    const items = [{ id: 's1', productId: 'p1', name: 'Sea tonic', amount: 2, unit: 'L' as const }];
+    render(<TaskFormDialog open canAssign onClose={vi.fn()} onSave={onSave} initialDraft={{ task: 'Olive foliar' }}
+      savedMixes={[{ id: 'mix-olive', name: 'Olive foliar', notes: '', items, updatedAt: '2026-12-17T00:00:00.000Z' }]} />);
+    fireEvent.change(screen.getByLabelText('Use a saved mix'), { target: { value: 'mix-olive' } });
+    fireEvent.click(screen.getByTestId('button-save-task'));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ mixId: 'mix-olive', mix: [expect.objectContaining({ name: 'Sea tonic', amount: 2 })] }), []);
+  });
+
+  it('saves the job mix as a saved mix and refreshes the list', async () => {
+    saveSavedMix.mockImplementation(async (id: string, input: { name: string; items: unknown[] }) => ({ mix: { id, notes: '', updatedAt: '', ...input }, openJobs: 0 }));
+    render(<TaskFormDialog open canAssign onClose={vi.fn()} onSave={vi.fn()} initialDraft={{ task: 'Olive foliar', mix: [{ id: 'a', productId: '', name: 'Sea tonic', amount: 2, unit: 'L' }] }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a mix' }));
+    fireEvent.change(screen.getByLabelText('Mix name'), { target: { value: 'Olive foliar' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save mix' }));
+    await waitFor(() => expect(screen.getByTestId('mix-link').textContent).toContain('Olive foliar'));
+    expect(saveSavedMix).toHaveBeenCalledWith(expect.stringMatching(/^mix-/), expect.objectContaining({ name: 'Olive foliar', notes: '' }));
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['/api/spray/mixes'] });
   });
 
   it('clears the hours when Harnold empties the box', () => {

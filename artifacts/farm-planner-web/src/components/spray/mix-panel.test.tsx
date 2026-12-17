@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MixPanel } from './mix-panel';
-import { TEST_SETUP, testLine } from './spray-test-data';
+import { TEST_SETUP, TEST_STOCK, testLine, testProduct } from './spray-test-data';
 import { testJob } from '@/components/plan/plan-test-data';
 import { testPlace } from '@/components/place-test-data';
 
@@ -25,6 +25,22 @@ function addFromStock(product: string, perHundred: string) {
 
 describe('MixPanel', () => {
   afterEach(() => { cleanup(); localStorage.clear(); });
+
+  it('fills Add from stock with the farm rate for the job places, with the other rates as buttons', () => {
+    const rated = testProduct('r1', 'Leaf feed', ['seaweed'], { rates: [{ label: 'stonefruit', amount: 3, unit: 'L' }, { label: 'apples', amount: 1.5, unit: 'L' }] });
+    render(<MixPanel task={job()} setup={{ ...TEST_SETUP, products: [...TEST_STOCK, rated] }} places={places} today="2026-12-17" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add from stock' }));
+    fireEvent.change(screen.getByLabelText('Product'), { target: { value: 'r1' } });
+    const box = screen.getByLabelText('Amount per 100 L') as HTMLInputElement;
+    expect(box.value).toBe('1.5');
+    fireEvent.click(screen.getByRole('button', { name: '3 L stonefruit' }));
+    expect(box.value).toBe('3');
+  });
+
+  it('marks a red stop on the card', () => {
+    show(job({ mix: [testLine('m1', 'p8', 'Sulphur dust', 300, 'g'), testLine('m2', 'p2', 'Fish brew', 1, 'L')] }));
+    expect(screen.getByTestId('mix-warnings').getAttribute('data-level')).toBe('danger');
+  });
 
   it('shows the amounts for the tank size picked', () => {
     show();
@@ -71,12 +87,11 @@ describe('MixPanel', () => {
 
   it('warns when an added product does not go with the mix, and takes the Checked with Harnold tick', () => {
     show();
-    expect(screen.queryByTestId('mix-warnings')).toBeNull();
+    expect(screen.getByTestId('mix-warnings').getAttribute('data-level')).toBe('caution');
     addFromStock('p4', '2');
     expect(names()).toContain('Lime sulphur');
-    const warnings = screen.getByTestId('mix-warnings').textContent;
-    expect(warnings).toContain('Never mix copper and lime sulphur.');
-    expect(warnings).toContain('No lime sulphur on apples.');
+    expect(screen.getByTestId('mix-warnings').getAttribute('data-level')).toBe('danger');
+    expect(screen.getByTestId('mix-warnings').textContent).toContain('Never mix copper and lime sulphur.');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Checked with Harnold' }));
     expect(JSON.parse(localStorage.getItem('spray-progress:j1') ?? '{}').checked).toBe(true);
   });

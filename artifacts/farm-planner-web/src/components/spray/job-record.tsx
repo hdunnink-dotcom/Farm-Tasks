@@ -11,7 +11,7 @@ export function JobRecord({ task, date, onSave, onClose }: { task: FarmTask; dat
   const places = usePlaces(true).data ?? [];
   const progress = readSprayProgress(task.id);
   const items = orderedMix(task.mix ?? [], progress.extras, setup.products, setup.rules);
-  const warnings = warningsForMix({ items, task, places, setup, date }).map((warning) => warning.message);
+  const warnings = warningsForMix({ items, task, places, setup, date });
   return (
     <RecordSheet task={task} items={items} warnings={warnings} checked={progress.checked} tankLitres={progress.tankLitres}
       tanks={tanksMixed(progress)} blocksInfo={setup.blocks} places={places} date={date} onSave={onSave} onClose={onClose} />

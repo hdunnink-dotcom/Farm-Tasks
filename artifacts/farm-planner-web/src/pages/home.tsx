@@ -41,7 +41,7 @@ import { aucklandDate } from '@workspace/planner-rules';
 import { MonthlyOverview } from '@/components/monthly-overview';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
-import { useSpraySetup } from '@/hooks/use-spray-setup';
+import { useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
 import { usePhoneStart } from '@/hooks/use-phone-start';
 import { useWorkers } from '@/hooks/use-workers';
 import { trackEvent } from '@/lib/analytics';
@@ -90,6 +90,7 @@ export default function HomePage() {
     setFeedback('');
   }, [activeIdentity]);
   const isOwner = member?.role === 'master';
+  const savedMixes = useSavedMixes(Boolean(accountScope) && isOwner).data;
   const sprayProducts = useSpraySetup(Boolean(accountScope) && isOwner).data?.products;
   const isHarnold = member?.isHarnold === true;
 
@@ -510,7 +511,7 @@ export default function HomePage() {
         {isOwner && <MonthlyOverview accountScope={accountScope} tasks={tasks} />}
       </div>
 
-      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); }} onSave={handleSave} workers={workers} canAssign={isOwner} places={places} sprayProducts={sprayProducts} />
+      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); }} onSave={handleSave} workers={workers} canAssign={isOwner} places={places} sprayProducts={sprayProducts} savedMixes={savedMixes} />
       <TaskDetailsDialog
         task={accountScope ? detailTask : undefined}
         places={places}
