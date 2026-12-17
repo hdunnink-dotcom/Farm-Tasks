@@ -117,6 +117,16 @@ describe('Full job card', () => {
     expect(screen.getByTestId('job-card-worked').textContent).toBe('Hours worked: Kit 2 h, Lou 1.5 h');
   });
 
+  it('marks hours added or changed on a later day, per person', () => {
+    const workedHours = [
+      { memberId: 'k', memberName: 'Kit', date: '2026-12-16', hours: 1.5, savedOn: '2026-12-18', changed: false, changedByName: '' },
+      { memberId: 'l', memberName: 'Lou', date: '2026-12-16', hours: 1, savedOn: '2026-12-16', changed: false, changedByName: '' },
+      { memberId: 's', memberName: 'Sam', date: '2026-12-16', hours: 2, savedOn: '2026-12-16', changed: true, changedByName: 'Harnold' },
+    ];
+    render(<TaskDetailsDialog task={job({ workedHours } as Partial<FarmTask>)} onClose={vi.fn()} />);
+    expect(screen.getByTestId('job-card-worked').textContent).toBe('Hours worked: Kit 1.5 h (added Fri 18), Lou 1 h, Sam 2 h (changed by Harnold)');
+  });
+
   it('shows no hours worked line when nobody has hours on the job', () => {
     render(<TaskDetailsDialog task={job()} onClose={vi.fn()} />);
     expect(screen.queryByTestId('job-card-worked')).toBeNull();

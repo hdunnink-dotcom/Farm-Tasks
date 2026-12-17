@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testJob } from '@/components/plan/plan-test-data';
-import { askHoursOnDone, canAddMyHours, suggestedHoursFor } from './my-hours';
+import { askHoursOnDone, canAddMyHours, hoursDayChoices, hoursMarker, startDayForHours, suggestedHoursFor } from './my-hours';
 import { rememberStart } from './job-start';
 
 afterEach(() => localStorage.clear());
@@ -65,5 +65,53 @@ describe('askHoursOnDone', () => {
     await wrapped(testJob('b', { done: true }), { task: 'b', done: true });
     expect(ask).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('hoursDayChoices', () => {
+  it('offers today, yesterday, then the last 14 days by name', () => {
+    const days = hoursDayChoices('2026-12-17');
+    expect(days).toHaveLength(15);
+    expect(days[0]).toEqual({ date: '2026-12-17', label: 'Today' });
+    expect(days[1]).toEqual({ date: '2026-12-16', label: 'Yesterday' });
+    expect(days[2]).toEqual({ date: '2026-12-15', label: 'Tue 15 Dec' });
+    expect(days[14]).toEqual({ date: '2026-12-03', label: 'Thu 3 Dec' });
+  });
+
+  it('crosses a month end', () => {
+    expect(hoursDayChoices('2027-01-01')[2]).toEqual({ date: '2026-12-30', label: 'Wed 30 Dec' });
+  });
+});
+
+describe('startDayForHours', () => {
+  it('starts Done on today', () => {
+    expect(startDayForHours(testJob('a', { scheduledDates: ['2026-12-15'] }), 'done', '2026-12-17')).toBe('2026-12-17');
+  });
+
+  it('starts Add my hours on the planned day when it is in range', () => {
+    expect(startDayForHours(testJob('a', { scheduledDates: ['2026-12-10', '2026-12-15', '2026-12-19'] }), 'hours', '2026-12-17')).toBe('2026-12-15');
+  });
+
+  it('starts on today when the planned day is too old or still to come', () => {
+    expect(startDayForHours(testJob('a', { scheduledDates: ['2026-11-01'] }), 'hours', '2026-12-17')).toBe('2026-12-17');
+    expect(startDayForHours(testJob('a', { scheduledDates: ['2026-12-19'] }), 'hours', '2026-12-17')).toBe('2026-12-17');
+  });
+});
+
+describe('hoursMarker', () => {
+  const entry = { memberId: 'k', memberName: 'Kit', date: '2026-12-17', hours: 2 };
+  it('says nothing for hours saved on the day worked', () => {
+    expect(hoursMarker({ ...entry, savedOn: '2026-12-17', changed: true, changedByName: '' })).toBe('');
+    expect(hoursMarker(entry)).toBe('');
+  });
+
+  it('marks hours added or changed on a later day', () => {
+    expect(hoursMarker({ ...entry, savedOn: '2026-12-18', changed: false, changedByName: '' })).toBe('added Fri 18');
+    expect(hoursMarker({ ...entry, savedOn: '2026-12-19', changed: true, changedByName: '' })).toBe('changed Sat 19');
+  });
+
+  it('names Harnold when he changed someone else\'s hours', () => {
+    expect(hoursMarker({ ...entry, savedOn: '2026-12-17', changed: true, changedByName: 'Harnold' })).toBe('changed by Harnold');
+    expect(hoursMarker({ ...entry, savedOn: '2026-12-19', changed: true, changedByName: 'Harnold' })).toBe('changed by Harnold Sat 19');
   });
 });

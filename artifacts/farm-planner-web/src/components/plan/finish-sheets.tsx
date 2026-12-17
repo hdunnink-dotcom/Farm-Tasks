@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { FarmTask } from '@workspace/api-client-react';
 import { Minus, Plus, X } from 'lucide-react';
+import { hoursDayChoices } from '@/lib/my-hours';
 
 /** Drawn on the page body so no page wrapper or bottom menu can sit over it. */
 export function Sheet({ label, eyebrow, title, onClose, children }: { label: string; eyebrow: string; title: string; onClose: () => void; children: ReactNode }) {
@@ -35,13 +36,17 @@ export function validHours(value: number): boolean {
 const button = 'min-h-11 rounded-lg px-4 text-sm font-semibold';
 
 /** Done asks for my hours; "Add my hours" asks for them on a job already done. */
-export function HoursSheet({ task, mode, suggested, onSave, onClose }: {
+export function HoursSheet({ task, mode, suggested, today, day, onSave, onClose }: {
   task: FarmTask;
   mode: 'done' | 'hours';
   suggested: number | null;
-  onSave: (hours: number | null) => void;
+  today: string;
+  /** The day the sheet starts on. */
+  day: string;
+  onSave: (hours: number | null, date: string) => void;
   onClose: () => void;
 }) {
+  const [date, setDate] = useState(day);
   const [text, setText] = useState(suggested === null ? '' : String(suggested));
   const [problem, setProblem] = useState('');
   const step = (by: number) => {
@@ -51,17 +56,26 @@ export function HoursSheet({ task, mode, suggested, onSave, onClose }: {
   };
   const save = () => {
     if (!text.trim()) {
-      if (mode === 'done') { onSave(null); return; }
+      if (mode === 'done') { onSave(null, date); return; }
       setProblem('Put in the hours you worked.');
       return;
     }
     const hours = Number(text);
     if (!validHours(hours)) { setProblem('Hours must be a quarter hour to 16 hours, in quarter hours.'); return; }
-    onSave(hours);
+    onSave(hours, date);
   };
   const doneMode = mode === 'done';
   return (
     <Sheet label={doneMode ? `Finish ${task.task}` : `Add my hours on ${task.task}`} eyebrow={doneMode ? 'Finish job' : 'Add my hours'} title={task.task} onClose={onClose}>
+      <label htmlFor="sheet-day" className="mb-1 block text-sm font-semibold">Day worked</label>
+      <select
+        id="sheet-day"
+        value={date}
+        onChange={(event) => setDate(event.target.value)}
+        className="mb-3 min-h-11 w-full rounded-lg border border-[hsl(var(--border))] bg-transparent px-3 text-base"
+      >
+        {hoursDayChoices(today).map((choice) => <option key={choice.date} value={choice.date}>{choice.label}</option>)}
+      </select>
       <label htmlFor="sheet-hours" className="mb-1 block text-sm font-semibold">Hours you worked</label>
       <div className="mb-2 flex items-center gap-2">
         <button type="button" aria-label="Take off a quarter hour" onClick={() => step(-0.25)} className={`${button} bg-[hsl(var(--muted))]`}><Minus size={16} /></button>

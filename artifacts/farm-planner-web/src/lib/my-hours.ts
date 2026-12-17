@@ -1,4 +1,4 @@
-import type { FarmTask } from '@workspace/api-client-react';
+import type { FarmTask, WorkedHours } from '@workspace/api-client-react';
 import { startOf, suggestHours } from './job-start';
 
 /** Hours to offer on Done: from my pin on this job, else from Doing it now on this phone. */
@@ -30,4 +30,56 @@ export function askHoursOnDone<T extends FarmTask | undefined, I extends { task:
     }
     return save(task, input);
   };
+}
+
+/** Crew can add or fix their hours this many days back; the server holds the same line. */
+export const HOURS_DAYS_BACK = 14;
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function asDate(date: string): Date {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+export function shiftDay(date: string, days: number): string {
+  const moved = asDate(date);
+  moved.setUTCDate(moved.getUTCDate() + days);
+  return moved.toISOString().slice(0, 10);
+}
+
+/** "Thu 19" */
+export function shortDay(date: string): string {
+  const day = asDate(date);
+  return `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()}`;
+}
+
+/** "Thu 19 Dec" */
+export function dayName(date: string): string {
+  return `${shortDay(date)} ${MONTHS[asDate(date).getUTCMonth()]}`;
+}
+
+/** Today, Yesterday, then the days back to the edit limit by name. */
+export function hoursDayChoices(today: string): Array<{ date: string; label: string }> {
+  return Array.from({ length: HOURS_DAYS_BACK + 1 }, (_, back) => {
+    const date = shiftDay(today, -back);
+    return { date, label: back === 0 ? 'Today' : back === 1 ? 'Yesterday' : dayName(date) };
+  });
+}
+
+/** Done is for today; Add my hours starts on the last planned day still in range. */
+export function startDayForHours(task: FarmTask, mode: 'done' | 'hours', today: string): string {
+  if (mode === 'done') return today;
+  const oldest = shiftDay(today, -HOURS_DAYS_BACK);
+  const planned = (task.scheduledDates ?? []).filter((date) => date >= oldest && date <= today).sort();
+  return planned.at(-1) ?? today;
+}
+
+/** The small note on hours added or changed on a later day, or changed by someone else. */
+export function hoursMarker(entry: WorkedHours): string {
+  const later = entry.savedOn && entry.savedOn !== entry.date ? shortDay(entry.savedOn) : '';
+  if (entry.changedByName) return later ? `changed by ${entry.changedByName} ${later}` : `changed by ${entry.changedByName}`;
+  if (!later) return '';
+  return `${entry.changed ? 'changed' : 'added'} ${later}`;
 }

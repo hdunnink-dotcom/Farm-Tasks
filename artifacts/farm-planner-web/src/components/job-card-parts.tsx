@@ -2,6 +2,7 @@ import type { FarmTask } from '@workspace/api-client-react';
 import { Ban, CalendarRange, Clock, Copy, CheckCircle2, Pin, PinOff, Trash2 } from 'lucide-react';
 import { dayLabel } from '@/lib/plan-layout';
 import { biogroLine } from '@/lib/biogro-line';
+import { hoursMarker } from '@/lib/my-hours';
 
 export interface PlaceName { id: string; name: string }
 
@@ -66,15 +67,29 @@ function shortHours(value: number): string {
 
 /** "Hours worked: Kit 2 h, Lou 1.5 h", added up per person over all days. */
 export function JobCardWorked({ task }: { task: FarmTask }) {
-  const totals = new Map<string, { name: string; hours: number }>();
+  const totals = new Map<string, { name: string; hours: number; marker: string; savedOn: string }>();
   for (const entry of task.workedHours ?? []) {
-    const total = totals.get(entry.memberId) ?? { name: entry.memberName, hours: 0 };
+    const total = totals.get(entry.memberId) ?? { name: entry.memberName, hours: 0, marker: '', savedOn: '' };
     total.hours += entry.hours;
+    const marker = hoursMarker(entry);
+    // One note a person: the latest saved entry that has one.
+    if (marker && (entry.savedOn ?? '') >= total.savedOn) { total.marker = marker; total.savedOn = entry.savedOn ?? ''; }
     totals.set(entry.memberId, total);
   }
   if (!totals.size) return null;
-  const line = [...totals.values()].map((total) => `${total.name} ${shortHours(total.hours)}`).join(', ');
-  return <p data-testid="job-card-worked" className="text-sm">Hours worked: {line}</p>;
+  const people = [...totals.values()];
+  return (
+    <p data-testid="job-card-worked" className="text-sm">
+      Hours worked:{' '}
+      {people.map((total, index) => (
+        <span key={total.name + index}>
+          {index > 0 && ', '}
+          {total.name} {shortHours(total.hours)}
+          {total.marker && <span className="text-xs italic text-[hsl(var(--muted-foreground))]"> ({total.marker})</span>}
+        </span>
+      ))}
+    </p>
+  );
 }
 
 /** "Skipped by Lou: reason" on a job marked no longer needed. */

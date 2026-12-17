@@ -9,24 +9,24 @@ afterEach(cleanup);
 describe('HoursSheet', () => {
   it('fills in the suggested hours and finishes the job with them', () => {
     const onSave = vi.fn();
-    render(<HoursSheet task={job} mode="done" suggested={2.25} onSave={onSave} onClose={vi.fn()} />);
+    render(<HoursSheet task={job} mode="done" suggested={2.25} today="2026-12-17" day="2026-12-17" onSave={onSave} onClose={vi.fn()} />);
     const input = screen.getByLabelText('Hours you worked') as HTMLInputElement;
     expect(input.value).toBe('2.25');
     fireEvent.click(screen.getByRole('button', { name: 'Add a quarter hour' }));
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(onSave).toHaveBeenCalledWith(2.5);
+    expect(onSave).toHaveBeenCalledWith(2.5, '2026-12-17');
   });
 
   it('lets Done go through without hours', () => {
     const onSave = vi.fn();
-    render(<HoursSheet task={job} mode="done" suggested={null} onSave={onSave} onClose={vi.fn()} />);
+    render(<HoursSheet task={job} mode="done" suggested={null} today="2026-12-17" day="2026-12-17" onSave={onSave} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(onSave).toHaveBeenCalledWith(null);
+    expect(onSave).toHaveBeenCalledWith(null, '2026-12-17');
   });
 
   it('refuses hours that are not quarter hours up to 16', () => {
     const onSave = vi.fn();
-    render(<HoursSheet task={job} mode="done" suggested={null} onSave={onSave} onClose={vi.fn()} />);
+    render(<HoursSheet task={job} mode="done" suggested={null} today="2026-12-17" day="2026-12-17" onSave={onSave} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Hours you worked'), { target: { value: '17' } });
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onSave).not.toHaveBeenCalled();
@@ -35,13 +35,26 @@ describe('HoursSheet', () => {
 
   it('needs hours when only adding my hours', () => {
     const onSave = vi.fn();
-    render(<HoursSheet task={job} mode="hours" suggested={null} onSave={onSave} onClose={vi.fn()} />);
+    render(<HoursSheet task={job} mode="hours" suggested={null} today="2026-12-17" day="2026-12-17" onSave={onSave} onClose={vi.fn()} />);
     expect(screen.getByRole('dialog').textContent).toContain('Add my hours');
     fireEvent.click(screen.getByRole('button', { name: 'Save hours' }));
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Hours you worked'), { target: { value: '1.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save hours' }));
-    expect(onSave).toHaveBeenCalledWith(1.5);
+    expect(onSave).toHaveBeenCalledWith(1.5, '2026-12-17');
+  });
+});
+
+describe('HoursSheet day worked', () => {
+  it('starts on the given day and saves hours on the day picked', () => {
+    const onSave = vi.fn();
+    render(<HoursSheet task={job} mode="hours" suggested={2} today="2026-12-17" day="2026-12-15" onSave={onSave} onClose={vi.fn()} />);
+    const select = screen.getByLabelText('Day worked') as HTMLSelectElement;
+    expect(select.value).toBe('2026-12-15');
+    expect([...select.options].map((option) => option.textContent).slice(0, 3)).toEqual(['Today', 'Yesterday', 'Tue 15 Dec']);
+    fireEvent.change(select, { target: { value: '2026-12-16' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save hours' }));
+    expect(onSave).toHaveBeenCalledWith(2, '2026-12-16');
   });
 });
 

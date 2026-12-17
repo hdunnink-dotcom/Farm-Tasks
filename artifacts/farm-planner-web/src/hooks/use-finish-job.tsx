@@ -4,7 +4,7 @@ import { HoursSheet, SkipSheet } from '@/components/plan/finish-sheets';
 import { useHours } from '@/hooks/use-hours';
 import { toast } from '@/hooks/use-toast';
 import { forgetStart } from '@/lib/job-start';
-import { suggestedHoursFor } from '@/lib/my-hours';
+import { startDayForHours, suggestedHoursFor } from '@/lib/my-hours';
 
 type Finishing = { task: FarmTask; mode: 'done' | 'hours'; suggested: number | null };
 
@@ -34,11 +34,13 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
           task={finishing.task}
           mode={finishing.mode}
           suggested={finishing.suggested}
+          today={today}
+          day={startDayForHours(finishing.task, finishing.mode, today)}
           onClose={() => setFinishing(null)}
-          onSave={(worked) => {
+          onSave={(worked, date) => {
             const { task, mode } = finishing;
             setFinishing(null);
-            if (worked !== null) hours.record({ taskId: task.id, date: today, hours: worked });
+            if (worked !== null) hours.record({ taskId: task.id, date, hours: worked });
             if (mode === 'hours') { toast({ title: 'Hours saved.' }); return; }
             forgetStart(task.id);
             onFinished?.(task);
