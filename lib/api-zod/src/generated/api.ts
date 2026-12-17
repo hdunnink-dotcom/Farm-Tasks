@@ -96,7 +96,16 @@ export const ListFarmTasksResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
-}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
+})).optional().describe('Hours each person recorded on this job.')
 })),
   "source": zod.string(),
   "sourceUrl": zod.string()
@@ -223,7 +232,16 @@ export const CreateFarmTaskResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
-}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
+})).optional().describe('Hours each person recorded on this job.')
 })
 
 
@@ -314,6 +332,8 @@ export const updateFarmTaskBodyOneScheduledDatesMax = 366;
 
 export const updateFarmTaskBodyOnePlaceIdsMax = 50;
 
+export const updateFarmTaskBodyTwoSkipReasonMax = 200;
+
 
 
 export const UpdateFarmTaskBody = zod.object({
@@ -351,7 +371,8 @@ export const UpdateFarmTaskBody = zod.object({
 }).and(zod.object({
   "baseUpdatedAt": zod.coerce.date().optional(),
   "clientOperationId": zod.string().optional(),
-  "clientTaskId": zod.string().optional()
+  "clientTaskId": zod.string().optional(),
+  "skipReason": zod.string().max(updateFarmTaskBodyTwoSkipReasonMax).optional().describe('With done true, marks the job as skipped (no longer needed). With done false, clears a skip.')
 }).describe('The server version the client edited, used for conflict detection.'))
 
 export const updateFarmTaskResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
@@ -425,7 +446,16 @@ export const UpdateFarmTaskResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
-}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
+})).optional().describe('Hours each person recorded on this job.')
 })
 
 
@@ -532,9 +562,224 @@ export const ListPendingFarmTasksResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
-}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
+})).optional().describe('Hours each person recorded on this job.')
 })),
   "pendingCount": zod.number()
+})
+
+
+/**
+ * @summary Skipped jobs Harnold has not checked yet
+ */
+export const listSkippedFarmTasksResponseTasksItemScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+export const listSkippedFarmTasksResponseTasksItemScheduledDatesMax = 366;
+
+export const listSkippedFarmTasksResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const listSkippedFarmTasksResponseTasksItemEstimatedHoursMin = 0.25;
+export const listSkippedFarmTasksResponseTasksItemEstimatedHoursMax = 24;
+
+
+
+export const ListSkippedFarmTasksResponse = zod.object({
+  "tasks": zod.array(zod.object({
+  "id": zod.string(),
+  "group": zod.string(),
+  "task": zod.string(),
+  "done": zod.boolean(),
+  "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
+  "month": zod.string(),
+  "location": zod.string(),
+  "latitude": zod.number().nullish(),
+  "longitude": zod.number().nullish(),
+  "locationCapturedAt": zod.string().nullish(),
+  "atlasLink": zod.string().optional(),
+  "notes": zod.string(),
+  "link": zod.string(),
+  "subtasks": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "done": zod.boolean()
+})),
+  "attachments": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "name": zod.string(),
+  "contentType": zod.string(),
+  "size": zod.number(),
+  "downloadUrl": zod.string()
+})),
+  "source": zod.enum(['Manual', 'Google Calendar']),
+  "calendarEventId": zod.string(),
+  "calendarRecurringEventId": zod.string(),
+  "calendarStart": zod.string(),
+  "scheduledDates": zod.array(zod.string().regex(listSkippedFarmTasksResponseTasksItemScheduledDatesItemRegExp)).max(listSkippedFarmTasksResponseTasksItemScheduledDatesMax).describe('Canonical sorted, unique Pacific\/Auckland calendar date keys for one linked task. calendarStart remains the primary (first) date for backwards compatibility.'),
+  "recurrence": zod.enum(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']).optional().describe('Manual task recurrence interval. Imported calendar tasks must use none.'),
+  "repeatWeekly": zod.boolean().optional(),
+  "calendarUpdated": zod.string(),
+  "updatedAt": zod.coerce.date(),
+  "assigneeId": zod.string(),
+  "assigneeName": zod.string(),
+  "assigneeIds": zod.array(zod.string()).optional().describe('Canonical list of assigned farm member or pending invitation IDs.'),
+  "assigneeNames": zod.array(zod.string()).optional().describe('Display names corresponding by index to assigneeIds.'),
+  "reviewStatus": zod.enum(['approved', 'pending', 'rejected']).optional(),
+  "submittedById": zod.string().optional(),
+  "submittedByName": zod.string().optional(),
+  "reviewNote": zod.string().optional(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(listSkippedFarmTasksResponseTasksItemDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(listSkippedFarmTasksResponseTasksItemEstimatedHoursMin).max(listSkippedFarmTasksResponseTasksItemEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
+})).optional().describe('Hours each person recorded on this job.')
+})),
+  "uncheckedCount": zod.number()
+})
+
+
+/**
+ * @summary Harnold has checked a skipped job
+ */
+export const MarkSkipCheckedParams = zod.object({
+  "taskId": zod.coerce.string()
+})
+
+export const markSkipCheckedResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+export const markSkipCheckedResponseScheduledDatesMax = 366;
+
+export const markSkipCheckedResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const markSkipCheckedResponseEstimatedHoursMin = 0.25;
+export const markSkipCheckedResponseEstimatedHoursMax = 24;
+
+
+
+export const MarkSkipCheckedResponse = zod.object({
+  "id": zod.string(),
+  "group": zod.string(),
+  "task": zod.string(),
+  "done": zod.boolean(),
+  "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
+  "month": zod.string(),
+  "location": zod.string(),
+  "latitude": zod.number().nullish(),
+  "longitude": zod.number().nullish(),
+  "locationCapturedAt": zod.string().nullish(),
+  "atlasLink": zod.string().optional(),
+  "notes": zod.string(),
+  "link": zod.string(),
+  "subtasks": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "done": zod.boolean()
+})),
+  "attachments": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "name": zod.string(),
+  "contentType": zod.string(),
+  "size": zod.number(),
+  "downloadUrl": zod.string()
+})),
+  "source": zod.enum(['Manual', 'Google Calendar']),
+  "calendarEventId": zod.string(),
+  "calendarRecurringEventId": zod.string(),
+  "calendarStart": zod.string(),
+  "scheduledDates": zod.array(zod.string().regex(markSkipCheckedResponseScheduledDatesItemRegExp)).max(markSkipCheckedResponseScheduledDatesMax).describe('Canonical sorted, unique Pacific\/Auckland calendar date keys for one linked task. calendarStart remains the primary (first) date for backwards compatibility.'),
+  "recurrence": zod.enum(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']).optional().describe('Manual task recurrence interval. Imported calendar tasks must use none.'),
+  "repeatWeekly": zod.boolean().optional(),
+  "calendarUpdated": zod.string(),
+  "updatedAt": zod.coerce.date(),
+  "assigneeId": zod.string(),
+  "assigneeName": zod.string(),
+  "assigneeIds": zod.array(zod.string()).optional().describe('Canonical list of assigned farm member or pending invitation IDs.'),
+  "assigneeNames": zod.array(zod.string()).optional().describe('Display names corresponding by index to assigneeIds.'),
+  "reviewStatus": zod.enum(['approved', 'pending', 'rejected']).optional(),
+  "submittedById": zod.string().optional(),
+  "submittedByName": zod.string().optional(),
+  "reviewNote": zod.string().optional(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(markSkipCheckedResponseDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(markSkipCheckedResponseEstimatedHoursMin).max(markSkipCheckedResponseEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
+})).optional().describe('Hours each person recorded on this job.')
+})
+
+
+/**
+ * @summary Record the hours I worked on a job on one day
+ */
+export const SetMyTaskHoursParams = zod.object({
+  "taskId": zod.coerce.string()
+})
+
+export const setMyTaskHoursBodyNoteMax = 200;
+
+
+
+export const SetMyTaskHoursBody = zod.object({
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number().describe('0.25 to 16 in quarter steps. 0 removes the entry.'),
+  "note": zod.string().max(setMyTaskHoursBodyNoteMax).optional()
+})
+
+export const SetMyTaskHoursResponse = zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
 })
 
 
@@ -679,7 +924,16 @@ export const UndoTaskMoveResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
-}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
+})).optional().describe('Hours each person recorded on this job.')
 })
 
 
@@ -926,7 +1180,16 @@ export const ApproveFarmTaskResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
-}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
+})).optional().describe('Hours each person recorded on this job.')
 })
 
 
@@ -1016,7 +1279,16 @@ export const RejectFarmTaskResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
-}).nullish().describe('The newest worker move Harnold has not seen or undone yet.')
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number()
+})).optional().describe('Hours each person recorded on this job.')
 })
 
 

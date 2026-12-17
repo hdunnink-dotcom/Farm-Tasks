@@ -11,4 +11,9 @@ export type TaskUpdate = TaskInput & {
   baseUpdatedAt?: Date;
   clientOperationId?: string;
   clientTaskId?: string;
+  /**
+     * With done true, marks the job as skipped (no longer needed). With done false, clears a skip.
+     * @maxLength 200
+     */
+  skipReason?: string;
 };

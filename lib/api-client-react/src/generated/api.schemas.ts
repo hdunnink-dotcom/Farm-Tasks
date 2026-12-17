@@ -103,6 +103,14 @@ export interface TaskMove {
   undoneAt: string | null;
 }
 
+export interface WorkedHours {
+  memberId: string;
+  memberName: string;
+  /** Auckland date the work was done. */
+  date: string;
+  hours: number;
+}
+
 export interface FarmTask {
   id: string;
   group: TaskCategory;
@@ -161,6 +169,13 @@ export interface FarmTask {
   dayOrder?: FarmTaskDayOrder;
   /** The newest worker move Harnold has not seen or undone yet. */
   pendingMove?: TaskMove | null;
+  /** Why the job was skipped as no longer needed. Empty when it was not skipped. */
+  skippedReason?: string;
+  skippedByName?: string;
+  /** When Harnold checked the skip in Needs you. */
+  skipCheckedAt?: string | null;
+  /** Hours each person recorded on this job. */
+  workedHours?: WorkedHours[];
 }
 
 export type TaskInputUrgency = typeof TaskInputUrgency[keyof typeof TaskInputUrgency];
@@ -375,6 +390,20 @@ export interface FarmSettingsUpdate {
   defaultLocation?: string;
 }
 
+export interface HoursInput {
+  /** Auckland date the work was done. */
+  date: string;
+  /** 0.25 to 16 in quarter steps. 0 removes the entry. */
+  hours: number;
+  /** @maxLength 200 */
+  note?: string;
+}
+
+export interface SkippedTaskList {
+  tasks: FarmTask[];
+  uncheckedCount: number;
+}
+
 export interface PendingTaskList {
   tasks: FarmTask[];
   pendingCount: number;
@@ -384,6 +413,11 @@ export type TaskUpdate = TaskInput & {
   baseUpdatedAt?: string;
   clientOperationId?: string;
   clientTaskId?: string;
+  /**
+     * With done true, marks the job as skipped (no longer needed). With done false, clears a skip.
+     * @maxLength 200
+     */
+  skipReason?: string;
 };
 
 export interface TaskList {

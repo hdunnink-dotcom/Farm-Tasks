@@ -49,6 +49,12 @@ export const farmTasks = pgTable("farm_tasks", {
   /** Places from the farm places list, in the order picked. */
   placeIds: jsonb("place_ids").$type<string[]>().notNull().default([]),
   dayOrder: jsonb("day_order").$type<Record<string, number>>().notNull().default({}),
+  /** Why the job was skipped as no longer needed; "" when it was not skipped. */
+  skippedReason: text("skipped_reason").notNull().default(""),
+  skippedById: text("skipped_by_id").notNull().default(""),
+  skippedByName: text("skipped_by_name").notNull().default(""),
+  /** When Harnold saw the skip in Needs you; null until then. */
+  skipCheckedAt: timestamp("skip_checked_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -71,6 +77,8 @@ export const farmTaskCompletionEvents = pgTable("farm_task_completion_events", {
   recurrence: text("recurrence").notNull().default("none"),
   assigneeIds: jsonb("assignee_ids").$type<string[]>().notNull().default([]),
   assigneeNames: jsonb("assignee_names").$type<string[]>().notNull().default([]),
+  /** "done", or "skipped" when the job was no longer needed. */
+  outcome: text("outcome").notNull().default("done"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("farm_task_completion_task_idx").on(table.taskId)]);
 
@@ -130,3 +138,25 @@ export const farmTaskPins = pgTable("farm_task_pins", {
   taskId: text("task_id").notNull(),
   pinnedAt: timestamp("pinned_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("farm_task_pins_task_idx").on(table.taskId)]);
+
+/** Hours one person worked on one job on one day. Each person records their own. */
+export const farmWorkEntries = pgTable("farm_work_entries", {
+  /** memberId|taskId|workDate, so a second save for the same day replaces the first. */
+  id: text("id").primaryKey(),
+  memberId: text("member_id").notNull(),
+  memberName: text("member_name").notNull().default(""),
+  taskId: text("task_id").notNull(),
+  taskTitle: text("task_title").notNull().default(""),
+  /** Auckland date the work was done. */
+  workDate: text("work_date").notNull(),
+  minutes: integer("minutes").notNull(),
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedById: text("updated_by_id").notNull().default(""),
+}, (table) => [
+  index("farm_work_entries_task_idx").on(table.taskId),
+  index("farm_work_entries_member_date_idx").on(table.memberId, table.workDate),
+]);
+
+export type FarmWorkEntry = typeof farmWorkEntries.$inferSelect;

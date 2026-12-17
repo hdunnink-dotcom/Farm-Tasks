@@ -36,6 +36,13 @@
       "when": 1797441150823,
       "tag": "0004_places",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797468039397,
+      "tag": "0005_hours_skip",
+      "breakpoints": true
     }
   ]
 }

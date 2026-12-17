@@ -162,6 +162,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PendingTaskList"
+  /tasks/skipped:
+    get:
+      operationId: listSkippedFarmTasks
+      tags: [tasks]
+      summary: Skipped jobs Harnold has not checked yet
+      responses:
+        "200":
+          description: Skipped jobs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SkippedTaskList" }
+  /tasks/{taskId}/skip-checked:
+    post:
+      operationId: markSkipChecked
+      tags: [tasks]
+      summary: Harnold has checked a skipped job
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The job
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FarmTask" }
+  /tasks/{taskId}/hours/me:
+    put:
+      operationId: setMyTaskHours
+      tags: [tasks]
+      summary: Record the hours I worked on a job on one day
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HoursInput" }
+      responses:
+        "200":
+          description: The saved hours (hours 0 when removed)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkedHours" }
   /tasks/moves:
     get:
       operationId: listTaskMoves
@@ -884,6 +932,18 @@ components:
             - $ref: "#/components/schemas/TaskMove"
           nullable: true
           description: The newest worker move Harnold has not seen or undone yet.
+        skippedReason:
+          type: string
+          description: Why the job was skipped as no longer needed. Empty when it was not skipped.
+        skippedByName: { type: string }
+        skipCheckedAt:
+          type: string
+          nullable: true
+          description: When Harnold checked the skip in Needs you.
+        workedHours:
+          type: array
+          items: { $ref: "#/components/schemas/WorkedHours" }
+          description: Hours each person recorded on this job.
       required: [id, group, task, done, urgency, month, location, notes, link, subtasks, attachments, source, calendarEventId, calendarRecurringEventId, calendarStart, scheduledDates, calendarUpdated, updatedAt, assigneeId, assigneeName]
     TaskInput:
       type: object
@@ -1109,6 +1169,29 @@ components:
         defaultGroup: { type: string, minLength: 1, maxLength: 60 }
         defaultUrgency: { type: string, enum: [Urgent, High, Medium, Low] }
         defaultLocation: { type: string, maxLength: 100 }
+    WorkedHours:
+      type: object
+      properties:
+        memberId: { type: string }
+        memberName: { type: string }
+        date: { type: string, description: Auckland date the work was done. }
+        hours: { type: number }
+      required: [memberId, memberName, date, hours]
+    HoursInput:
+      type: object
+      properties:
+        date: { type: string, description: Auckland date the work was done. }
+        hours: { type: number, description: 0.25 to 16 in quarter steps. 0 removes the entry. }
+        note: { type: string, maxLength: 200 }
+      required: [date, hours]
+    SkippedTaskList:
+      type: object
+      properties:
+        tasks:
+          type: array
+          items: { $ref: "#/components/schemas/FarmTask" }
+        uncheckedCount: { type: number }
+      required: [tasks, uncheckedCount]
     PendingTaskList:
       type: object
       properties:
@@ -1125,6 +1208,10 @@ components:
             baseUpdatedAt: { type: string, format: date-time }
             clientOperationId: { type: string }
             clientTaskId: { type: string }
+            skipReason:
+              type: string
+              maxLength: 200
+              description: With done true, marks the job as skipped (no longer needed). With done false, clears a skip.
           description: The server version the client edited, used for conflict detection.
     TaskList:
       type: object

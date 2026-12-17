@@ -16,6 +16,7 @@ import type { TaskMove } from './taskMove';
 import type { TaskRecurrence } from './taskRecurrence';
 import type { TaskSubtask } from './taskSubtask';
 import type { TaskWeatherNeed } from './taskWeatherNeed';
+import type { WorkedHours } from './workedHours';
 
 export interface FarmTask {
   id: string;
@@ -75,4 +76,11 @@ export interface FarmTask {
   dayOrder?: FarmTaskDayOrder;
   /** The newest worker move Harnold has not seen or undone yet. */
   pendingMove?: TaskMove | null;
+  /** Why the job was skipped as no longer needed. Empty when it was not skipped. */
+  skippedReason?: string;
+  skippedByName?: string;
+  /** When Harnold checked the skip in Needs you. */
+  skipCheckedAt?: string | null;
+  /** Hours each person recorded on this job. */
+  workedHours?: WorkedHours[];
 }

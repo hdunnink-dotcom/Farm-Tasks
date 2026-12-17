@@ -45,6 +45,7 @@ import type {
   FarmTask,
   GetFarmMonthlySummaryParams,
   HealthStatus,
+  HoursInput,
   ImportPlacesParams,
   ListAssistantProposalsParams,
   ListFarmTasksParams,
@@ -58,6 +59,7 @@ import type {
   PlaceImportResult,
   PlaceInput,
   PlaceUpdate,
+  SkippedTaskList,
   TaskInput,
   TaskList,
   TaskMove,
@@ -65,7 +67,8 @@ import type {
   TaskPin,
   TaskReview,
   TaskSummary,
-  TaskUpdate
+  TaskUpdate,
+  WorkedHours
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -708,6 +711,226 @@ export function useListPendingFarmTasks<TData = Awaited<ReturnType<typeof listPe
 
 
 
+
+export const getListSkippedFarmTasksUrl = () => {
+
+
+
+
+  return `/api/tasks/skipped`
+}
+
+/**
+ * @summary Skipped jobs Harnold has not checked yet
+ */
+export const listSkippedFarmTasks = async ( options?: Parameters<typeof customFetch>[1]): Promise<SkippedTaskList> => {
+
+  return customFetch<SkippedTaskList>(getListSkippedFarmTasksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSkippedFarmTasksQueryKey = () => {
+    return [
+    `/api/tasks/skipped`
+    ] as const;
+    }
+
+
+export const getListSkippedFarmTasksQueryOptions = <TData = Awaited<ReturnType<typeof listSkippedFarmTasks>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSkippedFarmTasks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSkippedFarmTasksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSkippedFarmTasks>>> = ({ signal }) => listSkippedFarmTasks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSkippedFarmTasks>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSkippedFarmTasksQueryResult = NonNullable<Awaited<ReturnType<typeof listSkippedFarmTasks>>>
+export type ListSkippedFarmTasksQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Skipped jobs Harnold has not checked yet
+ */
+
+export function useListSkippedFarmTasks<TData = Awaited<ReturnType<typeof listSkippedFarmTasks>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSkippedFarmTasks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSkippedFarmTasksQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMarkSkipCheckedUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/tasks/${taskId}/skip-checked`
+}
+
+/**
+ * @summary Harnold has checked a skipped job
+ */
+export const markSkipChecked = async (taskId: string, options?: Parameters<typeof customFetch>[1]): Promise<FarmTask> => {
+
+  return customFetch<FarmTask>(getMarkSkipCheckedUrl(taskId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkSkipCheckedMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markSkipChecked>>, TError,{taskId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markSkipChecked>>, TError,{taskId: string}, TContext> => {
+
+const mutationKey = ['markSkipChecked'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markSkipChecked>>, {taskId: string}> = (props) => {
+          const {taskId} = props ?? {};
+
+          return  markSkipChecked(taskId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkSkipCheckedMutationResult = NonNullable<Awaited<ReturnType<typeof markSkipChecked>>>
+
+    export type MarkSkipCheckedMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold has checked a skipped job
+ */
+export const useMarkSkipChecked = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markSkipChecked>>, TError,{taskId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markSkipChecked>>,
+        TError,
+        {taskId: string},
+        TContext
+      > => {
+      return useMutation(getMarkSkipCheckedMutationOptions(options));
+    }
+
+export const getSetMyTaskHoursUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/tasks/${taskId}/hours/me`
+}
+
+/**
+ * @summary Record the hours I worked on a job on one day
+ */
+export const setMyTaskHours = async (taskId: string,
+    hoursInput: HoursInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkedHours> => {
+
+  return customFetch<WorkedHours>(getSetMyTaskHoursUrl(taskId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(hoursInput)
+  }
+);}
+
+
+
+
+
+export const getSetMyTaskHoursMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyTaskHours>>, TError,{taskId: string;data: BodyType<HoursInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMyTaskHours>>, TError,{taskId: string;data: BodyType<HoursInput>}, TContext> => {
+
+const mutationKey = ['setMyTaskHours'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMyTaskHours>>, {taskId: string;data: BodyType<HoursInput>}> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  setMyTaskHours(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMyTaskHoursMutationResult = NonNullable<Awaited<ReturnType<typeof setMyTaskHours>>>
+    export type SetMyTaskHoursMutationBody = BodyType<HoursInput>
+    export type SetMyTaskHoursMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Record the hours I worked on a job on one day
+ */
+export const useSetMyTaskHours = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyTaskHours>>, TError,{taskId: string;data: BodyType<HoursInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setMyTaskHours>>,
+        TError,
+        {taskId: string;data: BodyType<HoursInput>},
+        TContext
+      > => {
+      return useMutation(getSetMyTaskHoursMutationOptions(options));
+    }
 
 export const getListTaskMovesUrl = (params?: ListTaskMovesParams,) => {
   const normalizedParams = new URLSearchParams();
