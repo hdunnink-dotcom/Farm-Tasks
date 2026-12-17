@@ -124,12 +124,13 @@ Still only on the old pages, so Week, Crew plan and the agenda stay for now:
 - Shared job moves: when a job has two or more people, moving it asks "Move for everyone" or "Just me". Just me splits the job: the mover's part goes to the new day, the others keep theirs.
 - BioGro record: spray and input jobs get a Record input button. The form fills itself from the job (date, block, product, rate, operator, weather) and the worker adds batch number and total used. Entries wait in a weekly BioGro check in Needs you. Harnold ticks each one and the app adds it to the BioGro diary tab in the Orchard and Garden Master as APPLIED.
 
-Open questions:
-- Shared job split: halve the hours, or keep the hours a person for each part?
-- Move for everyone by crew: does the other person need to agree, or is Harnold's check in Needs you enough?
-- BioGro: add PLANNED lines when a spray is put on a day, or only APPLIED lines after it's done?
-- BioGro: should the app also update the Copper load tab for copper products?
-- Hours on Done for a shared job: does each person enter their own hours?
+Decided (17 Dec):
+- Hours on Done for a shared job: each person enters their own hours.
+- Shared job split with Just me: the hours are halved.
+- Move for everyone by crew: the other person gets a notice, and Harnold checks it in Needs you.
+- BioGro: only APPLIED lines, once the job is done.
+- BioGro: the app also updates the Copper load tab, after the worker confirms the quantity used on each block.
+- Build next: Doing it now, hours on Done and Skip job.
 
 ## Phase 2: the bot as the main way to add jobs
 
