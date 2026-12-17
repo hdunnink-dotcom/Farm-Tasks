@@ -132,6 +132,24 @@ Decided (17 Dec):
 - BioGro: the app also updates the Copper load tab, after the worker confirms the quantity used on each block.
 - Build next: Doing it now, hours on Done and Skip job.
 
+#### Spray jobs: mix list and tank calculator (decided 17 Dec)
+
+- Mix list: spray jobs get a proper list of ingredients, not only notes. Each line has the product, amount, unit (L, mL, kg or g) per 100 L, and its place in the mixing order. Jobs that only have "MIX PER 100 L" in the notes are read into a list when the job opens.
+- Tank size: the worker types the tank size, or taps one of the usual sizes (2, 20, 40, 100 or 300 L). Every amount is worked out for that tank. Small amounts show in mL or g. Example: 2 L per 100 L in a 40 L tank is 800 mL.
+- Tick boxes: one box per ingredient, in mixing order. The ticks clear when the next tank starts. The card counts tanks ("Tank 2 of 3") and adds up the litres sprayed.
+- Extra ingredients: the worker can add a product from the farm's stock list. The app warns when it clashes with the mix or with a recent spray on the same block. The warnings come from a fixed list of farm rules, not guesses. Each stock product gets tags (copper, sulphur, lime sulphur, biology, oil, metal sulphate, boron) and the rules work on the tags. Harnold keeps the tags and rules up to date in Settings. Starting rules, from the farm rules:
+  - Never mix copper and lime sulphur, and keep them 10 or more days apart.
+  - Never mix biology with copper or sulphur. Biology goes on 10 or more days after copper or lime sulphur.
+  - No oil within 14 days of lime sulphur.
+  - No lime sulphur on apples. No sulphur of any kind on the stonefruit block (apricots).
+  - Borozinc goes in the tank first.
+  - Ulexite is on hold on the orchard until the January leaf tests.
+  - Metal sulphates go on with fish and seaweed.
+  - A product with no BioGro approval recorded shows "Check BioGro approval before use".
+- Recent sprays: the timing rules look at spray jobs marked done in the app for the same block.
+- BioGro: at Done, the total of each product (amount per tank times tanks) and the blocks fill the Record input form. The worker confirms the quantities. Then it goes to the weekly BioGro check, the BioGro diary tab and the Copper load tab, as decided above.
+- To decide: whether a warning stops the worker, or lets them carry on once they tick "Checked with Harnold".
+
 ## Phase 2: the bot as the main way to add jobs
 
 - "+" opens "What needs doing?" with typing or the mic.
