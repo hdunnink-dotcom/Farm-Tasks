@@ -9,9 +9,10 @@ const move: TaskMove = {
   fromDates: ['2026-12-15'], toDates: ['2026-12-17'], createdAt: '2026-12-14T20:00:00.000Z', seenAt: null, undoneAt: null,
 };
 const waiting = testJob('w', { task: 'Fix the gate', reviewStatus: 'pending', submittedByName: 'Lou' } as never);
+const skipped = testJob('s', { task: 'Spray the pears', done: true, skippedReason: 'Rain all week, sprayed last Friday', skippedByName: 'Kit' } as never);
 
 function renderView(extra: Partial<Parameters<typeof NeedsYouView>[0]> = {}) {
-  const props = { moves: [move], waiting: [waiting], onSeen: vi.fn(), onUndo: vi.fn().mockResolvedValue(undefined), onApprove: vi.fn(), onChange: vi.fn(), onReject: vi.fn(), ...extra };
+  const props = { moves: [move], waiting: [waiting], skipped: [skipped], onPutBack: vi.fn(), onSkipOk: vi.fn(), onSeen: vi.fn(), onUndo: vi.fn().mockResolvedValue(undefined), onApprove: vi.fn(), onChange: vi.fn(), onReject: vi.fn(), ...extra };
   render(<NeedsYouView {...props} />);
   return props;
 }
@@ -49,7 +50,23 @@ describe('NeedsYouView', () => {
   });
 
   it('says when nothing needs Harnold', () => {
-    renderView({ moves: [], waiting: [] });
+    renderView({ moves: [], waiting: [], skipped: [] });
     expect(screen.getByText('Nothing needs you right now.')).toBeTruthy();
+  });
+
+  it('lists skipped jobs with who, why, Put back and OK', () => {
+    const props = renderView();
+    const row = screen.getByTestId('needs-skipped-s');
+    expect(row.textContent).toContain('Spray the pears');
+    expect(row.textContent).toContain('Skipped by Kit: Rain all week, sprayed last Friday');
+    fireEvent.click(within(row).getByRole('button', { name: 'Put back' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'OK' }));
+    expect(props.onPutBack).toHaveBeenCalledWith(skipped);
+    expect(props.onSkipOk).toHaveBeenCalledWith(skipped);
+  });
+
+  it('shows skipped jobs even when nothing else waits', () => {
+    renderView({ moves: [], waiting: [] });
+    expect(screen.getByTestId('needs-skipped-s')).toBeTruthy();
   });
 });

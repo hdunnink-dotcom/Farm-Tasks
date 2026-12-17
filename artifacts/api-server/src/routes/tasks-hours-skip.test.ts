@@ -268,6 +268,13 @@ describe("skipping a job", () => {
     expect(state.clearPinsForTask).toHaveBeenCalledWith("a");
   });
 
+  it("counts Harnold's own skip as checked", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    const response = await request("PATCH", "/tasks/a", { task: "Job a", done: true, skipReason: "Not this year" });
+    expect(response.status).toBe(200);
+    expect(state.updateTask).toHaveBeenCalledWith("a", expect.objectContaining({ skippedReason: "Not this year", skipCheckedAt: expect.any(String) }), undefined);
+  });
+
   it("needs a reason to skip", async () => {
     const response = await request("PATCH", "/tasks/a", { task: "Job a", done: true, skipReason: "   " });
     expect(response.status).toBe(400);

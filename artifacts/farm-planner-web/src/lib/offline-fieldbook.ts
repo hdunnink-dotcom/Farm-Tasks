@@ -1068,13 +1068,15 @@ export function useOfflineFieldbook(
     queryClient.setQueryData(queryKey, { tasks: next.tasks.filter((task) => includeDone || !task.done), source: 'Local fieldbook' });
   }, [includeDone, queryClient, queryKey]);
 
-  const saveTask = useCallback(async (task: FarmTask | undefined, data: TaskInput) => {
+  const saveTask = useCallback(async (task: FarmTask | undefined, data: TaskInput & { skipReason?: string }) => {
     if (!hasVerifiedScope) throw new Error('Account identity has not been verified.');
     data = normalizeAssignmentInput(normalizeQueuedTaskInput(data).data ?? data);
     const mutationId = operationId();
     const syncState = online ? 'online' : 'offline';
     if (task) {
-      const next = { ...task, ...data, updatedAt: new Date().toISOString() };
+      const { skipReason, ...fields } = data;
+      const skipped = skipReason?.trim() ? { skippedReason: skipReason.trim() } : {};
+      const next = { ...task, ...fields, ...skipped, updatedAt: new Date().toISOString() };
       showLocally((tasks) => tasks.map((item) => item.id === task.id ? next : item));
       await updateState(scope, (current) => ({
         ...current,

@@ -7,7 +7,7 @@ import { PlanView, peopleFrom, type PlanViewMode } from '@/components/plan/plan-
 import { MoveSheet } from '@/components/plan/move-sheet';
 import { FailedChanges, RefusedMoves } from '@/components/plan/failed-changes';
 import { PinPanel } from '@/components/plan/pin-panel';
-import { HoursSheet } from '@/components/plan/finish-sheets';
+import { HoursSheet, SkipSheet } from '@/components/plan/finish-sheets';
 import { useHours } from '@/hooks/use-hours';
 import { canAddMyHours, suggestedHoursFor } from '@/lib/my-hours';
 import { forgetStart } from '@/lib/job-start';
@@ -42,6 +42,7 @@ export default function PlanPage() {
   const [moving, setMoving] = useState<{ taskId: string; fromDate: string | null; mode?: 'move' | 'copy' } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<{ taskId: string; mode: 'done' | 'hours'; suggested: number | null } | null>(null);
+  const [skippingId, setSkippingId] = useState<string | null>(null);
 
   // Roll over to the new day if the page is left open past midnight.
   useEffect(() => {
@@ -66,6 +67,7 @@ export default function PlanPage() {
   const myPin = member ? pins.find((pin) => pin.memberId === member.clerkId) : undefined;
   const needsYou = useNeedsYouCount(isHarnold);
   const hours = useHours(accountScope, offline.online, offline.refresh);
+  const skippingTask = skippingId ? tasks.find((task) => task.id === skippingId) : undefined;
   const finishingTask = finishing ? tasks.find((task) => task.id === finishing.taskId) : undefined;
   const toggleStep = (task: FarmTask, stepId: string, done: boolean) => {
     void offline.saveTask(task, { task: task.task, subtasks: task.subtasks.map((step) => step.id === stepId ? { ...step, done } : step) }).catch(failed('Could not save the step.'));
@@ -166,6 +168,7 @@ export default function PlanPage() {
           setDetail(null);
           setFinishing({ taskId: task.id, mode: 'hours', suggested: null });
         } : undefined}
+        onSkip={(task) => { setDetail(null); setSkippingId(task.id); }}
         onMove={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? cardFromDate(task, today) }); setDetail(null); }}
         onCopy={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? null, mode: 'copy' }); setDetail(null); }}
         onEdit={(task) => { setDetail(null); setEditingId(task.id); }}
@@ -175,6 +178,18 @@ export default function PlanPage() {
           void offline.removeTask(task).then(() => toast({ title: 'Deleted.' }), failed('Could not delete the job.'));
         }}
       />
+      {skippingTask && (
+        <SkipSheet
+          task={skippingTask}
+          onClose={() => setSkippingId(null)}
+          onSkip={(reason) => {
+            const task = skippingTask;
+            setSkippingId(null);
+            forgetStart(task.id);
+            void offline.saveTask(task, { task: task.task, done: true, skipReason: reason }).then(() => toast({ title: 'Skipped. Harnold will check it.' }), failed('Could not skip the job.'));
+          }}
+        />
+      )}
       {finishing && finishingTask && (
         <HoursSheet
           task={finishingTask}

@@ -189,6 +189,21 @@ describe('useOfflineFieldbook', () => {
     expect(updateFarmTask.mock.calls[0][1]).not.toHaveProperty('calendarStart');
   });
 
+  it('sends a skip with its reason and shows the job as skipped at once', async () => {
+    const job = task({ id: 'prune', task: 'Prune the plums' });
+    listFarmTasks.mockResolvedValue({ tasks: [job], source: 'Google Sheets' });
+    updateFarmTask.mockResolvedValue({ ...job, done: true, skippedReason: 'Done last week', updatedAt: '2026-11-16T03:00:00.000Z' });
+    setOnline(true);
+    const result = await loadHook();
+    await waitFor(() => expect(result.result.current.tasks).toHaveLength(1));
+
+    const saved = await result.result.current.saveTask(result.result.current.tasks[0], { task: job.task, done: true, skipReason: ' Done last week ' });
+
+    expect(saved.skippedReason).toBe('Done last week');
+    await waitFor(() => expect(updateFarmTask).toHaveBeenCalledTimes(1));
+    expect(updateFarmTask.mock.calls[0][1]).toMatchObject({ done: true, skipReason: ' Done last week ' });
+  });
+
   it('repairs and retries a stuck tick that carried an empty date list', async () => {
     const routine = task({ id: 'check-traps', task: 'Check traps', updatedAt: '2026-11-10T00:00:00.000Z' });
     localStorage.setItem(FALLBACK_KEY, JSON.stringify({

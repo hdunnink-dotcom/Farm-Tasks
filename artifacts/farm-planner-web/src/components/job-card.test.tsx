@@ -131,4 +131,19 @@ describe('Full job card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add my hours' }));
     expect(onAddHours).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
   });
+
+  it('offers Skip job on an open job only', () => {
+    const onSkip = vi.fn();
+    const { unmount } = render(<TaskDetailsDialog task={job()} onSkip={onSkip} onClose={vi.fn()} />);
+    fireEvent.click(within(screen.getByTestId('job-card-actions')).getByRole('button', { name: 'Skip job' }));
+    expect(onSkip).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
+    unmount();
+    render(<TaskDetailsDialog task={job({ done: true })} onSkip={onSkip} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Skip job' })).toBeNull();
+  });
+
+  it('shows who skipped the job and why', () => {
+    render(<TaskDetailsDialog task={job({ done: true, skippedReason: 'Trees already done by hand', skippedByName: 'Lou' } as Partial<FarmTask>)} onClose={vi.fn()} />);
+    expect(screen.getByTestId('job-card-skipped').textContent).toBe('Skipped by Lou: Trees already done by hand');
+  });
 });

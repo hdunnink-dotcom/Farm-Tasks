@@ -568,8 +568,9 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
       return;
     }
     // Skipping marks the job done with the reason; putting it back clears the reason.
+    // Harnold's own skips need no check from him.
     const skipFields = skipping && !existing.done
-      ? { skippedReason: skipReason.trim().slice(0, 200), skippedById: member.clerkId, skippedByName: member.displayName, skipCheckedAt: null }
+      ? { skippedReason: skipReason.trim().slice(0, 200), skippedById: member.clerkId, skippedByName: member.displayName, skipCheckedAt: isMaster(member) ? new Date().toISOString() : null }
       : body.data.done === false && existing.skippedReason
         ? { skippedReason: "", skippedById: "", skippedByName: "", skipCheckedAt: null }
         : {};

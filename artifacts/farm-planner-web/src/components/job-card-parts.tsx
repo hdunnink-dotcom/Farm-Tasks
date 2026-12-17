@@ -1,5 +1,5 @@
 import type { FarmTask } from '@workspace/api-client-react';
-import { CalendarRange, Clock, Copy, CheckCircle2, Pin, PinOff, Trash2 } from 'lucide-react';
+import { Ban, CalendarRange, Clock, Copy, CheckCircle2, Pin, PinOff, Trash2 } from 'lucide-react';
 import { dayLabel } from '@/lib/plan-layout';
 import { biogroLine } from '@/lib/biogro-line';
 
@@ -13,6 +13,7 @@ export interface JobCardActions {
   onMove?: (task: FarmTask) => void;
   onCopy?: (task: FarmTask) => void;
   onDelete?: (task: FarmTask) => void;
+  onSkip?: (task: FarmTask) => void;
   /** Only passed when I may still add my hours to this job. */
   onAddHours?: (task: FarmTask) => void;
 }
@@ -76,6 +77,13 @@ export function JobCardWorked({ task }: { task: FarmTask }) {
   return <p data-testid="job-card-worked" className="text-sm">Hours worked: {line}</p>;
 }
 
+/** "Skipped by Lou: reason" on a job marked no longer needed. */
+export function JobCardSkipped({ task }: { task: FarmTask }) {
+  if (!task.skippedReason) return null;
+  const who = task.skippedByName ? ` by ${task.skippedByName}` : '';
+  return <p data-testid="job-card-skipped" className="rounded-xl bg-[hsl(var(--muted))] px-3 py-2 text-sm">Skipped{who}: {task.skippedReason}</p>;
+}
+
 export function JobCardBiogro({ task }: { task: FarmTask }) {
   const line = biogroLine(task);
   if (!line) return null;
@@ -92,6 +100,7 @@ export function JobCardActionBar({ task, isHarnold, actions }: { task: FarmTask;
     actions.pinned && actions.onUnpin && <button key="unpin" type="button" className={actionClass} onClick={() => actions.onUnpin?.(task)}><PinOff size={15} aria-hidden="true" />Stop working on it</button>,
     !task.done && actions.onDone && <button key="done" type="button" className={actionClass} onClick={() => actions.onDone?.(task)}><CheckCircle2 size={15} aria-hidden="true" />Done</button>,
     !task.done && actions.onMove && <button key="move" type="button" className={actionClass} onClick={() => actions.onMove?.(task)}><CalendarRange size={15} aria-hidden="true" />Change date</button>,
+    !task.done && actions.onSkip && <button key="skip" type="button" className={actionClass} onClick={() => actions.onSkip?.(task)}><Ban size={15} aria-hidden="true" />Skip job</button>,
     task.done && actions.onAddHours && <button key="hours" type="button" className={actionClass} onClick={() => actions.onAddHours?.(task)}><Clock size={15} aria-hidden="true" />Add my hours</button>,
     actions.onCopy && <button key="copy" type="button" className={actionClass} onClick={() => actions.onCopy?.(task)}><Copy size={15} aria-hidden="true" />Copy to another day</button>,
     isHarnold && actions.onDelete && <button key="delete" type="button" className={`${actionClass} text-[hsl(var(--destructive))]`} onClick={() => actions.onDelete?.(task)}><Trash2 size={15} aria-hidden="true" />Delete</button>,

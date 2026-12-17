@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { approveFarmTask, markTaskMoveSeen, rejectFarmTask, undoTaskMove, updateFarmTask, type FarmTask, type TaskMove } from '@workspace/api-client-react';
+import { approveFarmTask, markSkipChecked, markTaskMoveSeen, rejectFarmTask, undoTaskMove, updateFarmTask, type FarmTask, type TaskMove } from '@workspace/api-client-react';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
-import { UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, useUnseenMoves, useWaitingJobs } from '@/hooks/use-moves';
+import { SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, useSkippedJobs, useUnseenMoves, useWaitingJobs } from '@/hooks/use-moves';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
 import { useWorkers } from '@/hooks/use-workers';
@@ -31,16 +31,19 @@ function MoveRow({ move, onSeen, onUndo }: { move: TaskMove; onSeen: (move: Task
 }
 
 /** Crew moves to check and crew jobs waiting for Harnold. */
-export function NeedsYouView({ moves, waiting, onSeen, onUndo, onApprove, onChange, onReject }: {
+export function NeedsYouView({ moves, waiting, skipped = [], onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk }: {
   moves: TaskMove[];
   waiting: FarmTask[];
+  skipped?: FarmTask[];
+  onPutBack?: (task: FarmTask) => void;
+  onSkipOk?: (task: FarmTask) => void;
   onSeen: (move: TaskMove) => void;
   onUndo: (move: TaskMove) => Promise<unknown>;
   onApprove: (task: FarmTask) => void;
   onChange: (task: FarmTask) => void;
   onReject: (task: FarmTask) => void;
 }) {
-  if (!moves.length && !waiting.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
+  if (!moves.length && !waiting.length && !skipped.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
   return (
     <div className="space-y-6">
       {moves.length > 0 && (
@@ -67,6 +70,23 @@ export function NeedsYouView({ moves, waiting, onSeen, onUndo, onApprove, onChan
           </ul>
         </section>
       )}
+      {skipped.length > 0 && (
+        <section>
+          <h2 className="detail-label mb-2">Skipped by the crew</h2>
+          <ul className="space-y-2">
+            {skipped.map((task) => (
+              <li key={task.id} data-testid={`needs-skipped-${task.id}`} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
+                <p className="font-semibold">{task.task}</p>
+                <p className="text-sm">Skipped{task.skippedByName ? ` by ${task.skippedByName}` : ''}: {task.skippedReason}</p>
+                <div className="mt-2 flex gap-2">
+                  <button type="button" className={buttonClass} onClick={() => onPutBack?.(task)}>Put back</button>
+                  <button type="button" className={`${buttonClass} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`} onClick={() => onSkipOk?.(task)}>OK</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
@@ -77,6 +97,7 @@ export default function NeedsYouPage() {
   const isHarnold = Boolean(me?.isHarnold);
   const moves = useUnseenMoves(isHarnold);
   const waiting = useWaitingJobs(isHarnold);
+  const skipped = useSkippedJobs(isHarnold);
   const workers = useWorkers(isHarnold).data ?? [];
   const places = usePlaces(isHarnold).data ?? [];
   const queryClient = useQueryClient();
@@ -85,6 +106,7 @@ export default function NeedsYouPage() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: UNSEEN_MOVES_QUERY_KEY });
     void queryClient.invalidateQueries({ queryKey: WAITING_JOBS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: SKIPPED_JOBS_QUERY_KEY });
     void queryClient.invalidateQueries({ queryKey: ['/api/tasks'] });
   };
   const failed = (fallback: string) => (cause: unknown) => toast({ title: serverMessage(cause, fallback), variant: 'destructive' });
@@ -100,6 +122,9 @@ export default function NeedsYouPage() {
             onSeen={(move) => { markTaskMoveSeen(move.id).then(refresh, failed('Could not mark it seen.')); }}
             onUndo={async (move) => { await undoTaskMove(move.id); toast({ title: 'Moved back.' }); refresh(); }}
             onApprove={(task) => { approveFarmTask(task.id).then(() => { toast({ title: 'Approved.' }); refresh(); }, failed('Could not approve that job.')); }}
+            skipped={skipped.data?.tasks ?? []}
+            onPutBack={(task) => { updateFarmTask(task.id, { task: task.task, done: false, baseUpdatedAt: task.updatedAt }).then(() => { toast({ title: 'Put back on the list.' }); refresh(); }, failed('Could not put the job back.')); }}
+            onSkipOk={(task) => { markSkipChecked(task.id).then(refresh, failed('Could not mark it checked.')); }}
             onChange={setChanging}
             onReject={(task) => {
               const reviewNote = window.prompt('Reason for rejecting this job:')?.trim();
