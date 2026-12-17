@@ -72,7 +72,7 @@ export function JobCardActionBar({ task, isHarnold, actions }: { task: FarmTask;
     open && !actions.pinned && actions.onPin && <button key="pin" type="button" className={actionClass} onClick={() => actions.onPin?.(task)}><Pin size={15} aria-hidden="true" />I'm on it</button>,
     actions.pinned && actions.onUnpin && <button key="unpin" type="button" className={actionClass} onClick={() => actions.onUnpin?.(task)}><PinOff size={15} aria-hidden="true" />Stop working on it</button>,
     !task.done && actions.onDone && <button key="done" type="button" className={actionClass} onClick={() => actions.onDone?.(task)}><CheckCircle2 size={15} aria-hidden="true" />Done</button>,
-    !task.done && actions.onMove && <button key="move" type="button" className={actionClass} onClick={() => actions.onMove?.(task)}><CalendarRange size={15} aria-hidden="true" />Move</button>,
+    !task.done && actions.onMove && <button key="move" type="button" className={actionClass} onClick={() => actions.onMove?.(task)}><CalendarRange size={15} aria-hidden="true" />Change date</button>,
     actions.onCopy && <button key="copy" type="button" className={actionClass} onClick={() => actions.onCopy?.(task)}><Copy size={15} aria-hidden="true" />Copy to another day</button>,
     isHarnold && actions.onDelete && <button key="delete" type="button" className={`${actionClass} text-[hsl(var(--destructive))]`} onClick={() => actions.onDelete?.(task)}><Trash2 size={15} aria-hidden="true" />Delete</button>,
   ].filter(Boolean);

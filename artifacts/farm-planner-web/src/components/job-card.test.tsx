@@ -74,13 +74,13 @@ describe('Full job card', () => {
     expect(screen.getByText('Checked by Harnold')).toBeTruthy();
   });
 
-  it('offers I am on it, Done, Move and Copy to a worker, without Edit or Delete', () => {
+  it('offers I am on it, Done, Change date and Copy to a worker, without Edit or Delete', () => {
     const handlers = { onPin: vi.fn(), onDone: vi.fn(), onMove: vi.fn(), onCopy: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn() };
     render(<TaskDetailsDialog task={job()} isHarnold={false} {...handlers} onClose={vi.fn()} />);
     const bar = screen.getByTestId('job-card-actions');
     fireEvent.click(within(bar).getByRole('button', { name: "I'm on it" }));
     fireEvent.click(within(bar).getByRole('button', { name: 'Done' }));
-    fireEvent.click(within(bar).getByRole('button', { name: 'Move' }));
+    fireEvent.click(within(bar).getByRole('button', { name: 'Change date' }));
     fireEvent.click(within(bar).getByRole('button', { name: 'Copy to another day' }));
     for (const handler of [handlers.onPin, handlers.onDone, handlers.onMove, handlers.onCopy]) expect(handler).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();

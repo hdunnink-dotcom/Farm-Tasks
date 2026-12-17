@@ -102,7 +102,7 @@ export default function PlanPage() {
               myId={member.clerkId}
               today={today}
               width={width}
-              onOpen={(task, date) => setMoving({ taskId: task.id, fromDate: date ?? null })}
+              onOpen={(task, date) => setDetail({ taskId: task.id, date: date ?? cardFromDate(task, today) })}
               initialView={initialView}
               pinnedTaskId={myPin?.taskId}
               rainyDays={rainyDays}
