@@ -97,7 +97,7 @@ export function MixEditor({ value, onChange, products, notes, rules = defaultSpr
             return (
               <li key={item.id} className="flex flex-wrap items-center gap-1">
                 <input list={listId} aria-label={`Product ${index + 1}`} value={item.name} maxLength={120} placeholder="Product"
-                  onChange={(event) => change(index, link({ ...item, name: event.target.value }))} className={`${field} min-w-0 flex-1`} />
+                  onChange={(event) => change(index, link({ ...item, name: event.target.value }))} className={`${field} min-w-0 basis-full sm:basis-0 sm:flex-1`} />
                 <input type="number" inputMode="decimal" min={0} aria-label={`Amount ${index + 1} per 100 L`} value={Number.isFinite(item.amount) ? item.amount : ''}
                   onChange={(event) => change(index, { ...item, amount: Number(event.target.value) || 0 })} className={`${field} w-20`} />
                 <select aria-label={`Unit ${index + 1}`} value={item.unit} onChange={(event) => change(index, { ...item, unit: event.target.value as SprayUnit })} className={field}>
