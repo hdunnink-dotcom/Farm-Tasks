@@ -115,6 +115,22 @@ Still only on the old pages, so Week, Crew plan and the agenda stay for now:
 - Weather panel with hourly rain and wind. The plan only flags rain days.
 - Settings and the Assistant page are unchanged and stay where they are.
 
+#### Asked for after the test page (17 Dec)
+
+- Done: tapping a job opens the job card first. The card has a Change date button.
+- Doing it now: a big button on the home screen for an urgent job found on the spot. Type or say what it is, and the job is added for today, for me, and I'm on it straight away (the clock starts). At the end, Done with hours puts it in jobs done and the timesheet. Harnold sees it in Needs you to check.
+- Done asks for the hours worked. It fills in the time since "I'm on it" and the worker can change it. The hours go to the timesheet (Phase 3).
+- Skip job: for a job that is no longer needed. The worker gives a short reason. Harnold sees it in Needs you and can put it back. A repeating job skips only this time.
+- Shared job moves: when a job has two or more people, moving it asks "Move for everyone" or "Just me". Just me splits the job: the mover's part goes to the new day, the others keep theirs.
+- BioGro record: spray and input jobs get a Record input button. The form fills itself from the job (date, block, product, rate, operator, weather) and the worker adds batch number and total used. Entries wait in a weekly BioGro check in Needs you. Harnold ticks each one and the app adds it to the BioGro diary tab in the Orchard and Garden Master as APPLIED.
+
+Open questions:
+- Shared job split: halve the hours, or keep the hours a person for each part?
+- Move for everyone by crew: does the other person need to agree, or is Harnold's check in Needs you enough?
+- BioGro: add PLANNED lines when a spray is put on a day, or only APPLIED lines after it's done?
+- BioGro: should the app also update the Copper load tab for copper products?
+- Hours on Done for a shared job: does each person enter their own hours?
+
 ## Phase 2: the bot as the main way to add jobs
 
 - "+" opens "What needs doing?" with typing or the mic.
