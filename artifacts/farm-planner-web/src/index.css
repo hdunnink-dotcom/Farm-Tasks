@@ -1026,3 +1026,66 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     break-inside: avoid;
   }
 }
+
+/* The spray list prints on its own on A4 landscape, like the Master's Month calendar. */
+@page spray-list {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  body:has(.print-spray-list) .planner-sidebar,
+  body:has(.print-spray-list) .mobile-topbar,
+  body:has(.print-spray-list) .mobile-nav {
+    display: none !important;
+  }
+
+  body:has(.print-spray-list) .planner-shell,
+  body:has(.print-spray-list) .planner-main {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    position: static !important;
+  }
+
+  body:has(.print-spray-list) .planner-main > .page-enter {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-spray-list {
+    page: spray-list;
+    color: #111;
+    font-family: Arial, sans-serif;
+    font-size: 9pt;
+  }
+
+  .print-spray-list,
+  .print-spray-list * {
+    visibility: visible !important;
+  }
+
+  .print-spray-list .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  .print-spray-list table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .print-spray-list th,
+  .print-spray-list td {
+    border: 1px solid #999;
+    padding: 3px 5px;
+  }
+
+  .print-spray-list tr {
+    break-inside: avoid;
+  }
+
+  .print-spray-list thead {
+    display: table-header-group;
+  }
+}

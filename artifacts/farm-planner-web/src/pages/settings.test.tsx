@@ -175,4 +175,15 @@ describe('Farm Defaults ordering', () => {
     expect(link.getAttribute('href')).toBe('/stock');
     expect(link.textContent).toContain('Stock');
   });
+
+  it('gives everyone the spray list', async () => {
+    vi.spyOn(global, 'fetch').mockImplementation(async (input) => ({
+      ok: true,
+      json: async () => String(input).includes('/api/me') ? { isManager: false, role: 'worker' } : [],
+    } as Response));
+    render(<SettingsPage />);
+    const link = await screen.findByTestId('link-sprays');
+    expect(link.getAttribute('href')).toBe('/sprays');
+    expect(link.textContent).toContain('Spray list');
+  });
 });

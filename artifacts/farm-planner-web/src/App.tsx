@@ -75,6 +75,7 @@ const CrewPlanPage = lazyPage(() => import('@/pages/crew-plan'));
 const HoursPage = lazyPage(() => import('@/pages/hours'));
 const SpraySetupPage = lazyPage(() => import('@/pages/spray-setup'));
 const StockPage = lazyPage(() => import('@/pages/stock'));
+const SpraysPage = lazyPage(() => import('@/pages/sprays'));
 const SignInPage = lazyPage(() => import('@/pages/sign-in'));
 const SignUpPage = lazyPage(() => import('@/pages/sign-up'));
 
@@ -96,6 +97,7 @@ function Router() {
             <Route path="/hours">{() => <ProtectedPage component={HoursPage} />}</Route>
             <Route path="/spray-setup">{() => <ProtectedPage component={SpraySetupPage} />}</Route>
             <Route path="/stock">{() => <ProtectedPage component={StockPage} />}</Route>
+            <Route path="/sprays">{() => <ProtectedPage component={SpraysPage} />}</Route>
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
           <Route component={NotFound} />

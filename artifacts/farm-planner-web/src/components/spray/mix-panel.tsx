@@ -69,7 +69,10 @@ export function MixPanel({ task, setup, places, today }: { task: FarmTask; setup
             <button type="button" className={button} onClick={() => update(nextTank(progress))}>Next tank</button>
             <button type="button" className={button} onClick={() => setAdding(true)}><Plus size={15} aria-hidden="true" />Add from stock</button>
           </div>)}
-      <Link href="/stock" className="inline-block text-sm font-semibold text-[hsl(var(--primary))] underline-offset-2 hover:underline">Running low on something?</Link>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        <Link href="/stock" className="inline-block text-sm font-semibold text-[hsl(var(--primary))] underline-offset-2 hover:underline">Running low on something?</Link>
+        <Link href="/sprays" className="inline-block text-sm font-semibold text-[hsl(var(--primary))] underline-offset-2 hover:underline">All planned sprays</Link>
+      </div>
     </section>
   );
 }
