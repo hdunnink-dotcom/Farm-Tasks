@@ -61,4 +61,10 @@ describe('SkipSheet', () => {
     expect(onSkip).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain('Say why');
   });
+
+  it('draws the sheet on the page body, above the bottom menu, not inside its parent', () => {
+    const { container } = render(<div style={{ transform: 'translateY(0)' }}><SkipSheet task={testJob('a')} onSkip={vi.fn()} onClose={vi.fn()} /></div>);
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+  });
 });

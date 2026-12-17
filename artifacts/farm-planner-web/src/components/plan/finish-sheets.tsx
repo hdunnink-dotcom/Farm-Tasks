@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { FarmTask } from '@workspace/api-client-react';
 import { Minus, Plus, X } from 'lucide-react';
 
+/** Drawn on the page body so no page wrapper or bottom menu can sit over it. */
 export function Sheet({ label, eyebrow, title, onClose, children }: { label: string; eyebrow: string; title: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 md:items-center" onClick={onClose}>
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/30 md:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-label={label}
@@ -20,7 +22,8 @@ export function Sheet({ label, eyebrow, title, onClose, children }: { label: str
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
