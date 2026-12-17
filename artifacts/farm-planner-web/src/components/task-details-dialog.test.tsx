@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { FarmTask } from '@workspace/api-client-react';
 import { TaskDetailsDialog } from './farm-planner';
@@ -9,6 +9,14 @@ vi.mock('@clerk/react', () => ({
 
 vi.mock('@/hooks/use-me', () => ({
   useMe: () => ({ data: undefined }),
+}));
+
+vi.mock('@/hooks/use-spray-setup', () => ({
+  useSpraySetup: () => ({ data: undefined }),
+}));
+
+vi.mock('@/hooks/use-places', () => ({
+  usePlaces: () => ({ data: [] }),
 }));
 
 const task = {
@@ -81,5 +89,24 @@ describe('TaskDetailsDialog keyboard behavior', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('TaskDetailsDialog spray mix', () => {
+  it('shows the mix panel on a job with a mix, even before the stock list has loaded', async () => {
+    const mixed = { ...task, mix: [{ id: 'm1', productId: '', name: 'Sea tonic', amount: 2, unit: 'L' }] } as unknown as FarmTask;
+    render(<TaskDetailsDialog task={mixed} onClose={vi.fn()} />);
+
+    expect(await screen.findByTestId('mix-panel')).toBeTruthy();
+    expect(screen.getByTestId('mix-amount-m1').textContent).toBe('2 L');
+    cleanup();
+  });
+
+  it('shows no mix panel on a job without a mix', async () => {
+    render(<TaskDetailsDialog task={task} onClose={vi.fn()} />);
+
+    await screen.findByRole('dialog');
+    expect(screen.queryByTestId('mix-panel')).toBeNull();
+    cleanup();
   });
 });

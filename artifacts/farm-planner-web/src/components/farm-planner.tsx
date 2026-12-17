@@ -2,6 +2,7 @@ import { Link, useLocation } from 'wouter';
 import { useAuth, UserButton } from '@clerk/react';
 import { useMe } from '@/hooks/use-me';
 import { useNeedsYouCount } from '@/hooks/use-moves';
+import { JobMix } from '@/components/spray/job-mix';
 import { JobCardActionBar, JobCardBadges, JobCardBiogro, JobCardFacts, JobCardSkipped, JobCardWorked, type JobCardActions, type PlaceName } from '@/components/job-card-parts';
 import {
   ArrowUpRight,
@@ -520,6 +521,7 @@ export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, on
           <div className="flex flex-wrap gap-2"><UrgencyPill urgency={task.urgency} /><span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 text-xs font-semibold">{task.group}</span>{assigneeNames.map((name, index) => <span key={`${name}-${index}`} className="rounded-full bg-[hsl(76_35%_92%/.7)] px-3 py-1.5 text-xs font-semibold">Assigned to {name}</span>)}<JobCardBadges task={task} /></div>
           <JobCardActionBar task={task} isHarnold={isHarnold === true} actions={actions} />
           <JobCardFacts task={task} places={places} />
+          {(task.mix?.length ?? 0) > 0 && <JobMix task={task} />}
           <JobCardSkipped task={task} />
           <JobCardWorked task={task} />
            <div className="grid gap-4 text-sm sm:grid-cols-2"><Detail label="Location" value={task.location || 'Not specified'} />{hasTaskCoordinates(task) && <Detail label="GPS pin" value={formatCoordinatePair(task.latitude, task.longitude)} />}<Detail label="Scheduled" value={scheduledLabel || 'Not scheduled'} /><Detail label="Month" value={task.month || 'Not selected'} /><Detail label="Status" value={task.done ? 'Completed' : 'Open'} /><Detail label="Source" value={task.source} /></div>
