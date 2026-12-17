@@ -7,6 +7,10 @@ import { PlanView, peopleFrom, type PlanViewMode } from '@/components/plan/plan-
 import { MoveSheet } from '@/components/plan/move-sheet';
 import { FailedChanges, RefusedMoves } from '@/components/plan/failed-changes';
 import { PinPanel } from '@/components/plan/pin-panel';
+import { HoursSheet } from '@/components/plan/finish-sheets';
+import { useHours } from '@/hooks/use-hours';
+import { canAddMyHours, suggestedHoursFor } from '@/lib/my-hours';
+import { forgetStart } from '@/lib/job-start';
 import { usePins } from '@/hooks/use-pins';
 import { useNeedsYouCount } from '@/hooks/use-moves';
 import { Link, useSearch } from 'wouter';
@@ -37,6 +41,7 @@ export default function PlanPage() {
   const [detail, setDetail] = useState<{ taskId: string; date: string | null } | null>(null);
   const [moving, setMoving] = useState<{ taskId: string; fromDate: string | null; mode?: 'move' | 'copy' } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState<{ taskId: string; mode: 'done' | 'hours'; suggested: number | null } | null>(null);
 
   // Roll over to the new day if the page is left open past midnight.
   useEffect(() => {
@@ -60,6 +65,8 @@ export default function PlanPage() {
   const pins = usePins(Boolean(member)).data ?? [];
   const myPin = member ? pins.find((pin) => pin.memberId === member.clerkId) : undefined;
   const needsYou = useNeedsYouCount(isHarnold);
+  const hours = useHours(accountScope, offline.online, offline.refresh);
+  const finishingTask = finishing ? tasks.find((task) => task.id === finishing.taskId) : undefined;
   const toggleStep = (task: FarmTask, stepId: string, done: boolean) => {
     void offline.saveTask(task, { task: task.task, subtasks: task.subtasks.map((step) => step.id === stepId ? { ...step, done } : step) }).catch(failed('Could not save the step.'));
   };
@@ -153,8 +160,12 @@ export default function PlanPage() {
         onUnpin={() => void actions.unpin()}
         onDone={(task) => {
           setDetail(null);
-          void offline.saveTask(task, { task: task.task, done: true }).then(() => toast({ title: 'Done.' }), failed('Could not mark the job done.'));
+          setFinishing({ taskId: task.id, mode: 'done', suggested: suggestedHoursFor(task.id, myPin, Date.now()) });
         }}
+        onAddHours={detailTask && member && canAddMyHours(detailTask, member.clerkId) ? (task) => {
+          setDetail(null);
+          setFinishing({ taskId: task.id, mode: 'hours', suggested: null });
+        } : undefined}
         onMove={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? cardFromDate(task, today) }); setDetail(null); }}
         onCopy={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? null, mode: 'copy' }); setDetail(null); }}
         onEdit={(task) => { setDetail(null); setEditingId(task.id); }}
@@ -164,6 +175,22 @@ export default function PlanPage() {
           void offline.removeTask(task).then(() => toast({ title: 'Deleted.' }), failed('Could not delete the job.'));
         }}
       />
+      {finishing && finishingTask && (
+        <HoursSheet
+          task={finishingTask}
+          mode={finishing.mode}
+          suggested={finishing.suggested}
+          onClose={() => setFinishing(null)}
+          onSave={(worked) => {
+            const task = finishingTask;
+            setFinishing(null);
+            if (worked !== null) hours.record({ taskId: task.id, date: today, hours: worked });
+            if (finishing.mode === 'hours') { toast({ title: 'Hours saved.' }); return; }
+            forgetStart(task.id);
+            void offline.saveTask(task, { task: task.task, done: true }).then(() => toast({ title: 'Done.' }), failed('Could not mark the job done.'));
+          }}
+        />
+      )}
       {isHarnold && (
         <TaskFormDialog
           open={Boolean(editingTask)}

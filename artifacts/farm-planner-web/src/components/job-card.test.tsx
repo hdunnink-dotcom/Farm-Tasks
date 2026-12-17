@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FarmTask } from '@workspace/api-client-react';
 import { TaskDetailsDialog } from './farm-planner';
 
@@ -17,6 +17,8 @@ function job(extra: Partial<FarmTask> = {}): FarmTask {
     ...extra,
   } as unknown as FarmTask;
 }
+
+afterEach(cleanup);
 
 const places = [{ id: 'p1', name: 'Block 4' }, { id: 'p2', name: 'Top gully' }];
 
@@ -104,5 +106,29 @@ describe('Full job card', () => {
     render(<TaskDetailsDialog task={job({ done: true })} onPin={vi.fn()} onDone={vi.fn()} onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
     expect(screen.queryByRole('button', { name: "I'm on it" })).toBeNull();
+  });
+  it('shows hours worked, added up per person', () => {
+    const workedHours = [
+      { memberId: 'k', memberName: 'Kit', date: '2026-12-16', hours: 1.5 },
+      { memberId: 'l', memberName: 'Lou', date: '2026-12-16', hours: 1.5 },
+      { memberId: 'k', memberName: 'Kit', date: '2026-12-17', hours: 0.5 },
+    ];
+    render(<TaskDetailsDialog task={job({ workedHours } as Partial<FarmTask>)} onClose={vi.fn()} />);
+    expect(screen.getByTestId('job-card-worked').textContent).toBe('Hours worked: Kit 2 h, Lou 1.5 h');
+  });
+
+  it('shows no hours worked line when nobody has hours on the job', () => {
+    render(<TaskDetailsDialog task={job()} onClose={vi.fn()} />);
+    expect(screen.queryByTestId('job-card-worked')).toBeNull();
+  });
+
+  it('offers Add my hours on a done job only', () => {
+    const onAddHours = vi.fn();
+    const { unmount } = render(<TaskDetailsDialog task={job()} onAddHours={onAddHours} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Add my hours' })).toBeNull();
+    unmount();
+    render(<TaskDetailsDialog task={job({ done: true })} onAddHours={onAddHours} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add my hours' }));
+    expect(onAddHours).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
   });
 });

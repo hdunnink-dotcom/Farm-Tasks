@@ -1,5 +1,5 @@
 import type { FarmTask } from '@workspace/api-client-react';
-import { CalendarRange, Copy, CheckCircle2, Pin, PinOff, Trash2 } from 'lucide-react';
+import { CalendarRange, Clock, Copy, CheckCircle2, Pin, PinOff, Trash2 } from 'lucide-react';
 import { dayLabel } from '@/lib/plan-layout';
 import { biogroLine } from '@/lib/biogro-line';
 
@@ -13,6 +13,8 @@ export interface JobCardActions {
   onMove?: (task: FarmTask) => void;
   onCopy?: (task: FarmTask) => void;
   onDelete?: (task: FarmTask) => void;
+  /** Only passed when I may still add my hours to this job. */
+  onAddHours?: (task: FarmTask) => void;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -57,6 +59,23 @@ export function JobCardFacts({ task, places = [] }: { task: FarmTask; places?: P
   );
 }
 
+function shortHours(value: number): string {
+  return `${Number(value.toFixed(2))} h`;
+}
+
+/** "Hours worked: Kit 2 h, Lou 1.5 h", added up per person over all days. */
+export function JobCardWorked({ task }: { task: FarmTask }) {
+  const totals = new Map<string, { name: string; hours: number }>();
+  for (const entry of task.workedHours ?? []) {
+    const total = totals.get(entry.memberId) ?? { name: entry.memberName, hours: 0 };
+    total.hours += entry.hours;
+    totals.set(entry.memberId, total);
+  }
+  if (!totals.size) return null;
+  const line = [...totals.values()].map((total) => `${total.name} ${shortHours(total.hours)}`).join(', ');
+  return <p data-testid="job-card-worked" className="text-sm">Hours worked: {line}</p>;
+}
+
 export function JobCardBiogro({ task }: { task: FarmTask }) {
   const line = biogroLine(task);
   if (!line) return null;
@@ -73,6 +92,7 @@ export function JobCardActionBar({ task, isHarnold, actions }: { task: FarmTask;
     actions.pinned && actions.onUnpin && <button key="unpin" type="button" className={actionClass} onClick={() => actions.onUnpin?.(task)}><PinOff size={15} aria-hidden="true" />Stop working on it</button>,
     !task.done && actions.onDone && <button key="done" type="button" className={actionClass} onClick={() => actions.onDone?.(task)}><CheckCircle2 size={15} aria-hidden="true" />Done</button>,
     !task.done && actions.onMove && <button key="move" type="button" className={actionClass} onClick={() => actions.onMove?.(task)}><CalendarRange size={15} aria-hidden="true" />Change date</button>,
+    task.done && actions.onAddHours && <button key="hours" type="button" className={actionClass} onClick={() => actions.onAddHours?.(task)}><Clock size={15} aria-hidden="true" />Add my hours</button>,
     actions.onCopy && <button key="copy" type="button" className={actionClass} onClick={() => actions.onCopy?.(task)}><Copy size={15} aria-hidden="true" />Copy to another day</button>,
     isHarnold && actions.onDelete && <button key="delete" type="button" className={`${actionClass} text-[hsl(var(--destructive))]`} onClick={() => actions.onDelete?.(task)}><Trash2 size={15} aria-hidden="true" />Delete</button>,
   ].filter(Boolean);
