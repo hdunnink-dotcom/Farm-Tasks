@@ -7,6 +7,7 @@ vi.mock('@workspace/api-client-react', () => ({
   listTaskMoves: async () => ({ moves: [], unseenCount: 2 }),
   listPendingFarmTasks: async () => ({ tasks: [], pendingCount: 1 }),
   listSkippedFarmTasks: async () => ({ tasks: [], uncheckedCount: 3 }),
+  listSprayRecords: async () => ({ records: [{ id: 'r1' }, { id: 'r2' }] }),
 }));
 
 import { useNeedsYouCount } from './use-moves';
@@ -18,8 +19,8 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe('useNeedsYouCount', () => {
-  it('adds up moves, waiting jobs and skipped jobs to check', async () => {
+  it('adds up moves, waiting jobs, skipped jobs and BioGro records to check', async () => {
     const { result } = renderHook(() => useNeedsYouCount(true), { wrapper });
-    await waitFor(() => expect(result.current).toBe(6));
+    await waitFor(() => expect(result.current).toBe(8));
   });
 });

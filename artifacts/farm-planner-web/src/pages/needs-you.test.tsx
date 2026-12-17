@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { TaskMove } from '@workspace/api-client-react';
 import { NeedsYouView } from './needs-you';
 import { testJob } from '@/components/plan/plan-test-data';
+import { testRecord } from '@/components/spray/spray-test-data';
 
 const move: TaskMove = {
   id: 'm1', taskId: 'a', taskTitle: 'Mulch young trees', movedById: 'kit', movedByName: 'Kit',
@@ -68,5 +69,20 @@ describe('NeedsYouView', () => {
   it('shows skipped jobs even when nothing else waits', () => {
     renderView({ moves: [], waiting: [] });
     expect(screen.getByTestId('needs-skipped-s')).toBeTruthy();
+  });
+
+  it('lists BioGro records to check, even when nothing else waits', async () => {
+    const record = testRecord();
+    const onSendRecord = vi.fn(async () => undefined);
+    const onNotApplied = vi.fn(async () => undefined);
+    renderView({ moves: [], waiting: [], skipped: [], records: [record], blocksInfo: [], onSendRecord, onNotApplied });
+    expect(screen.getByText('BioGro records to check')).toBeTruthy();
+    const card = screen.getByTestId('biogro-check-r1');
+    fireEvent.click(within(card).getByRole('button', { name: 'Not applied' }));
+    await waitFor(() => expect(onNotApplied).toHaveBeenCalledWith(record));
+    fireEvent.change(within(card).getByLabelText('Crop on Bottom rows'), { target: { value: 'Pears' } });
+    fireEvent.change(within(card).getByLabelText('Target'), { target: { value: 'Black spot' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Send to BioGro diary' }));
+    await waitFor(() => expect(onSendRecord).toHaveBeenCalledWith(record, expect.objectContaining({ target: 'Black spot' })));
   });
 });
