@@ -15,6 +15,7 @@ import {
 } from '@workspace/api-client-react';
 import { ConflictNotice, EmptyState, ErrorState, PageHeader, PlannerShell, RetryPendingChangesButton, SourcePill, SyncNotice, TaskCard, TaskSkeleton, UrgencyPill, TaskDetailsDialog } from '@/components/farm-planner';
 import { TaskFormDialog } from '@/components/task-form-dialog';
+import { jobFromSavedMix } from '@/lib/spray-mix';
 import { CompactTaskCreate } from '@/components/compact-task-create';
 import { CURRENT_MONTH, localMonthKey, monthLabel, monthOptions } from '@/lib/task-month';
 import { attachmentErrorMessage, uploadFarmAttachment } from '@/lib/farm-attachment-upload';
@@ -81,7 +82,9 @@ export default function TasksPage() {
   const [handoffError, setHandoffError] = useState('');
   const accountScope = member?.clerkId === activeIdentity ? member.clerkId : null;
   const places = usePlaces(Boolean(accountScope)).data ?? [];
-  const savedMixes = useSavedMixes(Boolean(accountScope) && member?.role === 'master').data;
+  const savedMixesQuery = useSavedMixes(Boolean(accountScope) && member?.role === 'master');
+  const savedMixes = savedMixesQuery.data;
+  const loadingMixes = savedMixesQuery.isFetching && !savedMixes;
   const sprayProducts = useSpraySetup(Boolean(accountScope) && member?.role === 'master').data?.products;
   const offline = useOfflineFieldbook(true, accountScope, Boolean(isLoaded && isSignedIn && userId));
   const myPin = (usePins(Boolean(accountScope)).data ?? []).find((pin) => pin.memberId === accountScope);
@@ -204,6 +207,10 @@ export default function TasksPage() {
       setEditingTask(handoff);
       setDialogOpen(true);
     } else if (title) {
+      const mixId = params.get('mix');
+      // Wait for the saved mixes before starting a job from one.
+      if (mixId && loadingMixes) return;
+      const savedMix = mixId ? savedMixes?.find((mix) => mix.id === mixId) : undefined;
       const ids = params.getAll('assigneeId').filter(Boolean);
       const names = params.getAll('assigneeName').filter(Boolean);
       setHandoffError('');
@@ -215,6 +222,7 @@ export default function TasksPage() {
         assigneeNames: names,
         assigneeId: ids[0] ?? '',
         assigneeName: names[0] ?? '',
+        ...(savedMix ? jobFromSavedMix(savedMix) : {}),
       });
       setDialogOpen(true);
     } else {
@@ -222,7 +230,7 @@ export default function TasksPage() {
     }
     handledHandoff.current = handoffKey;
     setLocation('/tasks', { replace: true });
-  }, [accountScope, location, offline.hydrated, offline.online, offline.readyForScope, offline.serverChecked, offline.syncError, offline.tasks.length, routeSearch, setLocation, tasks]);
+  }, [accountScope, location, offline.hydrated, offline.online, offline.readyForScope, offline.serverChecked, offline.syncError, offline.tasks.length, routeSearch, loadingMixes, savedMixes, setLocation, tasks]);
   useEffect(() => {
     const taskFilterOptionsReady = offline.readyForScope;
     if (!taskViewPreferencesReady || !taskFilterOptionsReady) return;

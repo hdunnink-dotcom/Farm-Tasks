@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import type { SprayImportResult, SprayProduct, SprayRule } from '@workspace/api-client-react';
+import { parseRates, ruleLevel } from '@workspace/planner-rules';
 
-type ProductRow = SprayProduct & { tagsText: string; copperText: string };
+type ProductRow = SprayProduct & { tagsText: string; copperText: string; ratesText: string };
 type RuleRow = SprayRule & { tagsAText: string; tagsBText: string; placesText: string };
 
 const KINDS: Array<{ value: SprayRule['kind']; label: string }> = [
@@ -13,13 +14,18 @@ const KINDS: Array<{ value: SprayRule['kind']; label: string }> = [
   { value: 'needs', label: 'These need those in the mix' },
   { value: 'last', label: 'Goes in last' },
   { value: 'on-hold', label: 'On hold' },
+  { value: 'season', label: 'Not in this season on these places' },
 ];
+const MONTH_DAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+/** One rate per line, as "2 L/100 L olives". */
+const ratesText = (product: SprayProduct) => (product.rates ?? []).map((rate) => `${rate.amount} ${rate.unit}/100 L${rate.label ? ` ${rate.label}` : ''}`).join('\n');
 
 const words = (text: string) => text.split(',').map((word) => word.trim()).filter(Boolean);
 const toProductRow = (product: SprayProduct): ProductRow => ({
-  ...product, tagsText: product.tags.join(', '), copperText: product.copperFraction === null ? '' : String(Number((product.copperFraction * 100).toPrecision(4))),
+  ...product, tagsText: product.tags.join(', '), ratesText: ratesText(product), copperText: product.copperFraction === null ? '' : String(Number((product.copperFraction * 100).toPrecision(4))),
 });
-const toRuleRow = (rule: SprayRule): RuleRow => ({ ...rule, tagsAText: rule.tagsA.join(', '), tagsBText: rule.tagsB.join(', '), placesText: rule.places.join(', ') });
+const toRuleRow = (rule: SprayRule): RuleRow => ({ ...rule, level: ruleLevel(rule), tagsAText: rule.tagsA.join(', '), tagsBText: rule.tagsB.join(', '), placesText: rule.places.join(', ') });
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
 const field = 'min-h-11 rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 text-sm';
@@ -51,16 +57,20 @@ export function SpraySetupView({ products, rules, onSaveProducts, onSaveRules, o
   };
 
   const saveStock = () => run('stock', async () => {
-    await onSaveProducts(stock.filter((row) => row.name.trim()).map(({ tagsText, copperText, ...product }) => {
+    await onSaveProducts(stock.filter((row) => row.name.trim()).map(({ tagsText, copperText, ratesText: rates, ...product }) => {
       const percent = Number(copperText);
-      return { ...product, name: product.name.trim(), tags: words(tagsText), copperFraction: copperText.trim() && Number.isFinite(percent) ? Math.min(1, Math.max(0, percent / 100)) : null };
+      return { ...product, name: product.name.trim(), tags: words(tagsText), rates: parseRates(rates.split('\n').join(';')).slice(0, 12), copperFraction: copperText.trim() && Number.isFinite(percent) ? Math.min(1, Math.max(0, percent / 100)) : null };
     }));
     return 'Stock list saved.';
   });
   const saveRules = () => {
     if (ruleRows.some((row) => !row.message.trim())) { setProblem('Every rule needs a message the crew will see.'); return; }
+    if (ruleRows.some((row) => row.kind === 'season' && !(MONTH_DAY.test(row.from ?? '') && MONTH_DAY.test(row.to ?? '')))) { setProblem('Season dates are month and day, like 11-15.'); return; }
     void run('rules', async () => {
-      await onSaveRules(ruleRows.map(({ tagsAText, tagsBText, placesText, ...rule }) => ({ ...rule, message: rule.message.trim(), tagsA: words(tagsAText), tagsB: words(tagsBText), places: words(placesText) })));
+      await onSaveRules(ruleRows.map(({ tagsAText, tagsBText, placesText, from, to, ...rule }) => ({
+        ...rule, message: rule.message.trim(), tagsA: words(tagsAText), tagsB: words(tagsBText), places: words(placesText),
+        ...(rule.kind === 'season' ? { from, to } : {}),
+      })));
       return 'Rules saved.';
     });
   };
@@ -98,6 +108,8 @@ export function SpraySetupView({ products, rules, onSaveProducts, onSaveRules, o
                 </label>
                 <label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" aria-label={`BioGro approved: ${name}`} checked={row.approved} onChange={(event) => editProduct(index, { approved: event.target.checked })} className="size-5" />Approved</label>
                 <label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" aria-label={`Hide ${name}`} checked={row.hidden} onChange={(event) => editProduct(index, { hidden: event.target.checked })} className="size-5" />Hide</label>
+                <textarea aria-label={`Rates for ${name}`} value={row.ratesText} rows={Math.max(1, row.ratesText.split('\n').length)} placeholder="Farm rates, one per line: 2 L/100 L olives"
+                  onChange={(event) => editProduct(index, { ratesText: event.target.value })} className={`${field} py-2 sm:col-span-6`} />
               </li>
             );
           })}
@@ -111,7 +123,7 @@ export function SpraySetupView({ products, rules, onSaveProducts, onSaveRules, o
       <section className="space-y-3">
         <div>
           <h2 className="font-serif text-xl font-semibold">Mixing rules</h2>
-          <p className="text-xs text-[hsl(var(--muted-foreground))]">The crew see the message when a mix breaks a rule. They can carry on once they tick "Checked with Harnold".</p>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">The crew see the message when a mix breaks a rule: an orange check for a possible problem, a red stop for not compatible or the wrong crop or time. They can carry on once they tick "Checked with Harnold".</p>
         </div>
         <ol className="space-y-3">
           {ruleRows.map((row, index) => {
@@ -124,6 +136,10 @@ export function SpraySetupView({ products, rules, onSaveProducts, onSaveRules, o
                   <button type="button" aria-label={`Remove rule ${n}`} onClick={() => setRuleRows(ruleRows.filter((_, at) => at !== index))} className="flex size-11 items-center justify-center rounded-full hover:bg-[hsl(var(--muted))]"><X size={15} /></button>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-3">
+                  <select aria-label={`Level of rule ${n}`} value={row.level ?? 'danger'} onChange={(event) => editRule(index, { level: event.target.value as SprayRule['level'] })}
+                    className={`${field} font-semibold ${row.level === 'caution' ? 'text-orange-700' : 'text-red-700'}`}>
+                    <option value="caution">Orange check</option><option value="danger">Red stop</option>
+                  </select>
                   <select aria-label={`Kind of rule ${n}`} value={row.kind} onChange={(event) => editRule(index, { kind: event.target.value as SprayRule['kind'] })} className={field}>
                     {KINDS.map((kind) => <option key={kind.value} value={kind.value}>{kind.label}</option>)}
                   </select>
@@ -133,6 +149,12 @@ export function SpraySetupView({ products, rules, onSaveProducts, onSaveRules, o
                   <label className="flex items-center gap-2 text-xs">Days
                     <input aria-label={`Days for rule ${n}`} type="number" min={0} max={365} value={row.days} onChange={(event) => editRule(index, { days: Math.max(0, Math.min(365, Number(event.target.value) || 0)) })} className={`${field} w-20`} />
                   </label>
+                  {row.kind === 'season' && (
+                    <div className="flex items-center gap-2 text-xs">
+                      <label className="flex items-center gap-1">From<input aria-label={`From for rule ${n}`} value={row.from ?? ''} placeholder="11-15" maxLength={5} onChange={(event) => editRule(index, { from: event.target.value.trim() })} className={`${field} w-20`} /></label>
+                      <label className="flex items-center gap-1">To<input aria-label={`To for rule ${n}`} value={row.to ?? ''} placeholder="12-15" maxLength={5} onChange={(event) => editRule(index, { to: event.target.value.trim() })} className={`${field} w-20`} /></label>
+                    </div>
+                  )}
                   <label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" aria-label={`Both ways for rule ${n}`} checked={row.bothWays} onChange={(event) => editRule(index, { bothWays: event.target.checked })} className="size-5" />Both ways</label>
                 </div>
               </li>

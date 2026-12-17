@@ -1,4 +1,4 @@
-import type { FarmTask, MixItem, Place, SprayProduct, SpraySetup } from '@workspace/api-client-react';
+import type { FarmTask, MixItem, Place, SavedMix, SprayProduct, SpraySetup } from '@workspace/api-client-react';
 import { defaultSprayRules, mixWarnings, type MixWarning, type SprayRule } from '@workspace/planner-rules';
 
 /** Used before the phone has ever loaded the stock list: the farm rules still warn. */
@@ -43,4 +43,9 @@ export function warningsForMix(input: { items: MixItem[]; task: Pick<FarmTask, '
     recent: setup.recent,
     rules: setup.rules,
   });
+}
+
+/** A new job's mix from a saved mix: the same lines with their own ids, linked to the mix. */
+export function jobFromSavedMix(mix: SavedMix): { mixId: string; mix: MixItem[] } {
+  return { mixId: mix.id, mix: mix.items.map((item, index) => ({ ...item, id: `mix-${Date.now().toString(36)}-${index}-${Math.random().toString(36).slice(2, 6)}` })) };
 }

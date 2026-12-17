@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { defaultSprayRules } from '@workspace/planner-rules';
 import { SpraySetupView } from './spray-setup-view';
-import { TEST_STOCK } from './spray-test-data';
+import { TEST_STOCK, testProduct } from './spray-test-data';
 
 function show(extra: Partial<Parameters<typeof SpraySetupView>[0]> = {}) {
   const props = {
@@ -72,5 +72,34 @@ describe('SpraySetupView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save rules' }));
     expect(screen.getByRole('alert').textContent).toBe('Every rule needs a message the crew will see.');
     expect(props.onSaveRules).not.toHaveBeenCalled();
+  });
+
+  it('shows the farm rates one per line and saves the edited rates', async () => {
+    const rated = testProduct('r1', 'Leaf feed', ['seaweed'], { rates: [{ label: '', amount: 2, unit: 'L' }, { label: 'apples', amount: 3, unit: 'L' }] });
+    const props = show({ products: [rated] });
+    const box = screen.getByLabelText('Rates for Leaf feed') as HTMLTextAreaElement;
+    expect(box.value).toBe('2 L/100 L\n3 L/100 L apples');
+    fireEvent.change(box, { target: { value: '1.5 L/100 L olives\n200 mL/20 L knapsack\nLabel rate' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save stock list' }));
+    await waitFor(() => expect(props.onSaveProducts).toHaveBeenCalled());
+    expect(vi.mocked(props.onSaveProducts).mock.calls[0][0][0].rates).toEqual([
+      { label: 'olives', amount: 1.5, unit: 'L' },
+      { label: 'knapsack (200 mL in 20 L)', amount: 1000, unit: 'mL' },
+    ]);
+  });
+
+  it('sets a rule to an orange check and a season, and checks the dates', async () => {
+    const props = show();
+    expect((screen.getByLabelText('Level of rule 1') as HTMLSelectElement).value).toBe('danger');
+    fireEvent.change(screen.getByLabelText('Level of rule 1'), { target: { value: 'caution' } });
+    fireEvent.change(screen.getByLabelText('Kind of rule 1'), { target: { value: 'season' } });
+    fireEvent.change(screen.getByLabelText('From for rule 1'), { target: { value: '13-40' } });
+    fireEvent.change(screen.getByLabelText('To for rule 1'), { target: { value: '12-15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save rules' }));
+    expect(screen.getByRole('alert').textContent).toBe('Season dates are month and day, like 11-15.');
+    fireEvent.change(screen.getByLabelText('From for rule 1'), { target: { value: '11-15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save rules' }));
+    await waitFor(() => expect(props.onSaveRules).toHaveBeenCalled());
+    expect(vi.mocked(props.onSaveRules).mock.calls[0][0][0]).toMatchObject({ kind: 'season', level: 'caution', from: '11-15', to: '12-15' });
   });
 });
