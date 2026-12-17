@@ -154,4 +154,15 @@ describe('Farm Defaults ordering', () => {
     await waitFor(() => expect(screen.getByTestId('panel-farm-settings')).toBeTruthy());
     expect(screen.queryByRole('link', { name: /Spray stock and rules/ })).toBeNull();
   });
+
+  it('gives everyone a link to stock, so the crew can say Running low', async () => {
+    vi.spyOn(global, 'fetch').mockImplementation(async (input) => ({
+      ok: true,
+      json: async () => String(input).includes('/api/me') ? { isManager: false, role: 'worker' } : [],
+    } as Response));
+    render(<SettingsPage />);
+    const link = await screen.findByTestId('link-stock');
+    expect(link.getAttribute('href')).toBe('/stock');
+    expect(link.textContent).toContain('Stock');
+  });
 });

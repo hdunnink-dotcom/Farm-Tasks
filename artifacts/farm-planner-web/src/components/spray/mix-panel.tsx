@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
+import { Link } from 'wouter';
 import type { FarmTask, MixItem, Place, SpraySetup } from '@workspace/api-client-react';
 import { formatAmount, pickRate, scaleAmount, type SprayUnit } from '@workspace/planner-rules';
 import { nextTank, readSprayProgress, saveSprayProgress, type SprayProgress } from '@/lib/spray-progress';
@@ -68,6 +69,7 @@ export function MixPanel({ task, setup, places, today }: { task: FarmTask; setup
             <button type="button" className={button} onClick={() => update(nextTank(progress))}>Next tank</button>
             <button type="button" className={button} onClick={() => setAdding(true)}><Plus size={15} aria-hidden="true" />Add from stock</button>
           </div>)}
+      <Link href="/stock" className="inline-block text-sm font-semibold text-[hsl(var(--primary))] underline-offset-2 hover:underline">Running low on something?</Link>
     </section>
   );
 }

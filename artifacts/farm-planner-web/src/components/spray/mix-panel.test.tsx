@@ -37,6 +37,11 @@ describe('MixPanel', () => {
     expect(box.value).toBe('3');
   });
 
+  it('links to stock for Running low', () => {
+    show();
+    expect(screen.getByRole('link', { name: 'Running low on something?' }).getAttribute('href')).toBe('/stock');
+  });
+
   it('marks a red stop on the card', () => {
     show(job({ mix: [testLine('m1', 'p8', 'Sulphur dust', 300, 'g'), testLine('m2', 'p2', 'Fish brew', 1, 'L')] }));
     expect(screen.getByTestId('mix-warnings').getAttribute('data-level')).toBe('danger');
