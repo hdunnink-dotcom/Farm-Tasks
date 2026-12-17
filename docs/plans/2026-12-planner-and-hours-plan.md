@@ -296,10 +296,20 @@ One "Where" section, the same on quick add and the full form. It combines PR #8 
 ## Asked on 17 Dec, to plan next
 
 - **Crew notes on jobs.** Workers can add a note to any job they can see. Notes keep the writer and the time, and sit under Harnold's instructions; they never change them. Harnold sees new notes in Needs you.
-- **Hours reports.** First read how the Budget 2026 sheet totals and reports hours now. Then decide: keep the sheet as the report, or send reports from the app on the desktop. Either way the budget rows keep going in as the record.
-  - Reports go to Gary, Carlene and the crew. At least as good as the budget sheet's.
-  - Harnold and Melissa: a file that imports into Smartly (see Phase 3).
-  - Otto and Eli: attach the invoice each sends by email (made in Hnry) to their hours, so it goes with the hours report to Carlene and Gary.
+- **Hours reports (decided 17 Dec, after reading the budget sheet scripts).**
+  - How it runs now: the Jibble menu pulls last month's hours from Jibble into "Actuals vs Budget" from row 190 (Date, Name, Project, Activity, Hours, Notes, breaks left out). The sheet's formulas total them into the Budget and Actual rows per category. The Payroll menu then emails each person a timesheet PDF and sends Gary and Carlene a summary PDF (pay per person, hours by category against budget, one detail page per person). The Smartly menu makes the CSV for Harnold and Melissa, adds leave from Jibble and offers to email it to Carlene. Rates and emails come from the hidden Assumptions tab.
+  - Decided: the app sends the reports; the budget sheet stays the books.
+    - Jibble goes, so the sheet's import, payroll and Smartly scripts lose their source. The app already has the hours, the month check and the change history.
+    - At "Approve month" the app writes the same six columns into "Actuals vs Budget" from row 190, in place of the Jibble import, so the sheet's totals, budget rows and drill-down keep working.
+    - The app then makes the same three things, checked by Harnold before they go:
+      1. A timesheet PDF for each person (days, job, activity, hours, notes, totals by category). It goes to that person.
+      2. The summary PDF for Gary and Carlene, with the same tables as now. Budget against actual is read back from the sheet after the rows go in.
+      3. The Smartly CSV for Harnold and Melissa in the same layout as now: no header; #50 rows a day with the department code of the main job that day; leave rows #60, #62, #63, #64, #66 and #70 with dates. Leave now comes from the app, not Jibble.
+    - Better than now: a desktop preview of every PDF and the CSV before sending, flags for missing days and late edits, and the contractor invoices attached.
+    - Pay rates and emails stay in the Assumptions tab and are read at send time. They are never stored in the repo.
+    - Smartly employee codes and the department map move from the script into the app's settings.
+  - Otto and Eli: in the month check, Harnold adds the invoice each one emailed (made in Hnry) to their month. The app reads the hours and amount on it and flags a difference from the hours recorded. The invoice goes with the summary to Gary and Carlene.
+  - Keep the sheet scripts running for the 2 months alongside, then turn off the Jibble, Payroll and Smartly menus. The invoice and Farmlands scripts stay.
 
 ## Build order
 
@@ -314,7 +324,7 @@ Each step goes on the branch `claude/admiring-pasteur-n2vo2t`. Nothing goes live
 
 ## Still needed from Harnold
 
-- Smartly employee codes and Alex's OK. Harnold will sort these later. The codes may be in earlier CSV files sent to Carlene.
+- Alex's OK for the Smartly file. The employee codes and department map are in the budget sheet's Smartly script.
 - Decided: reports show hours and money.
 - Decided: report groups (above). Harnold to check the table.
 - The Farm events calendar ID.
