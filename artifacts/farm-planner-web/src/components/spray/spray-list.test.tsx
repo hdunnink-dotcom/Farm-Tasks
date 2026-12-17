@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { FarmTask, Place } from '@workspace/api-client-react';
@@ -77,5 +78,11 @@ describe('SprayListView', () => {
     render(<SprayListView tasks={TASKS} places={PLACES} today={TODAY} onPrint={onPrint} />);
     fireEvent.click(screen.getByRole('button', { name: 'Print' }));
     expect(onPrint).toHaveBeenCalledOnce();
+  });
+
+  it('puts the whole printout on the spray list page so no blank page is left at the end', () => {
+    // A named page only on the list leaves the rest of the body on a default page of its own.
+    const css = readFileSync(`${process.cwd()}/src/index.css`, 'utf8').replace(/\s+/g, ' ');
+    expect(css).toContain('body:has(.print-spray-list) { page: spray-list; }');
   });
 });

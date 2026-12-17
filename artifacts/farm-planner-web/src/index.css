@@ -1061,6 +1061,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     font-size: 9pt;
   }
 
+  body:has(.print-spray-list) {
+    page: spray-list;
+  }
+
   .print-spray-list,
   .print-spray-list * {
     visibility: visible !important;
@@ -1113,6 +1117,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     max-width: none !important;
     padding: 0 !important;
     margin: 0 !important;
+  }
+
+  body:has(.print-timesheets) {
+    page: timesheet;
+  }
+
+  .print-timesheets,
+  .print-timesheets * {
+    visibility: visible !important;
   }
 
   .print-timesheets {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { HoursEntry } from '@workspace/api-client-react';
+import { readFileSync } from 'node:fs';
 import { TimesheetPrint } from './timesheet-print';
 
 afterEach(cleanup);
@@ -53,5 +54,17 @@ describe('TimesheetPrint', () => {
   it('leaves out people with no hours that month', () => {
     render(<TimesheetPrint {...props} memberId={null} />);
     expect(screen.queryByTestId('timesheet-page-sam')).toBeNull();
+  });
+
+  it('stays visible in print where the app hides everything else', () => {
+    // The planner sheet's print rule hides every element; each print view must turn itself back on.
+    const css = readFileSync(`${process.cwd()}/src/index.css`, 'utf8').replace(/\s+/g, ' ');
+    expect(css).toContain('.print-timesheets, .print-timesheets * { visibility: visible !important; }');
+  });
+
+  it('puts the whole printout on the timesheet page so no blank page is left at the end', () => {
+    // A named page only on the timesheets leaves the rest of the body on a default page of its own.
+    const css = readFileSync(`${process.cwd()}/src/index.css`, 'utf8').replace(/\s+/g, ' ');
+    expect(css).toContain('body:has(.print-timesheets) { page: timesheet; }');
   });
 });
