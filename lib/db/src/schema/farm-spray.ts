@@ -14,8 +14,47 @@ export const farmSprayProducts = pgTable("farm_spray_products", {
   rates: jsonb("rates").$type<Array<{ label: string; amount: number; unit: string }>>().notNull().default([]),
   source: text("source").notNull().default("manual"),
   position: integer("position").notNull().default(0),
+  /** On hand in the product unit; null until Harnold counts it. */
+  onHand: numeric("on_hand"),
+  /** At or below this the product goes on the To order list. */
+  lowAt: numeric("low_at"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Every change to a count: sprayed, used on a job, arrived or counted. */
+export const farmStockMoves = pgTable("farm_stock_moves", {
+  id: text("id").primaryKey(),
+  productId: text("product_id").notNull(),
+  productName: text("product_name").notNull().default(""),
+  change: numeric("change").notNull(),
+  reason: text("reason").notNull(),
+  taskId: text("task_id").notNull().default(""),
+  recordId: text("record_id").notNull().default(""),
+  byId: text("by_id").notNull().default(""),
+  byName: text("by_name").notNull().default(""),
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("farm_stock_moves_product_idx").on(table.productId),
+  index("farm_stock_moves_record_idx").on(table.recordId),
+]);
+
+/** "Running low" from the crew or a low count, on the To order list until it arrives or is closed. */
+export const farmStockFlags = pgTable("farm_stock_flags", {
+  id: text("id").primaryKey(),
+  productId: text("product_id").notNull(),
+  productName: text("product_name").notNull().default(""),
+  status: text("status").notNull().default("needed"),
+  note: text("note").notNull().default(""),
+  raisedById: text("raised_by_id").notNull().default(""),
+  raisedByName: text("raised_by_name").notNull().default(""),
+  source: text("source").notNull().default("crew"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  orderedAt: timestamp("ordered_at", { withTimezone: true }),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+}, (table) => [
+  index("farm_stock_flags_status_idx").on(table.status),
+]);
 
 /** The farm's mixing rules. Seeded from the Rules tab; Harnold changes them in the app. */
 export const farmSprayRules = pgTable("farm_spray_rules", {

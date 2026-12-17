@@ -14,16 +14,27 @@ export async function getProducts(): Promise<StoredProduct[]> {
   }));
 }
 
-/** Replaces the stock list. */
+type Counts = { id: string; onHand: string | null; lowAt: string | null };
+
+/** Stock counts live on the product rows, so a saved list keeps them by id. */
+export function keepCounts<T extends { id: string }>(rows: T[], before: Counts[]): Array<T & { onHand: string | null; lowAt: string | null }> {
+  return rows.map((row) => {
+    const old = before.find((counts) => counts.id === row.id);
+    return { ...row, onHand: old?.onHand ?? null, lowAt: old?.lowAt ?? null };
+  });
+}
+
+/** Replaces the stock list, keeping counts. */
 export async function saveProducts(products: StoredProduct[]): Promise<StoredProduct[]> {
   await db.transaction(async (tx) => {
+    const before = await tx.select({ id: farmSprayProducts.id, onHand: farmSprayProducts.onHand, lowAt: farmSprayProducts.lowAt }).from(farmSprayProducts);
     await tx.delete(farmSprayProducts);
     if (products.length) {
-      await tx.insert(farmSprayProducts).values(products.map((product, position) => ({
+      await tx.insert(farmSprayProducts).values(keepCounts(products.map((product, position) => ({
         id: product.id, name: product.name.trim(), unit: product.unit, tags: product.tags, approved: product.approved,
         approvalNote: product.approvalNote, copperFraction: product.copperFraction === null ? null : String(product.copperFraction),
         hidden: product.hidden, source: product.source ?? "manual", rates: product.rates ?? [], position, updatedAt: new Date(),
-      })));
+      })), before));
     }
   });
   return getProducts();

@@ -64,6 +64,13 @@
       "when": 1797491245825,
       "tag": "0008_spray_mix_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797493804806,
+      "tag": "0009_stock",
+      "breakpoints": true
     }
   ]
 }

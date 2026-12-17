@@ -591,6 +591,107 @@ export interface SavedMixApplied {
   updated: number;
 }
 
+export type StockUnit = typeof StockUnit[keyof typeof StockUnit];
+
+
+export const StockUnit = {
+  L: 'L',
+  kg: 'kg',
+} as const;
+
+export interface StockItem {
+  productId: string;
+  name: string;
+  unit: StockUnit;
+  /** Null until Harnold counts it. */
+  onHand: number | null;
+  lowAt: number | null;
+  low: boolean;
+}
+
+export type StockFlagStatus = typeof StockFlagStatus[keyof typeof StockFlagStatus];
+
+
+export const StockFlagStatus = {
+  needed: 'needed',
+  ordered: 'ordered',
+  arrived: 'arrived',
+  closed: 'closed',
+} as const;
+
+export type StockFlagSource = typeof StockFlagSource[keyof typeof StockFlagSource];
+
+
+export const StockFlagSource = {
+  crew: 'crew',
+  count: 'count',
+} as const;
+
+export interface StockFlag {
+  id: string;
+  productId: string;
+  productName: string;
+  status: StockFlagStatus;
+  note: string;
+  raisedByName: string;
+  source: StockFlagSource;
+  createdAt: string;
+  orderedAt: string | null;
+}
+
+export interface StockList {
+  items: StockItem[];
+  /** Open flags */
+  flags: StockFlag[];
+}
+
+export interface StockCountInput {
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  onHand: number | null;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  lowAt: number | null;
+}
+
+export interface StockUseLine {
+  /** @minLength 1 */
+  productId: string;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  amount: number;
+  unit: SprayUnit;
+}
+
+export interface StockUseInput {
+  /** @minLength 1 */
+  taskId: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  items: StockUseLine[];
+}
+
+export interface StockLowInput {
+  /** @maxLength 300 */
+  note: string;
+}
+
+export interface StockArrivedInput {
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  amount: number | null;
+}
+
 export interface RecentSpray {
   date: string;
   placeIds: string[];

@@ -401,6 +401,113 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SavedMixApplied" }
+  /stock:
+    get:
+      operationId: listStock
+      tags: [stock]
+      summary: On hand for every input, and the open To order list
+      responses:
+        "200":
+          description: Stock and open flags
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockList" }
+  /stock/use:
+    post:
+      operationId: useStock
+      tags: [stock]
+      summary: The crew take off what they used on a job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StockUseInput" }
+      responses:
+        "200":
+          description: Stock after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockList" }
+  /stock/{productId}:
+    put:
+      operationId: setStock
+      tags: [stock]
+      summary: Harnold sets the count and the low level
+      parameters:
+        - { in: path, name: productId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StockCountInput" }
+      responses:
+        "200":
+          description: Stock after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockList" }
+  /stock/{productId}/low:
+    post:
+      operationId: flagStockLow
+      tags: [stock]
+      summary: Anyone says a product is running low
+      parameters:
+        - { in: path, name: productId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StockLowInput" }
+      responses:
+        "200":
+          description: The open flag for the product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockFlag" }
+  /stock/flags/{flagId}/ordered:
+    post:
+      operationId: markStockOrdered
+      tags: [stock]
+      summary: Harnold has ordered it
+      parameters:
+        - { in: path, name: flagId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Stock and open flags
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockList" }
+  /stock/flags/{flagId}/arrived:
+    post:
+      operationId: markStockArrived
+      tags: [stock]
+      summary: The order came in; the amount goes on the count
+      parameters:
+        - { in: path, name: flagId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StockArrivedInput" }
+      responses:
+        "200":
+          description: Stock and open flags
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockList" }
+  /stock/flags/{flagId}/close:
+    post:
+      operationId: closeStockFlag
+      tags: [stock]
+      summary: Harnold takes it off the To order list without ordering
+      parameters:
+        - { in: path, name: flagId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Stock and open flags
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockList" }
   /spray/rules:
     put:
       operationId: setSprayRules
@@ -1469,6 +1576,67 @@ components:
       properties:
         updated: { type: number }
       required: [updated]
+    StockItem:
+      type: object
+      properties:
+        productId: { type: string }
+        name: { type: string }
+        unit: { $ref: "#/components/schemas/StockUnit" }
+        onHand: { type: number, nullable: true, description: Null until Harnold counts it. }
+        lowAt: { type: number, nullable: true }
+        low: { type: boolean }
+      required: [productId, name, unit, onHand, lowAt, low]
+    StockUnit:
+      type: string
+      enum: [L, kg]
+    StockFlag:
+      type: object
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        productName: { type: string }
+        status: { type: string, enum: [needed, ordered, arrived, closed] }
+        note: { type: string }
+        raisedByName: { type: string }
+        source: { type: string, enum: [crew, count] }
+        createdAt: { type: string }
+        orderedAt: { type: string, nullable: true }
+      required: [id, productId, productName, status, note, raisedByName, source, createdAt, orderedAt]
+    StockList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/StockItem" } }
+        flags: { type: array, items: { $ref: "#/components/schemas/StockFlag" }, description: Open flags, needed and ordered. }
+      required: [items, flags]
+    StockCountInput:
+      type: object
+      properties:
+        onHand: { type: number, nullable: true, minimum: 0, maximum: 1000000 }
+        lowAt: { type: number, nullable: true, minimum: 0, maximum: 1000000 }
+      required: [onHand, lowAt]
+    StockUseLine:
+      type: object
+      properties:
+        productId: { type: string, minLength: 1 }
+        amount: { type: number, minimum: 0, maximum: 1000000 }
+        unit: { $ref: "#/components/schemas/SprayUnit" }
+      required: [productId, amount, unit]
+    StockUseInput:
+      type: object
+      properties:
+        taskId: { type: string, minLength: 1 }
+        items: { type: array, minItems: 1, maxItems: 20, items: { $ref: "#/components/schemas/StockUseLine" } }
+      required: [taskId, items]
+    StockLowInput:
+      type: object
+      properties:
+        note: { type: string, maxLength: 300 }
+      required: [note]
+    StockArrivedInput:
+      type: object
+      properties:
+        amount: { type: number, nullable: true, minimum: 0, maximum: 1000000 }
+      required: [amount]
     RecentSpray:
       type: object
       properties:

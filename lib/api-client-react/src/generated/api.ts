@@ -75,6 +75,12 @@ import type {
   SprayRecordSendInput,
   SprayRulesInput,
   SpraySetup,
+  StockArrivedInput,
+  StockCountInput,
+  StockFlag,
+  StockList,
+  StockLowInput,
+  StockUseInput,
   TaskInput,
   TaskList,
   TaskMove,
@@ -1910,6 +1916,512 @@ export const useApplySavedMix = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getApplySavedMixMutationOptions(options));
+    }
+
+export const getListStockUrl = () => {
+
+
+
+
+  return `/api/stock`
+}
+
+/**
+ * @summary On hand for every input, and the open To order list
+ */
+export const listStock = async ( options?: Parameters<typeof customFetch>[1]): Promise<StockList> => {
+
+  return customFetch<StockList>(getListStockUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListStockQueryKey = () => {
+    return [
+    `/api/stock`
+    ] as const;
+    }
+
+
+export const getListStockQueryOptions = <TData = Awaited<ReturnType<typeof listStock>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listStock>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListStockQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStock>>> = ({ signal }) => listStock({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStock>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListStockQueryResult = NonNullable<Awaited<ReturnType<typeof listStock>>>
+export type ListStockQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary On hand for every input, and the open To order list
+ */
+
+export function useListStock<TData = Awaited<ReturnType<typeof listStock>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listStock>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListStockQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUseStockUrl = () => {
+
+
+
+
+  return `/api/stock/use`
+}
+
+/**
+ * @summary The crew take off what they used on a job
+ */
+export const useStock = async (stockUseInput: StockUseInput, options?: Parameters<typeof customFetch>[1]): Promise<StockList> => {
+
+  return customFetch<StockList>(getUseStockUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stockUseInput)
+  }
+);}
+
+
+
+
+
+export const getUseStockMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof useStock>>, TError,{data: BodyType<StockUseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof useStock>>, TError,{data: BodyType<StockUseInput>}, TContext> => {
+
+const mutationKey = ['useStock'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof useStock>>, {data: BodyType<StockUseInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  useStock(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UseStockMutationResult = NonNullable<Awaited<ReturnType<typeof useStock>>>
+    export type UseStockMutationBody = BodyType<StockUseInput>
+    export type UseStockMutationError = ErrorType<unknown>
+
+    /**
+ * @summary The crew take off what they used on a job
+ */
+export const useUseStock = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof useStock>>, TError,{data: BodyType<StockUseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof useStock>>,
+        TError,
+        {data: BodyType<StockUseInput>},
+        TContext
+      > => {
+      return useMutation(getUseStockMutationOptions(options));
+    }
+
+export const getSetStockUrl = (productId: string,) => {
+
+
+
+
+  return `/api/stock/${productId}`
+}
+
+/**
+ * @summary Harnold sets the count and the low level
+ */
+export const setStock = async (productId: string,
+    stockCountInput: StockCountInput, options?: Parameters<typeof customFetch>[1]): Promise<StockList> => {
+
+  return customFetch<StockList>(getSetStockUrl(productId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stockCountInput)
+  }
+);}
+
+
+
+
+
+export const getSetStockMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setStock>>, TError,{productId: string;data: BodyType<StockCountInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setStock>>, TError,{productId: string;data: BodyType<StockCountInput>}, TContext> => {
+
+const mutationKey = ['setStock'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setStock>>, {productId: string;data: BodyType<StockCountInput>}> = (props) => {
+          const {productId,data} = props ?? {};
+
+          return  setStock(productId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetStockMutationResult = NonNullable<Awaited<ReturnType<typeof setStock>>>
+    export type SetStockMutationBody = BodyType<StockCountInput>
+    export type SetStockMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold sets the count and the low level
+ */
+export const useSetStock = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setStock>>, TError,{productId: string;data: BodyType<StockCountInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setStock>>,
+        TError,
+        {productId: string;data: BodyType<StockCountInput>},
+        TContext
+      > => {
+      return useMutation(getSetStockMutationOptions(options));
+    }
+
+export const getFlagStockLowUrl = (productId: string,) => {
+
+
+
+
+  return `/api/stock/${productId}/low`
+}
+
+/**
+ * @summary Anyone says a product is running low
+ */
+export const flagStockLow = async (productId: string,
+    stockLowInput: StockLowInput, options?: Parameters<typeof customFetch>[1]): Promise<StockFlag> => {
+
+  return customFetch<StockFlag>(getFlagStockLowUrl(productId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stockLowInput)
+  }
+);}
+
+
+
+
+
+export const getFlagStockLowMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof flagStockLow>>, TError,{productId: string;data: BodyType<StockLowInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof flagStockLow>>, TError,{productId: string;data: BodyType<StockLowInput>}, TContext> => {
+
+const mutationKey = ['flagStockLow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof flagStockLow>>, {productId: string;data: BodyType<StockLowInput>}> = (props) => {
+          const {productId,data} = props ?? {};
+
+          return  flagStockLow(productId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FlagStockLowMutationResult = NonNullable<Awaited<ReturnType<typeof flagStockLow>>>
+    export type FlagStockLowMutationBody = BodyType<StockLowInput>
+    export type FlagStockLowMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Anyone says a product is running low
+ */
+export const useFlagStockLow = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof flagStockLow>>, TError,{productId: string;data: BodyType<StockLowInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof flagStockLow>>,
+        TError,
+        {productId: string;data: BodyType<StockLowInput>},
+        TContext
+      > => {
+      return useMutation(getFlagStockLowMutationOptions(options));
+    }
+
+export const getMarkStockOrderedUrl = (flagId: string,) => {
+
+
+
+
+  return `/api/stock/flags/${flagId}/ordered`
+}
+
+/**
+ * @summary Harnold has ordered it
+ */
+export const markStockOrdered = async (flagId: string, options?: Parameters<typeof customFetch>[1]): Promise<StockList> => {
+
+  return customFetch<StockList>(getMarkStockOrderedUrl(flagId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkStockOrderedMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markStockOrdered>>, TError,{flagId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markStockOrdered>>, TError,{flagId: string}, TContext> => {
+
+const mutationKey = ['markStockOrdered'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markStockOrdered>>, {flagId: string}> = (props) => {
+          const {flagId} = props ?? {};
+
+          return  markStockOrdered(flagId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkStockOrderedMutationResult = NonNullable<Awaited<ReturnType<typeof markStockOrdered>>>
+
+    export type MarkStockOrderedMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold has ordered it
+ */
+export const useMarkStockOrdered = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markStockOrdered>>, TError,{flagId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markStockOrdered>>,
+        TError,
+        {flagId: string},
+        TContext
+      > => {
+      return useMutation(getMarkStockOrderedMutationOptions(options));
+    }
+
+export const getMarkStockArrivedUrl = (flagId: string,) => {
+
+
+
+
+  return `/api/stock/flags/${flagId}/arrived`
+}
+
+/**
+ * @summary The order came in; the amount goes on the count
+ */
+export const markStockArrived = async (flagId: string,
+    stockArrivedInput: StockArrivedInput, options?: Parameters<typeof customFetch>[1]): Promise<StockList> => {
+
+  return customFetch<StockList>(getMarkStockArrivedUrl(flagId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(stockArrivedInput)
+  }
+);}
+
+
+
+
+
+export const getMarkStockArrivedMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markStockArrived>>, TError,{flagId: string;data: BodyType<StockArrivedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markStockArrived>>, TError,{flagId: string;data: BodyType<StockArrivedInput>}, TContext> => {
+
+const mutationKey = ['markStockArrived'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markStockArrived>>, {flagId: string;data: BodyType<StockArrivedInput>}> = (props) => {
+          const {flagId,data} = props ?? {};
+
+          return  markStockArrived(flagId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkStockArrivedMutationResult = NonNullable<Awaited<ReturnType<typeof markStockArrived>>>
+    export type MarkStockArrivedMutationBody = BodyType<StockArrivedInput>
+    export type MarkStockArrivedMutationError = ErrorType<unknown>
+
+    /**
+ * @summary The order came in; the amount goes on the count
+ */
+export const useMarkStockArrived = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markStockArrived>>, TError,{flagId: string;data: BodyType<StockArrivedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markStockArrived>>,
+        TError,
+        {flagId: string;data: BodyType<StockArrivedInput>},
+        TContext
+      > => {
+      return useMutation(getMarkStockArrivedMutationOptions(options));
+    }
+
+export const getCloseStockFlagUrl = (flagId: string,) => {
+
+
+
+
+  return `/api/stock/flags/${flagId}/close`
+}
+
+/**
+ * @summary Harnold takes it off the To order list without ordering
+ */
+export const closeStockFlag = async (flagId: string, options?: Parameters<typeof customFetch>[1]): Promise<StockList> => {
+
+  return customFetch<StockList>(getCloseStockFlagUrl(flagId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCloseStockFlagMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeStockFlag>>, TError,{flagId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeStockFlag>>, TError,{flagId: string}, TContext> => {
+
+const mutationKey = ['closeStockFlag'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeStockFlag>>, {flagId: string}> = (props) => {
+          const {flagId} = props ?? {};
+
+          return  closeStockFlag(flagId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseStockFlagMutationResult = NonNullable<Awaited<ReturnType<typeof closeStockFlag>>>
+
+    export type CloseStockFlagMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold takes it off the To order list without ordering
+ */
+export const useCloseStockFlag = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeStockFlag>>, TError,{flagId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof closeStockFlag>>,
+        TError,
+        {flagId: string},
+        TContext
+      > => {
+      return useMutation(getCloseStockFlagMutationOptions(options));
     }
 
 export const getSetSprayRulesUrl = () => {

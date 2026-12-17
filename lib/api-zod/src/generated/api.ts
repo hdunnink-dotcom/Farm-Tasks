@@ -1501,6 +1501,246 @@ export const ApplySavedMixResponse = zod.object({
 
 
 /**
+ * @summary On hand for every input, and the open To order list
+ */
+export const ListStockResponse = zod.object({
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "unit": zod.enum(['L', 'kg']),
+  "onHand": zod.number().nullable().describe('Null until Harnold counts it.'),
+  "lowAt": zod.number().nullable(),
+  "low": zod.boolean()
+})),
+  "flags": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'arrived', 'closed']),
+  "note": zod.string(),
+  "raisedByName": zod.string(),
+  "source": zod.enum(['crew', 'count']),
+  "createdAt": zod.string(),
+  "orderedAt": zod.string().nullable()
+})).describe('Open flags')
+})
+
+
+/**
+ * @summary The crew take off what they used on a job
+ */
+
+
+export const useStockBodyItemsItemAmountMin = 0;
+export const useStockBodyItemsItemAmountMax = 1000000;
+
+export const useStockBodyItemsMax = 20;
+
+
+
+export const UseStockBody = zod.object({
+  "taskId": zod.string().min(1),
+  "items": zod.array(zod.object({
+  "productId": zod.string().min(1),
+  "amount": zod.number().min(useStockBodyItemsItemAmountMin).max(useStockBodyItemsItemAmountMax),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).min(1).max(useStockBodyItemsMax)
+})
+
+export const UseStockResponse = zod.object({
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "unit": zod.enum(['L', 'kg']),
+  "onHand": zod.number().nullable().describe('Null until Harnold counts it.'),
+  "lowAt": zod.number().nullable(),
+  "low": zod.boolean()
+})),
+  "flags": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'arrived', 'closed']),
+  "note": zod.string(),
+  "raisedByName": zod.string(),
+  "source": zod.enum(['crew', 'count']),
+  "createdAt": zod.string(),
+  "orderedAt": zod.string().nullable()
+})).describe('Open flags')
+})
+
+
+/**
+ * @summary Harnold sets the count and the low level
+ */
+export const SetStockParams = zod.object({
+  "productId": zod.coerce.string()
+})
+
+export const setStockBodyOnHandMin = 0;
+export const setStockBodyOnHandMax = 1000000;
+
+export const setStockBodyLowAtMin = 0;
+export const setStockBodyLowAtMax = 1000000;
+
+
+
+export const SetStockBody = zod.object({
+  "onHand": zod.number().min(setStockBodyOnHandMin).max(setStockBodyOnHandMax).nullable(),
+  "lowAt": zod.number().min(setStockBodyLowAtMin).max(setStockBodyLowAtMax).nullable()
+})
+
+export const SetStockResponse = zod.object({
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "unit": zod.enum(['L', 'kg']),
+  "onHand": zod.number().nullable().describe('Null until Harnold counts it.'),
+  "lowAt": zod.number().nullable(),
+  "low": zod.boolean()
+})),
+  "flags": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'arrived', 'closed']),
+  "note": zod.string(),
+  "raisedByName": zod.string(),
+  "source": zod.enum(['crew', 'count']),
+  "createdAt": zod.string(),
+  "orderedAt": zod.string().nullable()
+})).describe('Open flags')
+})
+
+
+/**
+ * @summary Anyone says a product is running low
+ */
+export const FlagStockLowParams = zod.object({
+  "productId": zod.coerce.string()
+})
+
+export const flagStockLowBodyNoteMax = 300;
+
+
+
+export const FlagStockLowBody = zod.object({
+  "note": zod.string().max(flagStockLowBodyNoteMax)
+})
+
+export const FlagStockLowResponse = zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'arrived', 'closed']),
+  "note": zod.string(),
+  "raisedByName": zod.string(),
+  "source": zod.enum(['crew', 'count']),
+  "createdAt": zod.string(),
+  "orderedAt": zod.string().nullable()
+})
+
+
+/**
+ * @summary Harnold has ordered it
+ */
+export const MarkStockOrderedParams = zod.object({
+  "flagId": zod.coerce.string()
+})
+
+export const MarkStockOrderedResponse = zod.object({
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "unit": zod.enum(['L', 'kg']),
+  "onHand": zod.number().nullable().describe('Null until Harnold counts it.'),
+  "lowAt": zod.number().nullable(),
+  "low": zod.boolean()
+})),
+  "flags": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'arrived', 'closed']),
+  "note": zod.string(),
+  "raisedByName": zod.string(),
+  "source": zod.enum(['crew', 'count']),
+  "createdAt": zod.string(),
+  "orderedAt": zod.string().nullable()
+})).describe('Open flags')
+})
+
+
+/**
+ * @summary The order came in; the amount goes on the count
+ */
+export const MarkStockArrivedParams = zod.object({
+  "flagId": zod.coerce.string()
+})
+
+export const markStockArrivedBodyAmountMin = 0;
+export const markStockArrivedBodyAmountMax = 1000000;
+
+
+
+export const MarkStockArrivedBody = zod.object({
+  "amount": zod.number().min(markStockArrivedBodyAmountMin).max(markStockArrivedBodyAmountMax).nullable()
+})
+
+export const MarkStockArrivedResponse = zod.object({
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "unit": zod.enum(['L', 'kg']),
+  "onHand": zod.number().nullable().describe('Null until Harnold counts it.'),
+  "lowAt": zod.number().nullable(),
+  "low": zod.boolean()
+})),
+  "flags": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'arrived', 'closed']),
+  "note": zod.string(),
+  "raisedByName": zod.string(),
+  "source": zod.enum(['crew', 'count']),
+  "createdAt": zod.string(),
+  "orderedAt": zod.string().nullable()
+})).describe('Open flags')
+})
+
+
+/**
+ * @summary Harnold takes it off the To order list without ordering
+ */
+export const CloseStockFlagParams = zod.object({
+  "flagId": zod.coerce.string()
+})
+
+export const CloseStockFlagResponse = zod.object({
+  "items": zod.array(zod.object({
+  "productId": zod.string(),
+  "name": zod.string(),
+  "unit": zod.enum(['L', 'kg']),
+  "onHand": zod.number().nullable().describe('Null until Harnold counts it.'),
+  "lowAt": zod.number().nullable(),
+  "low": zod.boolean()
+})),
+  "flags": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string(),
+  "productName": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'arrived', 'closed']),
+  "note": zod.string(),
+  "raisedByName": zod.string(),
+  "source": zod.enum(['crew', 'count']),
+  "createdAt": zod.string(),
+  "orderedAt": zod.string().nullable()
+})).describe('Open flags')
+})
+
+
+/**
  * @summary Harnold saves the mixing rules
  */
 export const setSprayRulesBodyRulesItemTagsAItemMax = 40;
