@@ -142,6 +142,13 @@ describe('Full job card', () => {
     expect(onAddHours).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
   });
 
+  it('offers Record input on a done job when it is passed', () => {
+    const onRecordInput = vi.fn();
+    render(<TaskDetailsDialog task={job({ done: true })} onRecordInput={onRecordInput} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Record input' }));
+    expect(onRecordInput).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
+  });
+
   it('offers Skip job on an open job only', () => {
     const onSkip = vi.fn();
     const { unmount } = render(<TaskDetailsDialog task={job()} onSkip={onSkip} onClose={vi.fn()} />);

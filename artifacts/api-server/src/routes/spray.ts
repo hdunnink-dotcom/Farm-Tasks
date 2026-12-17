@@ -151,7 +151,7 @@ router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => 
     const sent = await store.finishSending(recordId, {
       status: "sent", sentByName: member.displayName, target: ready.target, justification: ready.justification, weather: ready.weather, blocks: ready.blocks,
     });
-    await store.saveBlocks(ready.blocks.map((block) => ({ placeId: block.placeId, crop: block.crop, areaHa: block.areaHa })));
+    await store.saveBlocks(ready.blocks.filter((block) => block.placeId).map((block) => ({ placeId: block.placeId, crop: block.crop, areaHa: block.areaHa })));
     try {
       await sheet.writeCopperRows(copperRowsFor(ready));
     } catch (error) {

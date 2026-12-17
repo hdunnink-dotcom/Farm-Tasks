@@ -1,10 +1,32 @@
-import { describe, expect, it } from 'vitest';
-import { splitLitres, startingBlocks, recordProducts, productTotal } from './spray-record';
+import { afterEach, describe, expect, it } from 'vitest';
+import { needsSprayRecord, splitLitres, startingBlocks, recordProducts, productTotal } from './spray-record';
+import { queueSprayRecord } from './spray-outbox';
 import { testJob } from '@/components/plan/plan-test-data';
 import { testPlace } from '@/components/place-test-data';
 import { testLine } from '@/components/spray/spray-test-data';
 
 const places = [testPlace('o1', 'Orchards', 'Apple block'), testPlace('o2', 'Orchards', 'Stonefruit block')];
+
+describe('needsSprayRecord', () => {
+  const mix = [testLine('m1', 'p1', 'Sea tonic', 2, 'L')];
+  afterEach(() => localStorage.clear());
+
+  it('asks for a record on a done spray job with none yet', () => {
+    expect(needsSprayRecord(testJob('j1', { done: true, mix }), 'kit')).toBe(true);
+  });
+
+  it('does not ask on an open job, a job with no mix, a skipped job or one already recorded', () => {
+    expect(needsSprayRecord(testJob('j1', { mix }), 'kit')).toBe(false);
+    expect(needsSprayRecord(testJob('j1', { done: true }), 'kit')).toBe(false);
+    expect(needsSprayRecord(testJob('j1', { done: true, mix, skippedReason: 'Rain' }), 'kit')).toBe(false);
+    expect(needsSprayRecord(testJob('j1', { done: true, mix, sprayRecordCount: 1 }), 'kit')).toBe(false);
+  });
+
+  it('does not ask again while a record waits on this phone', () => {
+    queueSprayRecord('kit', { taskId: 'j1' } as never);
+    expect(needsSprayRecord(testJob('j1', { done: true, mix }), 'kit')).toBe(false);
+  });
+});
 
 describe('spray record', () => {
   it('splits the litres evenly and keeps the total exact', () => {

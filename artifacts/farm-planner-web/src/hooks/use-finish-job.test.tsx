@@ -4,8 +4,12 @@ import type { FarmTask } from '@workspace/api-client-react';
 import { testJob } from '@/components/plan/plan-test-data';
 import { rememberStart, startOf } from '@/lib/job-start';
 import { pendingHours } from '@/lib/hours-outbox';
+import { pendingSprayRecords } from '@/lib/spray-outbox';
+import { readSprayProgress, saveSprayProgress } from '@/lib/spray-progress';
 
-vi.mock('@workspace/api-client-react', () => ({ setMyTaskHours: vi.fn(async () => ({})) }));
+vi.mock('@workspace/api-client-react', () => ({ setMyTaskHours: vi.fn(async () => ({})), saveSprayRecord: vi.fn(async () => ({})) }));
+vi.mock('@/hooks/use-spray-setup', () => ({ useSpraySetup: () => ({ data: undefined }) }));
+vi.mock('@/hooks/use-places', () => ({ usePlaces: () => ({ data: [] }) }));
 vi.mock('@/hooks/use-toast', () => ({ toast: vi.fn() }));
 
 import { useFinishJob } from './use-finish-job';
@@ -42,5 +46,40 @@ describe('useFinishJob', () => {
     fireEvent.change(screen.getByLabelText('Why is it no longer needed?'), { target: { value: 'Already fixed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Skip job' }));
     await waitFor(() => expect(saveTask).toHaveBeenCalledWith(job, { task: 'Fix the trough', done: true, skipReason: 'Already fixed' }));
+  });
+
+  describe('spray jobs', () => {
+    const spray = testJob('s', { task: 'Seaweed foliar', location: 'Home block', mix: [{ id: 'm1', productId: '', name: 'Sea tonic', amount: 2, unit: 'L' }] });
+
+    it('opens the BioGro record after Done, on the day worked, and keeps it for sending', async () => {
+      const saveTask = vi.fn(async (task: FarmTask) => task);
+      saveSprayProgress('s', { tankLitres: 40, tanks: 1, ticked: ['m1'], extras: [], checked: false });
+      render(<Harness saveTask={saveTask} />);
+      act(() => api.done(spray));
+      fireEvent.change(screen.getByLabelText('Day worked'), { target: { value: '2026-12-16' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await waitFor(() => expect(saveTask).toHaveBeenCalled());
+      expect((screen.getByLabelText('Tanks') as HTMLInputElement).value).toBe('2');
+      fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
+      expect(pendingSprayRecords('me')).toEqual([expect.objectContaining({ input: expect.objectContaining({ taskId: 's', date: '2026-12-16', tanks: 2, tankLitres: 40 }) })]);
+      expect(readSprayProgress('s').tanks).toBe(0);
+      expect(screen.queryByRole('dialog', { name: 'BioGro record for Seaweed foliar' })).toBeNull();
+    });
+
+    it('opens no record for a job without a mix', async () => {
+      const saveTask = vi.fn(async (task: FarmTask) => task);
+      render(<Harness saveTask={saveTask} />);
+      act(() => api.done(job));
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await waitFor(() => expect(saveTask).toHaveBeenCalled());
+      expect(screen.queryByRole('button', { name: 'Save record' })).toBeNull();
+    });
+
+    it('opens the record from the card on a done job, dated today', () => {
+      render(<Harness saveTask={vi.fn()} />);
+      act(() => api.recordInput({ ...spray, done: true }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
+      expect(pendingSprayRecords('me')[0].input.date).toBe('2026-12-17');
+    });
   });
 });

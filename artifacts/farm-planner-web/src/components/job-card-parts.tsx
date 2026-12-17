@@ -1,5 +1,5 @@
 import type { FarmTask } from '@workspace/api-client-react';
-import { Ban, CalendarRange, Clock, Copy, CheckCircle2, Pin, PinOff, Trash2 } from 'lucide-react';
+import { Ban, CalendarRange, ClipboardCheck, Clock, Copy, CheckCircle2, Pin, PinOff, Trash2 } from 'lucide-react';
 import { dayLabel } from '@/lib/plan-layout';
 import { biogroLine } from '@/lib/biogro-line';
 import { hoursMarker } from '@/lib/my-hours';
@@ -17,6 +17,8 @@ export interface JobCardActions {
   onSkip?: (task: FarmTask) => void;
   /** Only passed when I may still add my hours to this job. */
   onAddHours?: (task: FarmTask) => void;
+  /** Only passed when a done spray job still needs its BioGro record. */
+  onRecordInput?: (task: FarmTask) => void;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -116,6 +118,7 @@ export function JobCardActionBar({ task, isHarnold, actions }: { task: FarmTask;
     !task.done && actions.onDone && <button key="done" type="button" className={actionClass} onClick={() => actions.onDone?.(task)}><CheckCircle2 size={15} aria-hidden="true" />Done</button>,
     !task.done && actions.onMove && <button key="move" type="button" className={actionClass} onClick={() => actions.onMove?.(task)}><CalendarRange size={15} aria-hidden="true" />Change date</button>,
     !task.done && actions.onSkip && <button key="skip" type="button" className={actionClass} onClick={() => actions.onSkip?.(task)}><Ban size={15} aria-hidden="true" />Skip job</button>,
+    task.done && actions.onRecordInput && <button key="record" type="button" className={actionClass} onClick={() => actions.onRecordInput?.(task)}><ClipboardCheck size={15} aria-hidden="true" />Record input</button>,
     task.done && actions.onAddHours && <button key="hours" type="button" className={actionClass} onClick={() => actions.onAddHours?.(task)}><Clock size={15} aria-hidden="true" />Add my hours</button>,
     actions.onCopy && <button key="copy" type="button" className={actionClass} onClick={() => actions.onCopy?.(task)}><Copy size={15} aria-hidden="true" />Copy to another day</button>,
     isHarnold && actions.onDelete && <button key="delete" type="button" className={`${actionClass} text-[hsl(var(--destructive))]`} onClick={() => actions.onDelete?.(task)}><Trash2 size={15} aria-hidden="true" />Delete</button>,

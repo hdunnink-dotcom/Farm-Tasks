@@ -11,6 +11,7 @@ import { DoingNow } from '@/components/doing-now';
 import { useDoingNow } from '@/hooks/use-doing-now';
 import { useFinishJob } from '@/hooks/use-finish-job';
 import { canAddMyHours } from '@/lib/my-hours';
+import { needsSprayRecord } from '@/lib/spray-record';
 import { usePins } from '@/hooks/use-pins';
 import { useNeedsYouCount } from '@/hooks/use-moves';
 import { Link, useSearch } from 'wouter';
@@ -164,6 +165,7 @@ export default function PlanPage() {
         onUnpin={() => void actions.unpin()}
         onDone={(task) => { setDetail(null); finish.done(task); }}
         onAddHours={detailTask && member && canAddMyHours(detailTask, member.clerkId) ? (task) => { setDetail(null); finish.addHours(task); } : undefined}
+        onRecordInput={detailTask && accountScope && needsSprayRecord(detailTask, accountScope) ? (task) => { setDetail(null); finish.recordInput(task); } : undefined}
         onSkip={(task) => { setDetail(null); finish.skip(task); }}
         onMove={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? cardFromDate(task, today) }); setDetail(null); }}
         onCopy={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? null, mode: 'copy' }); setDetail(null); }}

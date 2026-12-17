@@ -158,6 +158,15 @@ describe("Harnold's BioGro check", () => {
     expect(state.store.saveBlocks).toHaveBeenCalledWith([{ placeId: "stone", crop: "Stonefruit", areaHa: 0.041 }]);
   });
 
+  it("only remembers blocks that are on the places list", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.claimForSending.mockResolvedValue(stored);
+    const blocks = [...send.blocks, { placeId: "", name: "Home block", litres: 10, crop: "Citrus", areaHa: 0.075 }];
+    const response = await request("POST", "/spray/records/r1/send", { ...send, blocks });
+    expect(response.status).toBe(200);
+    expect(state.store.saveBlocks).toHaveBeenCalledWith([{ placeId: "stone", crop: "Stonefruit", areaHa: 0.041 }]);
+  });
+
   it("does not write again for a record already sent", async () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     state.store.claimForSending.mockResolvedValue(null);

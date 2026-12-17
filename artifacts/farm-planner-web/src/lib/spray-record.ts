@@ -1,5 +1,11 @@
 import type { FarmTask, MixItem, Place, SprayBlockInfo, SprayRecordBlock, SprayRecordProduct } from '@workspace/api-client-react';
 import { formatAmount, scaleAmount, type SprayUnit } from '@workspace/planner-rules';
+import { hasPendingRecord } from './spray-outbox';
+
+/** A done spray job that has no BioGro record yet, on the server or waiting on this phone. */
+export function needsSprayRecord(task: FarmTask, scope: string): boolean {
+  return task.done && !task.skippedReason && (task.mix?.length ?? 0) > 0 && !(task.sprayRecordCount ?? 0) && !hasPendingRecord(scope, task.id);
+}
 
 const tenth = (value: number) => Math.round(value * 10) / 10;
 

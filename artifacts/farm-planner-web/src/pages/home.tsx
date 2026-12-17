@@ -36,6 +36,7 @@ import { useDoingNow } from '@/hooks/use-doing-now';
 import { useFinishJob } from '@/hooks/use-finish-job';
 import { usePins } from '@/hooks/use-pins';
 import { canAddMyHours } from '@/lib/my-hours';
+import { needsSprayRecord } from '@/lib/spray-record';
 import { aucklandDate } from '@workspace/planner-rules';
 import { MonthlyOverview } from '@/components/monthly-overview';
 import { useMe } from '@/hooks/use-me';
@@ -515,6 +516,7 @@ export default function HomePage() {
         onDone={(task) => { setDetailTask(undefined); finish.done(task); }}
         onSkip={(task) => { setDetailTask(undefined); finish.skip(task); }}
         onAddHours={detailTask && accountScope && canAddMyHours(detailTask, accountScope) ? (task) => { setDetailTask(undefined); finish.addHours(task); } : undefined}
+        onRecordInput={detailTask && accountScope && needsSprayRecord(detailTask, accountScope) ? (task) => { setDetailTask(undefined); finish.recordInput(task); } : undefined}
       />
       {finish.sheets}
     </PlannerShell>
