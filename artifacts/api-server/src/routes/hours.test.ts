@@ -9,10 +9,11 @@ const state = vi.hoisted(() => ({
   listHoursPeriod: vi.fn(),
   recordHours: vi.fn(),
   findWorkEntry: vi.fn(),
+  listTasks: vi.fn(),
 }));
 
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
-vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask }));
+vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask, listSheetTasks: state.listTasks }));
 vi.mock("../lib/work-entries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/work-entries")>()),
   listHoursPeriod: state.listHoursPeriod,
@@ -64,6 +65,7 @@ beforeEach(() => {
   state.findTask.mockImplementation(async (id: string) => id === "a"
     ? { id: "a", task: "Mow rows", assigneeIds: ["kit", "lou"], assigneeNames: ["Kit", "Lou"] } : undefined);
   state.findWorkEntry.mockResolvedValue(null);
+  state.listTasks.mockResolvedValue([{ id: "a", group: "Orchard", location: " Apple block " }]);
   state.recordHours.mockImplementation(async (input: Record<string, unknown>) => ({ ...input, hours: Number(input.minutes) / 60, note: "", savedOn: TODAY, changed: true, changedByName: "Harnold" }));
 });
 
@@ -81,6 +83,34 @@ describe("GET /hours", () => {
     expect(state.listHoursPeriod).toHaveBeenLastCalledWith("2026-12-14", "2026-12-20", undefined);
     await request("GET", "/hours?from=2026-12-14&to=2026-12-20&memberId=lou");
     expect(state.listHoursPeriod).toHaveBeenLastCalledWith("2026-12-14", "2026-12-20", "lou");
+  });
+
+  const saved = (extra: Record<string, unknown>) => ({
+    memberId: "kit", memberName: "Kit", taskId: "a", taskTitle: "Mow rows", date: "2026-12-14", hours: 2, note: "",
+    savedOn: "2026-12-14", changed: false, changedByName: "", activity: "", category: "", ...extra,
+  });
+
+  it("adds each job's work type and block, blank for a job that is gone", async () => {
+    state.listHoursPeriod.mockResolvedValue({ entries: [saved({}), saved({ taskId: "gone", taskTitle: "Old job" })], history: [] });
+    const response = await request("GET", "/hours?from=2026-12-14&to=2026-12-20");
+    expect(response.body.entries.map((e: { category: string; location: string }) => [e.category, e.location]))
+      .toEqual([["Orchard", "Apple block"], ["", ""]]);
+  });
+
+  it("uses the saved work type for hours that are not on a job", async () => {
+    state.listHoursPeriod.mockResolvedValue({ entries: [
+      saved({ taskId: "other-admin-general-admin", taskTitle: "Admin: General admin", category: "Admin", activity: "General admin" }),
+    ], history: [] });
+    const response = await request("GET", "/hours?from=2026-12-14&to=2026-12-20");
+    expect(response.body.entries[0]).toMatchObject({ category: "Admin", location: "", activity: "General admin" });
+  });
+
+  it("still gives the hours when the job list can't be read", async () => {
+    state.listHoursPeriod.mockResolvedValue({ entries: [saved({})], history: [] });
+    state.listTasks.mockRejectedValue(new Error("down"));
+    const response = await request("GET", "/hours?from=2026-12-14&to=2026-12-20");
+    expect(response.status).toBe(200);
+    expect(response.body.entries[0]).toMatchObject({ category: "", location: "" });
   });
 
   it("refuses a bad or very long period", async () => {

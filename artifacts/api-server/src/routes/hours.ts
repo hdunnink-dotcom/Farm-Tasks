@@ -2,8 +2,8 @@ import { Router, type IRouter } from "express";
 import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMemberTaskHoursResponse } from "@workspace/api-zod";
 import { aucklandDate } from "@workspace/planner-rules";
 import { isMaster, requireMember } from "../lib/farm-access";
-import { findSheetTask } from "../lib/farm-sheet";
-import { checkHours, findWorkEntry, listHoursPeriod, recordHours, workedHoursReply } from "../lib/work-entries";
+import { findSheetTask, listSheetTasks } from "../lib/farm-sheet";
+import { checkHours, findWorkEntry, isOtherHoursId, listHoursPeriod, recordHours, workedHoursReply } from "../lib/work-entries";
 
 const router: IRouter = Router();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -12,6 +12,19 @@ const MAX_DAYS = 62;
 
 function daysBetween(from: string, to: string): number {
   return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+}
+
+type JobDetails = Map<string, { category: string; location: string }>;
+
+/** Each job's work type and block. The hours still load when the job list can't be read. */
+async function jobDetails(log: { warn: (data: unknown, message: string) => void }): Promise<JobDetails> {
+  try {
+    const tasks = await listSheetTasks();
+    return new Map(tasks.map((task) => [task.id, { category: task.group ?? "", location: (task.location ?? "").trim() }]));
+  } catch (err) {
+    log.warn({ err }, "Could not read jobs for the hours");
+    return new Map();
+  }
 }
 
 /** Hours and their change history for a period. Crew only ever get their own. */
@@ -27,9 +40,14 @@ router.get("/hours", async (req, res): Promise<void> => {
   const { from, to } = query.data;
   const memberId = isMaster(member) ? query.data.memberId || undefined : member.clerkId;
   try {
-    const period = await listHoursPeriod(from, to, memberId);
+    const [period, jobs] = await Promise.all([listHoursPeriod(from, to, memberId), jobDetails(req.log)]);
+    const entries = period.entries.map((entry) => {
+      if (isOtherHoursId(entry.taskId)) return { ...entry, location: "" };
+      const job = jobs.get(entry.taskId);
+      return { ...entry, category: job?.category ?? "", location: job?.location ?? "" };
+    });
     res.set("Cache-Control", "no-store");
-    res.json(ListHoursResponse.parse({ from, to, ...period }));
+    res.json(ListHoursResponse.parse({ from, to, entries, history: period.history }));
   } catch (error) {
     req.log.error({ err: error }, "Could not list hours");
     res.status(502).json({ error: "Could not load the hours." });

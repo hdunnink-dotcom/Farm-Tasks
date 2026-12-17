@@ -11,6 +11,8 @@ export interface HoursInput {
   date: string;
   /** 0.25 to 16 in quarter steps. 0 removes the entry. */
   hours: number;
-  /** @maxLength 200 */
+  /** @maxLength 1000 */
   note?: string;
+  /** @maxLength 60 */
+  activity?: string;
 }

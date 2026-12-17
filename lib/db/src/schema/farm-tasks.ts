@@ -157,6 +157,10 @@ export const farmWorkEntries = pgTable("farm_work_entries", {
   workDate: text("work_date").notNull(),
   minutes: integer("minutes").notNull(),
   note: text("note").notNull().default(""),
+  /** What kind of work, such as Mowing or General admin. */
+  activity: text("activity").notNull().default(""),
+  /** Work type for hours not on a job (task ids starting "other-"); job hours use the job's group. */
+  category: text("category").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   updatedById: text("updated_by_id").notNull().default(""),

@@ -1785,7 +1785,10 @@ components:
         savedOn: { type: string }
         changed: { type: boolean }
         changedByName: { type: string }
-      required: [memberId, memberName, taskId, taskTitle, date, hours, note, savedOn, changed, changedByName]
+        category: { type: string, description: "The job's work type (task group), or the saved work type for hours not on a job. Blank when unknown." }
+        location: { type: string, description: "The job's block. Blank for hours not on a job or a job that is gone." }
+        activity: { type: string, description: "What kind of work, such as Mowing or General admin. Blank when not given." }
+      required: [memberId, memberName, taskId, taskTitle, date, hours, note, savedOn, changed, changedByName, category, location, activity]
     HoursEvent:
       type: object
       properties:
@@ -1819,7 +1822,8 @@ components:
       properties:
         date: { type: string, description: Auckland date the work was done. }
         hours: { type: number, description: 0.25 to 16 in quarter steps. 0 removes the entry. }
-        note: { type: string, maxLength: 200 }
+        note: { type: string, maxLength: 1000 }
+        activity: { type: string, maxLength: 60 }
       required: [date, hours]
     SkippedTaskList:
       type: object

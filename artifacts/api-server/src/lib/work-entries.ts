@@ -5,7 +5,12 @@ import { aucklandDate } from "@workspace/planner-rules";
 
 export type HoursFlags = { savedOn: string; changed: boolean; changedByName: string };
 export type WorkedHoursRecord = { memberId: string; memberName: string; date: string; hours: number } & HoursFlags;
-export type HoursEntryRecord = WorkedHoursRecord & { taskId: string; taskTitle: string; note: string };
+export type HoursEntryRecord = WorkedHoursRecord & { taskId: string; taskTitle: string; note: string; activity: string; category: string };
+
+/** Hours not on a job have task ids starting "other-". */
+export function isOtherHoursId(taskId: string): boolean {
+  return taskId.startsWith("other-");
+}
 export type HoursAction = "added" | "changed" | "removed";
 export type HoursEventRecord = {
   id: string; memberId: string; memberName: string; taskId: string; taskTitle: string; date: string;
@@ -68,7 +73,7 @@ export function toHoursEvent(row: typeof farmWorkEntryEvents.$inferSelect): Hour
 function toEntry(row: typeof farmWorkEntries.$inferSelect): HoursEntryRecord {
   return {
     memberId: row.memberId, memberName: row.memberName, taskId: row.taskId, taskTitle: row.taskTitle,
-    date: row.workDate, hours: row.minutes / 60, note: row.note, ...entryFlags(row),
+    date: row.workDate, hours: row.minutes / 60, note: row.note, activity: row.activity, category: row.category, ...entryFlags(row),
   };
 }
 
@@ -79,6 +84,10 @@ function toEntry(row: typeof farmWorkEntries.$inferSelect): HoursEntryRecord {
 export async function recordHours(input: {
   memberId: string; memberName: string; taskId: string; taskTitle: string; date: string; minutes: number; note: string;
   byId: string; byName: string;
+  /** Kept as saved when not given. */
+  activity?: string;
+  /** Kept as saved when not given. */
+  category?: string;
 }): Promise<HoursEntryRecord | null> {
   const id = workEntryId(input.memberId, input.taskId, input.date);
   return db.transaction(async (tx) => {
@@ -93,12 +102,16 @@ export async function recordHours(input: {
       [saved] = await tx.insert(farmWorkEntries).values({
         id, memberId: input.memberId, memberName: input.memberName, taskId: input.taskId, taskTitle: input.taskTitle,
         workDate: input.date, minutes: input.minutes, note: input.note,
+        activity: input.activity ?? "", category: input.category ?? "",
         createdAt: now, updatedAt: now, updatedById: input.byId, updatedByName: input.byName,
       }).returning();
-    } else if (action || existing.note !== input.note) {
+    } else if (action || existing.note !== input.note
+      || (input.activity !== undefined && existing.activity !== input.activity)
+      || (input.category !== undefined && existing.category !== input.category)) {
       [saved] = await tx.update(farmWorkEntries).set({
         memberName: input.memberName || existing.memberName, taskTitle: input.taskTitle || existing.taskTitle,
-        minutes: input.minutes, note: input.note, updatedAt: now, updatedById: input.byId, updatedByName: input.byName,
+        minutes: input.minutes, note: input.note,
+        activity: input.activity ?? existing.activity, category: input.category ?? existing.category, updatedAt: now, updatedById: input.byId, updatedByName: input.byName,
       }).where(eq(farmWorkEntries.id, id)).returning();
     }
     if (action) {
@@ -116,7 +129,7 @@ export async function recordHours(input: {
 /** The reply after a save: the entry, or hours 0 when it was removed. */
 export function workedHoursReply(saved: HoursEntryRecord | null, memberId: string, memberName: string, date: string): WorkedHoursRecord {
   if (!saved) return { memberId, memberName, date, hours: 0, savedOn: aucklandDate(new Date()), changed: false, changedByName: "" };
-  const { taskId: _taskId, taskTitle: _taskTitle, note: _note, ...reply } = saved;
+  const { taskId: _taskId, taskTitle: _taskTitle, note: _note, activity: _activity, category: _category, ...reply } = saved;
   return reply;
 }
 

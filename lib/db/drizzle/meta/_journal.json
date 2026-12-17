@@ -71,6 +71,13 @@
       "when": 1797493804806,
       "tag": "0009_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797507164220,
+      "tag": "0010_work_entry_activity",
+      "breakpoints": true
     }
   ]
 }

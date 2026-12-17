@@ -860,6 +860,12 @@ export interface HoursEntry {
   savedOn: string;
   changed: boolean;
   changedByName: string;
+  /** The job's work type (task group), or the saved work type for hours not on a job. Blank when unknown. */
+  category: string;
+  /** The job's block. Blank for hours not on a job or a job that is gone. */
+  location: string;
+  /** What kind of work, such as Mowing or General admin. Blank when not given. */
+  activity: string;
 }
 
 export type HoursEventAction = typeof HoursEventAction[keyof typeof HoursEventAction];
@@ -898,8 +904,10 @@ export interface HoursInput {
   date: string;
   /** 0.25 to 16 in quarter steps. 0 removes the entry. */
   hours: number;
-  /** @maxLength 200 */
+  /** @maxLength 1000 */
   note?: string;
+  /** @maxLength 60 */
+  activity?: string;
 }
 
 export interface SkippedTaskList {

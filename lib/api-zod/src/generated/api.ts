@@ -901,14 +901,17 @@ export const SetMyTaskHoursParams = zod.object({
   "taskId": zod.coerce.string()
 })
 
-export const setMyTaskHoursBodyNoteMax = 200;
+export const setMyTaskHoursBodyNoteMax = 1000;
+
+export const setMyTaskHoursBodyActivityMax = 60;
 
 
 
 export const SetMyTaskHoursBody = zod.object({
   "date": zod.string().describe('Auckland date the work was done.'),
   "hours": zod.number().describe('0.25 to 16 in quarter steps. 0 removes the entry.'),
-  "note": zod.string().max(setMyTaskHoursBodyNoteMax).optional()
+  "note": zod.string().max(setMyTaskHoursBodyNoteMax).optional(),
+  "activity": zod.string().max(setMyTaskHoursBodyActivityMax).optional()
 })
 
 export const SetMyTaskHoursResponse = zod.object({
@@ -944,7 +947,10 @@ export const ListHoursResponse = zod.object({
   "note": zod.string(),
   "savedOn": zod.string(),
   "changed": zod.boolean(),
-  "changedByName": zod.string()
+  "changedByName": zod.string(),
+  "category": zod.string().describe('The job\'s work type (task group), or the saved work type for hours not on a job. Blank when unknown.'),
+  "location": zod.string().describe('The job\'s block. Blank for hours not on a job or a job that is gone.'),
+  "activity": zod.string().describe('What kind of work, such as Mowing or General admin. Blank when not given.')
 })),
   "history": zod.array(zod.object({
   "id": zod.string(),
@@ -971,14 +977,17 @@ export const SetMemberTaskHoursParams = zod.object({
   "taskId": zod.coerce.string()
 })
 
-export const setMemberTaskHoursBodyNoteMax = 200;
+export const setMemberTaskHoursBodyNoteMax = 1000;
+
+export const setMemberTaskHoursBodyActivityMax = 60;
 
 
 
 export const SetMemberTaskHoursBody = zod.object({
   "date": zod.string().describe('Auckland date the work was done.'),
   "hours": zod.number().describe('0.25 to 16 in quarter steps. 0 removes the entry.'),
-  "note": zod.string().max(setMemberTaskHoursBodyNoteMax).optional()
+  "note": zod.string().max(setMemberTaskHoursBodyNoteMax).optional(),
+  "activity": zod.string().max(setMemberTaskHoursBodyActivityMax).optional()
 })
 
 export const SetMemberTaskHoursResponse = zod.object({

@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 const entry = (extra: Partial<HoursEntry>): HoursEntry => ({
   memberId: 'kit', memberName: 'Kit', taskId: 'a', taskTitle: 'Mow orchard rows', date: '2026-12-14', hours: 2,
-  note: '', savedOn: '2026-12-14', changed: false, changedByName: '', ...extra,
+  note: '', savedOn: '2026-12-14', changed: false, changedByName: '', category: '', location: '', activity: '', ...extra,
 });
 const entries = [
   entry({}),
