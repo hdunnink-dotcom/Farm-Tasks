@@ -308,9 +308,9 @@ One "Where" section, the same on quick add and the full form. It combines PR #8 
     - Better than now: a desktop preview of every PDF and the CSV before sending, flags for missing days and late edits, and the contractor invoices attached.
     - Pay rates and emails stay in the Assumptions tab and are read at send time. They are never stored in the repo.
     - Smartly employee codes and the department map move from the script into the app's settings.
-  - Otto and Eli, automatic (decided 17 Dec): the app checks Harnold's Gmail for invoice emails from Otto, Eli or Hnry with a PDF. It reads the name, period, hours and amount, and attaches the invoice to that person's month. In the month check Harnold sees "Invoice in, matches" or a flag (no invoice yet, or hours or amount differ from what was recorded). The invoice goes with the summary to Gary and Carlene.
+  - Otto and Eli, automatic (decided 17 Dec): their invoices already go through the Invoices label into the Invoice Log, under their own name, and that is where their pay is counted. The app writes hours only, never money, so nothing is counted twice. At the month check the app finds each one's invoice for that month in the Invoice Log and the invoice folder, reads the hours and amount, and shows "Invoice in, matches" or a flag (no invoice yet, or hours or amount differ from what was recorded). The invoice goes with the summary to Gary and Carlene.
   - Reports and the Smartly file are sent straight from the app through Harnold's Gmail, so they come from him. One press of "Send" after the preview.
-  - Needs: Gmail read and send added to the farm Google connection.
+  - Needs: Gmail send and Drive read (the invoice folder) on the farm Google connection.
   - Keep the sheet scripts running for the 2 months alongside, then turn off the Jibble, Payroll and Smartly menus. The invoice and Farmlands scripts stay.
 
 ## Build order
