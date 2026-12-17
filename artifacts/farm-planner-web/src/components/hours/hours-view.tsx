@@ -125,7 +125,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
                     <button type="button" onClick={() => setPerson(row.memberId === person ? null : row.memberId)} className="min-h-11 text-left font-semibold underline-offset-2 hover:underline">{row.memberName}</button>
                   </td>
                   {days.map((day) => (
-                    <td key={day} data-testid={`hours-cell-${day}`} className="px-1 py-1 text-center">
+                    <td key={day} data-testid={`hours-cell-${day}`} className="whitespace-nowrap px-1 py-1 text-center">
                       {row.perDay[day] ? hoursText(row.perDay[day]) : ''}
                       {row.lateDays.has(day) && <span aria-label="Added or changed later" title="Added or changed later" className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))] align-super" />}
                     </td>
