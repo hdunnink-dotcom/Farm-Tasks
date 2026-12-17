@@ -72,6 +72,7 @@ const NeedsYouPage = lazyPage(() => import('@/pages/needs-you'));
 const SettingsPage = lazyPage(() => import('@/pages/settings'));
 const AssistantPage = lazyPage(() => import('@/pages/assistant'));
 const CrewPlanPage = lazyPage(() => import('@/pages/crew-plan'));
+const HoursPage = lazyPage(() => import('@/pages/hours'));
 const SignInPage = lazyPage(() => import('@/pages/sign-in'));
 const SignUpPage = lazyPage(() => import('@/pages/sign-up'));
 
@@ -90,6 +91,7 @@ function Router() {
             <Route path="/settings">{() => <ProtectedPage component={SettingsPage} />}</Route>
             <Route path="/assistant">{() => <ProtectedPage component={AssistantPage} />}</Route>
             <Route path="/crew-plan">{() => <ProtectedPage component={CrewPlanPage} />}</Route>
+            <Route path="/hours">{() => <ProtectedPage component={HoursPage} />}</Route>
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
           <Route component={NotFound} />

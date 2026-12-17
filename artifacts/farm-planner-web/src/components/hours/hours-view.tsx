@@ -1,0 +1,159 @@
+import { useState } from 'react';
+import type { HoursEntry, HoursEvent } from '@workspace/api-client-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { canEditHours, dayName, historyLine, hoursText, teamWeek, weekDays, weekStart } from '@/lib/hours-week';
+import { hoursMarker, shortDay } from '@/lib/my-hours';
+
+const button = 'min-h-11 rounded-lg px-3 text-sm font-semibold';
+const muted = 'text-[hsl(var(--muted-foreground))]';
+
+function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: boolean; onEdit: (entry: HoursEntry, hours: number) => Promise<unknown> }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(hoursText(entry.hours));
+  const [problem, setProblem] = useState('');
+  const marker = hoursMarker(entry);
+  const save = () => {
+    const hours = Number(text);
+    if (!text.trim() || !Number.isFinite(hours) || hours < 0 || hours > 16 || !Number.isInteger(hours * 4)) {
+      setProblem('Hours must be 0 to 16 in quarter hours. Put 0 to remove them.');
+      return;
+    }
+    onEdit(entry, hours).then(() => setEditing(false), (cause: unknown) => setProblem(cause instanceof Error ? cause.message : 'Could not save the hours.'));
+  };
+  return (
+    <li className="py-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm">{entry.taskTitle}</p>
+          {marker && <p className={`text-xs italic ${muted}`}>{marker}</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-sm font-semibold">{hoursText(entry.hours)} h</span>
+          {editable && !editing && (
+            <button type="button" aria-label={`Change ${entry.taskTitle}, ${dayName(entry.date)}`} onClick={() => setEditing(true)} className={`${button} border border-[hsl(var(--border))]`}>Change</button>
+          )}
+        </div>
+      </div>
+      {editing && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label htmlFor={`hours-${entry.memberId}-${entry.taskId}-${entry.date}`} className="text-sm">Hours</label>
+          <input
+            id={`hours-${entry.memberId}-${entry.taskId}-${entry.date}`}
+            type="number" inputMode="decimal" step={0.25} min={0} max={16}
+            value={text}
+            onChange={(event) => { setText(event.target.value); setProblem(''); }}
+            className="min-h-11 w-20 rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 text-center text-base"
+          />
+          <button type="button" onClick={save} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>Save</button>
+          <button type="button" onClick={() => { setEditing(false); setText(hoursText(entry.hours)); setProblem(''); }} className={`${button} border border-[hsl(var(--border))]`}>Cancel</button>
+          {problem && <p role="alert" className="w-full rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">{problem}</p>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function PersonDays({ entries, days, editable, onEdit }: { entries: HoursEntry[]; days: string[]; editable: (entry: HoursEntry) => boolean; onEdit: (entry: HoursEntry, hours: number) => Promise<unknown> }) {
+  const worked = days.filter((day) => entries.some((entry) => entry.date === day));
+  const total = entries.reduce((sum, entry) => sum + entry.hours, 0);
+  return (
+    <div data-testid="hours-days">
+      <p data-testid="hours-week-total" className="mb-2 text-sm font-semibold">Week total: {hoursText(total)} h</p>
+      {!worked.length && <p className={`text-sm ${muted}`}>No hours this week.</p>}
+      <div className="space-y-3">
+        {worked.map((day) => {
+          const onDay = entries.filter((entry) => entry.date === day);
+          return (
+            <section key={day} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2">
+              <h3 className="flex justify-between text-sm font-semibold">
+                <span>{dayName(day)}</span>
+                <span>{hoursText(onDay.reduce((sum, entry) => sum + entry.hours, 0))} h</span>
+              </h3>
+              <ul className="divide-y divide-[hsl(var(--border))]">
+                {onDay.map((entry) => <EntryRow key={`${entry.memberId}|${entry.taskId}|${entry.date}|${entry.hours}`} entry={entry} editable={editable(entry)} onEdit={onEdit} />)}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The hours week, Monday first. Harnold sees the team; crew see their own. */
+export function HoursView({ isHarnold, meId, today, monday, entries, history, onWeek, onEdit }: {
+  isHarnold: boolean;
+  meId: string;
+  today: string;
+  monday: string;
+  entries: HoursEntry[];
+  history: HoursEvent[];
+  onWeek: (by: -1 | 1) => void;
+  onEdit: (entry: HoursEntry, hours: number) => Promise<unknown>;
+}) {
+  const [person, setPerson] = useState<string | null>(null);
+  const days = weekDays(monday);
+  const rows = teamWeek(entries, days);
+  const shown = isHarnold ? (person ? entries.filter((entry) => entry.memberId === person) : []) : entries.filter((entry) => entry.memberId === meId);
+  const editable = (entry: HoursEntry) => canEditHours(entry, { meId, isHarnold, today });
+  const lines = [...history].sort((a, b) => b.at.localeCompare(a.at));
+  const personName = rows.find((row) => row.memberId === person)?.memberName;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" aria-label="Previous week" onClick={() => onWeek(-1)} className={`${button} border border-[hsl(var(--border))]`}><ChevronLeft size={16} /></button>
+        <p className="text-sm font-semibold">{dayName(days[0])} to {dayName(days[6])}</p>
+        <button type="button" aria-label="Next week" disabled={monday >= weekStart(today)} onClick={() => onWeek(1)} className={`${button} border border-[hsl(var(--border))] disabled:opacity-40`}><ChevronRight size={16} /></button>
+      </div>
+
+      {isHarnold && (
+        <div className="overflow-x-auto rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className={`text-xs ${muted}`}>
+                <th className="px-2 py-2 text-left font-medium">Person</th>
+                {days.map((day) => <th key={day} className="px-1 py-2 text-center font-medium">{shortDay(day)}</th>)}
+                <th className="px-2 py-2 text-right font-medium">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!rows.length && <tr><td colSpan={9} className={`px-2 py-3 ${muted}`}>No hours this week.</td></tr>}
+              {rows.map((row) => (
+                <tr key={row.memberId} data-testid={`hours-row-${row.memberId}`} className={`border-t border-[hsl(var(--border))] ${row.memberId === person ? 'bg-[hsl(var(--muted))]' : ''}`}>
+                  <td className="px-2 py-1">
+                    <button type="button" onClick={() => setPerson(row.memberId === person ? null : row.memberId)} className="min-h-11 text-left font-semibold underline-offset-2 hover:underline">{row.memberName}</button>
+                  </td>
+                  {days.map((day) => (
+                    <td key={day} data-testid={`hours-cell-${day}`} className="px-1 py-1 text-center">
+                      {row.perDay[day] ? hoursText(row.perDay[day]) : ''}
+                      {row.lateDays.has(day) && <span aria-label="Added or changed later" title="Added or changed later" className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))] align-super" />}
+                    </td>
+                  ))}
+                  <td data-testid="hours-total" className="px-2 py-1 text-right font-semibold">{hoursText(row.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {isHarnold && !person && rows.length > 0 && <p className={`text-xs ${muted}`}>Tap a name to see their days. A dot marks hours added or changed later.</p>}
+
+      {(!isHarnold || person) && (
+        <section>
+          {personName && <h2 className="detail-label mb-2">{personName}</h2>}
+          <PersonDays entries={shown} days={days} editable={editable} onEdit={onEdit} />
+        </section>
+      )}
+
+      <section>
+        <h2 className="detail-label mb-2">Changes this week</h2>
+        {!lines.length ? <p className={`text-sm ${muted}`}>No changes this week.</p> : (
+          <ul data-testid="hours-history" className="space-y-1 text-sm">
+            {lines.map((event) => <li key={event.id}>{historyLine(event)}</li>)}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { HoursEntry, HoursEvent } from '@workspace/api-client-react';
+import { HoursView } from './hours-view';
+
+afterEach(cleanup);
+
+const entry = (extra: Partial<HoursEntry>): HoursEntry => ({
+  memberId: 'kit', memberName: 'Kit', taskId: 'a', taskTitle: 'Mow orchard rows', date: '2026-12-14', hours: 2,
+  note: '', savedOn: '2026-12-14', changed: false, changedByName: '', ...extra,
+});
+const entries = [
+  entry({}),
+  entry({ date: '2026-12-16', taskId: 'b', taskTitle: 'Weed the gully', hours: 3, savedOn: '2026-12-17' }),
+  entry({ memberId: 'lou', memberName: 'Lou', hours: 1.5 }),
+];
+const history: HoursEvent[] = [
+  { id: 'e1', memberId: 'kit', memberName: 'Kit', taskId: 'a', taskTitle: 'Mow orchard rows', date: '2026-12-14', action: 'added', oldHours: null, newHours: 2, byId: 'kit', byName: 'Kit', at: '2026-12-14T05:00:00.000Z' },
+  { id: 'e2', memberId: 'kit', memberName: 'Kit', taskId: 'b', taskTitle: 'Weed the gully', date: '2026-12-16', action: 'added', oldHours: null, newHours: 3, byId: 'kit', byName: 'Kit', at: '2026-12-16T21:00:00.000Z' },
+];
+
+function renderView(extra: Partial<Parameters<typeof HoursView>[0]> = {}) {
+  const props = {
+    isHarnold: true, meId: 'harnold', today: '2026-12-17', monday: '2026-12-14', entries, history,
+    onWeek: vi.fn(), onEdit: vi.fn().mockResolvedValue(undefined), ...extra,
+  };
+  render(<HoursView {...props} />);
+  return props;
+}
+
+describe('HoursView for Harnold', () => {
+  it('shows a row per person with day and week totals, and a dot on late days', () => {
+    renderView();
+    const kit = screen.getByTestId('hours-row-kit');
+    expect(kit.textContent).toContain('Kit');
+    expect(within(kit).getByTestId('hours-cell-2026-12-14').textContent).toBe('2');
+    expect(within(kit).getByTestId('hours-cell-2026-12-16').textContent).toContain('3');
+    expect(within(kit).getByTestId('hours-total').textContent).toBe('5');
+    expect(within(kit).getByLabelText('Added or changed later')).toBeTruthy();
+    expect(within(screen.getByTestId('hours-row-lou')).getByTestId('hours-total').textContent).toBe('1.5');
+  });
+
+  it('opens a person to list their days with job, hours and the note', () => {
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Kit' }));
+    const days = screen.getByTestId('hours-days');
+    expect(days.textContent).toContain('Mon 14 Dec');
+    expect(days.textContent).toContain('Mow orchard rows');
+    expect(days.textContent).toContain('Weed the gully');
+    expect(days.textContent).toContain('added Thu 17');
+    expect(days.textContent).not.toContain('Lou');
+  });
+
+  it('changes an entry', async () => {
+    const props = renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Kit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change Mow orchard rows, Mon 14 Dec' }));
+    fireEvent.change(screen.getByLabelText('Hours'), { target: { value: '2.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(props.onEdit).toHaveBeenCalledWith(entries[0], 2.5);
+  });
+
+  it('lists the week history newest first', () => {
+    renderView();
+    const lines = within(screen.getByTestId('hours-history')).getAllByRole('listitem').map((item) => item.textContent);
+    expect(lines[0]).toContain('Weed the gully');
+    expect(lines[1]).toContain('Mow orchard rows');
+  });
+
+  it('moves between weeks but not past this week', () => {
+    const props = renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    expect(props.onWeek).toHaveBeenCalledWith(-1);
+    expect((screen.getByRole('button', { name: 'Next week' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('HoursView for crew', () => {
+  it('shows their own days straight away, with no team table', () => {
+    renderView({ isHarnold: false, meId: 'kit', entries: entries.filter((item) => item.memberId === 'kit') });
+    expect(screen.queryByTestId('hours-row-kit')).toBeNull();
+    expect(screen.getByTestId('hours-days').textContent).toContain('Mow orchard rows');
+    expect(screen.getByTestId('hours-week-total').textContent).toContain('5 h');
+  });
+
+  it('offers no change on hours older than 14 days', () => {
+    renderView({ isHarnold: false, meId: 'kit', today: '2026-12-31', entries: [entry({})] });
+    expect(screen.queryByRole('button', { name: /^Change/ })).toBeNull();
+  });
+});
