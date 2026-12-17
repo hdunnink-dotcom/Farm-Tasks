@@ -290,18 +290,22 @@ export async function finishSheetOutbox(id: string, owner: string, error?: strin
 /** A worker's change of days on a job, kept so Harnold can see it and undo it. */
 export type TaskMoveRecord = {
   id: string; taskId: string; taskTitle: string; movedById: string; movedByName: string;
-  fromDates: string[]; toDates: string[]; createdAt: string; seenAt: string | null; undoneAt: string | null;
+  fromDates: string[]; toDates: string[]; kind: "move" | "partly"; note: string; workedDay: string;
+  createdAt: string; seenAt: string | null; undoneAt: string | null;
 };
 
 export function taskMoveFromRow(row: typeof farmTaskMoves.$inferSelect): TaskMoveRecord {
   return {
     id: row.id, taskId: row.taskId, taskTitle: row.taskTitle, movedById: row.movedById, movedByName: row.movedByName,
-    fromDates: row.fromDates ?? [], toDates: row.toDates ?? [], createdAt: row.createdAt.toISOString(),
+    fromDates: row.fromDates ?? [], toDates: row.toDates ?? [], kind: row.kind === "partly" ? "partly" : "move", note: row.note ?? "", workedDay: row.workedDay ?? "",
+    createdAt: row.createdAt.toISOString(),
     seenAt: row.seenAt ? row.seenAt.toISOString() : null, undoneAt: row.undoneAt ? row.undoneAt.toISOString() : null,
   };
 }
 
-export async function recordTaskMove(input: Omit<TaskMoveRecord, "id" | "createdAt" | "seenAt" | "undoneAt">): Promise<TaskMoveRecord> {
+export async function recordTaskMove(
+  input: Omit<TaskMoveRecord, "id" | "createdAt" | "seenAt" | "undoneAt" | "kind" | "note" | "workedDay"> & Partial<Pick<TaskMoveRecord, "kind" | "note" | "workedDay">>,
+): Promise<TaskMoveRecord> {
   const id = `move-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
   const [row] = await db.insert(farmTaskMoves).values({ id, ...input }).returning();
   return taskMoveFromRow(row);

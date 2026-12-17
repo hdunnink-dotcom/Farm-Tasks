@@ -44,7 +44,7 @@ describe('WeekGrid', () => {
 
   it('shows Moved by and Waiting for Harnold', () => {
     renderGrid([
-      testJob('moved', { scheduledDates: [THU], pendingMove: { id: 'm', taskId: 'moved', taskTitle: 'x', movedById: 'kit', movedByName: 'Kit', fromDates: [], toDates: [THU], createdAt: '', seenAt: null, undoneAt: null } }),
+      testJob('moved', { scheduledDates: [THU], pendingMove: { id: 'm', taskId: 'moved', taskTitle: 'x', movedById: 'kit', movedByName: 'Kit', fromDates: [], toDates: [THU], kind: 'move', note: '', workedDay: '', createdAt: '', seenAt: null, undoneAt: null } }),
       testJob('wait', { scheduledDates: [THU], reviewStatus: 'pending' }),
     ]);
     expect(screen.getByTestId('plan-job-moved').textContent).toContain('Moved by Kit');

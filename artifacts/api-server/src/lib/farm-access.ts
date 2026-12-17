@@ -86,6 +86,8 @@ export async function currentMember(req: Request): Promise<FarmMember | null> {
       invitationId: null,
       role: "master",
       status: "active",
+      workDays: [1, 2, 3, 4, 5],
+      oddJobs: false,
       createdAt: new Date(0),
       updatedAt: new Date(0),
     };

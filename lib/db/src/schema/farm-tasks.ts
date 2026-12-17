@@ -124,6 +124,12 @@ export const farmTaskMoves = pgTable("farm_task_moves", {
   movedByName: text("moved_by_name").notNull(),
   fromDates: jsonb("from_dates").$type<string[]>().notNull(),
   toDates: jsonb("to_dates").$type<string[]>().notNull(),
+  /** "move", or "partly" when the job was partly done and carries on. */
+  kind: text("kind").notNull().default("move"),
+  /** What's left, for a partly done job. */
+  note: text("note").notNull().default(""),
+  /** The day the partly done work was for. */
+  workedDay: text("worked_day").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   seenAt: timestamp("seen_at", { withTimezone: true }),
   undoneAt: timestamp("undone_at", { withTimezone: true }),

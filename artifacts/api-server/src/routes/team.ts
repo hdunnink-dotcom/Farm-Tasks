@@ -156,6 +156,29 @@ router.patch("/team/:memberId", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member) return;
     if (!isMaster(member)) { res.status(403).json({ error: "Only the farm owner can manage workers." }); return; }
+  // Harnold sets each person's work days and the odd jobs switch.
+  if (req.body?.workDays !== undefined || req.body?.oddJobs !== undefined) {
+    const changes: { workDays?: number[]; oddJobs?: boolean } = {};
+    if (req.body.workDays !== undefined) {
+      const days = req.body.workDays;
+      if (!Array.isArray(days) || !days.length || !days.every((day: unknown) => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6)) {
+        res.status(400).json({ error: "Pick at least one work day." });
+        return;
+      }
+      changes.workDays = [...new Set(days as number[])].sort((a, b) => a - b);
+    }
+    if (req.body.oddJobs !== undefined) {
+      if (typeof req.body.oddJobs !== "boolean") { res.status(400).json({ error: "Odd jobs only is yes or no." }); return; }
+      changes.oddJobs = req.body.oddJobs;
+    }
+    const [updated] = await db.update(farmMembers).set(changes).where(and(
+      eq(farmMembers.clerkId, req.params.memberId),
+      eq(farmMembers.status, "active"),
+    )).returning();
+    if (!updated) { res.status(404).json({ error: "Team member not found." }); return; }
+    res.json(updated);
+    return;
+  }
   const clerkId = typeof req.body?.clerkId === "string" ? req.body.clerkId.trim() : "";
   const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : undefined;
   if (!clerkId && displayName) {

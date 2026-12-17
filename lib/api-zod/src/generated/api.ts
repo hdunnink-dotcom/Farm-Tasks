@@ -98,6 +98,9 @@ export const ListFarmTasksResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -268,6 +271,9 @@ export const CreateFarmTaskResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -394,6 +400,8 @@ export const updateFarmTaskBodyOneMixIdMax = 80;
 
 export const updateFarmTaskBodyTwoSkipReasonMax = 200;
 
+export const updateFarmTaskBodyTwoPartlyDoneNoteMax = 500;
+
 
 
 export const UpdateFarmTaskBody = zod.object({
@@ -440,7 +448,12 @@ export const UpdateFarmTaskBody = zod.object({
   "baseUpdatedAt": zod.coerce.date().optional(),
   "clientOperationId": zod.string().optional(),
   "clientTaskId": zod.string().optional(),
-  "skipReason": zod.string().max(updateFarmTaskBodyTwoSkipReasonMax).optional().describe('With done true, marks the job as skipped (no longer needed). With done false, clears a skip.')
+  "skipReason": zod.string().max(updateFarmTaskBodyTwoSkipReasonMax).optional().describe('With done true, marks the job as skipped (no longer needed). With done false, clears a skip.'),
+  "partlyDone": zod.object({
+  "day": zod.string().describe('Auckland date the work was done.'),
+  "carryOn": zod.string().describe('The day to carry on'),
+  "note": zod.string().max(updateFarmTaskBodyTwoPartlyDoneNoteMax).optional().describe('What\'s left.')
+}).optional().describe('Partly done. The job stays open; the server works out its new days from carryOn.')
 }).describe('The server version the client edited, used for conflict detection.'))
 
 export const updateFarmTaskResponseScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
@@ -516,6 +529,9 @@ export const UpdateFarmTaskResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -649,6 +665,9 @@ export const ListPendingFarmTasksResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -756,6 +775,9 @@ export const ListSkippedFarmTasksResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -866,6 +888,9 @@ export const MarkSkipCheckedResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -1056,6 +1081,9 @@ export const ListTaskMovesResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -1097,6 +1125,9 @@ export const MarkTaskMoveSeenResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -1183,6 +1214,9 @@ export const UndoTaskMoveResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -1379,6 +1413,9 @@ export const ListSprayPlanResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -2561,6 +2598,9 @@ export const ApproveFarmTaskResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()
@@ -2677,6 +2717,9 @@ export const RejectFarmTaskResponse = zod.object({
   "movedByName": zod.string(),
   "fromDates": zod.array(zod.string()),
   "toDates": zod.array(zod.string()),
+  "kind": zod.enum(['move', 'partly']),
+  "note": zod.string(),
+  "workedDay": zod.string(),
   "createdAt": zod.coerce.date(),
   "seenAt": zod.coerce.date().nullable(),
   "undoneAt": zod.coerce.date().nullable()

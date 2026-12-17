@@ -16,4 +16,16 @@ export type TaskUpdate = TaskInput & {
      * @maxLength 200
      */
   skipReason?: string;
+  /** Partly done. The job stays open; the server works out its new days from carryOn. */
+  partlyDone?: {
+  /** Auckland date the work was done. */
+  day: string;
+  /** The day to carry on */
+  carryOn: string;
+  /**
+     * What's left.
+     * @maxLength 500
+     */
+  note?: string;
+};
 };

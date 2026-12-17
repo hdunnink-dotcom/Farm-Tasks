@@ -1374,10 +1374,13 @@ components:
         toDates:
           type: array
           items: { type: string }
+        kind: { type: string, enum: [move, partly] }
+        note: { type: string }
+        workedDay: { type: string }
         createdAt: { type: string, format: date-time }
         seenAt: { type: string, format: date-time, nullable: true }
         undoneAt: { type: string, format: date-time, nullable: true }
-      required: [id, taskId, taskTitle, movedById, movedByName, fromDates, toDates, createdAt, seenAt, undoneAt]
+      required: [id, taskId, taskTitle, movedById, movedByName, fromDates, toDates, kind, note, workedDay, createdAt, seenAt, undoneAt]
     Place:
       type: object
       properties:
@@ -1879,6 +1882,14 @@ components:
               type: string
               maxLength: 200
               description: With done true, marks the job as skipped (no longer needed). With done false, clears a skip.
+            partlyDone:
+              type: object
+              description: Partly done. The job stays open; the server works out its new days from carryOn.
+              properties:
+                day: { type: string, description: Auckland date the work was done. }
+                carryOn: { type: string, description: The day to carry on, or empty to leave it for Harnold. }
+                note: { type: string, maxLength: 500, description: What's left. }
+              required: [day, carryOn]
           description: The server version the client edited, used for conflict detection.
     TaskList:
       type: object

@@ -50,6 +50,7 @@ import { db, farmMembers } from "@workspace/db";
 import { queueDailyPlanRefresh } from "../lib/daily-plan";
 import { readMutationReceipt, writeMutationReceipt } from "../lib/task-repository";
 import { checkWorkerMove, sameDates } from "../lib/task-move-rules";
+import { checkPartlyDone } from "@workspace/planner-rules";
 import { isCalendarLinked, sortDay, taskDays } from "@workspace/planner-rules";
 import { logger } from "../lib/logger";
 import { clearPinsForTask } from "../lib/task-pins";
@@ -304,6 +305,14 @@ async function workedHoursFor(ids: string[]): Promise<Map<string, WorkedHoursRec
 }
 
 const router: IRouter = Router();
+
+const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Wed 16 Dec" for an Auckland date key. */
+function shortDayLabel(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return `${SHORT_DAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]} ${day} ${SHORT_MONTHS[month - 1]}`;
+}
 
 function taskAssignedTo(task: { assigneeIds?: string[]; assigneeId?: string }, memberId: string): boolean {
   return task.assigneeIds?.includes(memberId) === true || task.assigneeId === memberId;
@@ -613,7 +622,17 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     // sends scheduledDates too. Without this, completing or reassigning a
     // recurring task whose saved start is blank fails and jams the phone's
     // offline queue.
-    const { skipReason, ...incoming } = { ...body.data };
+    const { skipReason, partlyDone, ...incoming } = { ...body.data };
+    if (partlyDone) {
+      if (body.data.done === true) { res.status(400).json({ error: "Partly done keeps the job open." }); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(partlyDone.day) || (partlyDone.carryOn && !/^\d{4}-\d{2}-\d{2}$/.test(partlyDone.carryOn))) {
+        res.status(400).json({ error: "Send the day the work was done and a day to carry on." });
+        return;
+      }
+      // The server works out the days; any days the phone sent are ignored.
+      delete incoming.scheduledDates;
+      delete incoming.calendarStart;
+    }
     const skipping = body.data.done === true && skipReason !== undefined;
     if (skipping && !skipReason.trim()) {
       res.status(400).json({ error: "Say why the job is no longer needed." });
@@ -656,6 +675,26 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         }
         workerMove = { fromDates, toDates: [...new Set(toDates)].sort() };
       }
+    }
+    // Partly done: the job stays open and carries on to another day. Crew carry-ons go to Harnold to check.
+    let partlyMove: { fromDates: string[]; toDates: string[]; note: string; workedDay: string } | undefined;
+    let partlyFields: { scheduledDates?: string[]; calendarStart?: string; notes?: string } = {};
+    if (partlyDone) {
+      const fromDates = currentTaskDates(existing);
+      let toDates = fromDates;
+      if (partlyDone.carryOn) {
+        const check = checkPartlyDone(existing, aucklandToday(), partlyDone.carryOn);
+        if (!check.ok) { res.status(check.status).json({ error: check.error }); return; }
+        toDates = check.toDates;
+        partlyFields = { scheduledDates: toDates, calendarStart: toDates[0] };
+      }
+      const note = partlyDone.note?.trim() ?? "";
+      if (note) {
+        const before = (body.data.notes ?? existing.notes ?? "").trimEnd();
+        const line = `Partly done ${shortDayLabel(partlyDone.day)} (${member.displayName}): ${note}`;
+        partlyFields.notes = before ? `${before}\n${line}` : line;
+      }
+      partlyMove = { fromDates, toDates, note, workedDay: partlyDone.day };
     }
     const assignments = isMaster(member) ? await authorizedAssignments(body.data, existing) : undefined;
     if (assignments === null) {
@@ -713,7 +752,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
       return;
     }
     const input = isMaster(member)
-      ? { ...sheetInput, ...(assignments ?? {}), ...skipFields }
+      ? { ...sheetInput, ...(assignments ?? {}), ...skipFields, ...partlyFields }
       : {
         task: body.data.task,
         done: body.data.done,
@@ -722,6 +761,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         reviewStatus: existing.reviewStatus === "pending" ? "pending" as const : existing.reviewStatus,
         ...(workerMove ? { scheduledDates: workerMove.toDates, calendarStart: workerMove.toDates[0] } : {}),
         ...skipFields,
+        ...partlyFields,
       };
     if (isMaster(member) && calendarLinked) {
       // Changes to an imported calendar task are written to its Google
@@ -775,6 +815,14 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
       } catch (error) {
         // The move itself is saved; only Harnold's note of it failed.
         req.log.error({ err: error }, "Could not record task move");
+      }
+    }
+    if (partlyMove && !isMaster(member)) {
+      try {
+        await recordTaskMove({ taskId: task.id, taskTitle: task.task, movedById: member.clerkId, movedByName: member.displayName, kind: "partly", ...partlyMove });
+      } catch (error) {
+        // The job is saved; only Harnold's note of it failed.
+        req.log.error({ err: error }, "Could not record partly done");
       }
     }
     // A Sheet row is one occurrence. Completing a recurring manual row creates

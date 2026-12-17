@@ -7,7 +7,7 @@ import { testRecord } from '@/components/spray/spray-test-data';
 
 const move: TaskMove = {
   id: 'm1', taskId: 'a', taskTitle: 'Mulch young trees', movedById: 'kit', movedByName: 'Kit',
-  fromDates: ['2026-12-15'], toDates: ['2026-12-17'], createdAt: '2026-12-14T20:00:00.000Z', seenAt: null, undoneAt: null,
+  fromDates: ['2026-12-15'], toDates: ['2026-12-17'], kind: 'move', note: '', workedDay: '', createdAt: '2026-12-14T20:00:00.000Z', seenAt: null, undoneAt: null,
 };
 const waiting = testJob('w', { task: 'Fix the gate', reviewStatus: 'pending', submittedByName: 'Lou' } as never);
 const skipped = testJob('s', { task: 'Spray the pears', done: true, skippedReason: 'Rain all week, sprayed last Friday', skippedByName: 'Kit' } as never);

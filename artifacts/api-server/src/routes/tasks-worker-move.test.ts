@@ -163,6 +163,7 @@ describe("worker moves", () => {
       job("spray", ["2026-12-17"], { fixedDate: true }),
       job("plant", ["2027-01-05", "2027-01-06", "2027-01-07"]),
       { ...job("fence", ["2026-12-17"]), assigneeId: "lou", assigneeIds: ["lou"], submittedById: "lou" },
+      job("hedge", ["2026-12-14", "2026-12-16", "2026-12-23"]),
     ];
     state.listTasks.mockImplementation(async () => state.tasks);
     state.listAttachments.mockResolvedValue(new Map());
@@ -287,6 +288,62 @@ describe("worker moves", () => {
     }));
   });
 
+  describe("partly done", () => {
+    const partly = (carryOn: string, more: Record<string, unknown> = {}) =>
+      request("PATCH", "/tasks/hedge", { task: "Job hedge", partlyDone: { day: "2026-12-16", carryOn, note: "east side" }, ...more });
+
+    it("carries the job on: past days and today go, later days stay, the new day is added", async () => {
+      const response = await partly("2026-12-22");
+      expect(response.status).toBe(200);
+      expect(state.updateTask).toHaveBeenCalledWith("hedge", expect.objectContaining({ scheduledDates: ["2026-12-22", "2026-12-23"], calendarStart: "2026-12-22" }), undefined);
+      expect(state.recordMove).toHaveBeenCalledWith({
+        taskId: "hedge", taskTitle: "Job hedge", movedById: "kit", movedByName: "Kit", kind: "partly", note: "east side", workedDay: "2026-12-16",
+        fromDates: ["2026-12-14", "2026-12-16", "2026-12-23"], toDates: ["2026-12-22", "2026-12-23"],
+      });
+    });
+
+    it("leaves the days alone for Harnold and still tells him", async () => {
+      const response = await partly("");
+      expect(response.status).toBe(200);
+      expect(state.updateTask.mock.calls[0][1].scheduledDates).toBeUndefined();
+      expect(state.recordMove).toHaveBeenCalledWith(expect.objectContaining({ kind: "partly", fromDates: ["2026-12-14", "2026-12-16", "2026-12-23"], toDates: ["2026-12-14", "2026-12-16", "2026-12-23"] }));
+    });
+
+    it("works out the days itself, whatever days the phone sent", async () => {
+      await partly("2026-12-22", { scheduledDates: ["2026-12-30"] });
+      expect(state.updateTask).toHaveBeenCalledWith("hedge", expect.objectContaining({ scheduledDates: ["2026-12-22", "2026-12-23"] }), undefined);
+    });
+
+    it("adds what's left to the job's notes", async () => {
+      await partly("2026-12-22");
+      expect(state.updateTask).toHaveBeenCalledWith("hedge", expect.objectContaining({ notes: "Partly done Wed 16 Dec (Kit): east side" }), undefined);
+    });
+
+    it("refuses a past day and a fixed date job", async () => {
+      const past = await partly("2026-12-15");
+      expect(past.status).toBe(400);
+      expect(past.body.error).toBe("Pick today or a later day.");
+      const fixed = await request("PATCH", "/tasks/spray", { task: "Job spray", partlyDone: { day: "2026-12-16", carryOn: "2026-12-22", note: "" } });
+      expect(fixed.status).toBe(403);
+      expect(fixed.body.error).toBe("This job has a fixed date.");
+      expect(state.updateTask).not.toHaveBeenCalled();
+    });
+
+    it("keeps the job open", async () => {
+      const response = await partly("2026-12-22", { done: true });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toBe("Partly done keeps the job open.");
+    });
+
+    it("needs no check when Harnold does it", async () => {
+      state.requireMember.mockResolvedValue(HARNOLD);
+      const response = await partly("2026-12-22");
+      expect(response.status).toBe(200);
+      expect(state.updateTask).toHaveBeenCalledWith("hedge", expect.objectContaining({ scheduledDates: ["2026-12-22", "2026-12-23"] }), undefined);
+      expect(state.recordMove).not.toHaveBeenCalled();
+    });
+  });
+
   it("refuses adding a day", async () => {
     const response = await request("PATCH", "/tasks/mulch", { task: "Job mulch", scheduledDates: ["2026-12-17", "2026-12-18"] });
 
@@ -356,14 +413,15 @@ describe("worker moves", () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     const move = {
       id: "move-1", taskId: "mulch", taskTitle: "Job mulch", movedById: "kit", movedByName: "Kit",
-      fromDates: ["2026-12-17"], toDates: ["2026-12-22"], createdAt: "2026-12-16T00:00:00.000Z", seenAt: null, undoneAt: null,
+      fromDates: ["2026-12-17"], toDates: ["2026-12-22"], kind: "move", note: "", workedDay: "",
+      createdAt: "2026-12-16T00:00:00.000Z", seenAt: null, undoneAt: null,
     };
     state.listMoves.mockResolvedValue([move]);
 
     const response = await request("GET", "/tasks");
 
     expect(response.status).toBe(200);
-    expect(state.listMoves).toHaveBeenCalledWith({ unseenOnly: true, taskIds: ["mulch", "spray", "plant", "fence"] });
+    expect(state.listMoves).toHaveBeenCalledWith({ unseenOnly: true, taskIds: ["mulch", "spray", "plant", "fence", "hedge"] });
     const tasks = response.body.tasks as Array<{ id: string; pendingMove: unknown }>;
     expect(tasks.find((item) => item.id === "mulch")?.pendingMove).toEqual(move);
     expect(tasks.find((item) => item.id === "spray")?.pendingMove).toBeNull();

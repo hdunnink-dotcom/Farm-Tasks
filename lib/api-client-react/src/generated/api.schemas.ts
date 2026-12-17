@@ -90,6 +90,14 @@ export const TaskWeatherNeed = {
   evening: 'evening',
 } as const;
 
+export type TaskMoveKind = typeof TaskMoveKind[keyof typeof TaskMoveKind];
+
+
+export const TaskMoveKind = {
+  move: 'move',
+  partly: 'partly',
+} as const;
+
 export interface TaskMove {
   id: string;
   taskId: string;
@@ -98,6 +106,9 @@ export interface TaskMove {
   movedByName: string;
   fromDates: string[];
   toDates: string[];
+  kind: TaskMoveKind;
+  note: string;
+  workedDay: string;
   createdAt: string;
   seenAt: string | null;
   undoneAt: string | null;
@@ -951,6 +962,18 @@ export type TaskUpdate = TaskInput & {
      * @maxLength 200
      */
   skipReason?: string;
+  /** Partly done. The job stays open; the server works out its new days from carryOn. */
+  partlyDone?: {
+  /** Auckland date the work was done. */
+  day: string;
+  /** The day to carry on */
+  carryOn: string;
+  /**
+     * What's left.
+     * @maxLength 500
+     */
+  note?: string;
+};
 };
 
 export interface TaskList {

@@ -137,6 +137,7 @@ export * from './taskInput';
 export * from './taskInputUrgency';
 export * from './taskList';
 export * from './taskMove';
+export * from './taskMoveKind';
 export * from './taskMoveList';
 export * from './taskPin';
 export * from './taskRecurrence';

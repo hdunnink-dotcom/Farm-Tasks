@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { TaskMoveKind } from './taskMoveKind';
 
 export interface TaskMove {
   id: string;
@@ -14,6 +15,9 @@ export interface TaskMove {
   movedByName: string;
   fromDates: string[];
   toDates: string[];
+  kind: TaskMoveKind;
+  note: string;
+  workedDay: string;
   createdAt: Date;
   seenAt: Date | null;
   undoneAt: Date | null;

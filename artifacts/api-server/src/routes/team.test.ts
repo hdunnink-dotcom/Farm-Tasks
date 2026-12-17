@@ -426,6 +426,29 @@ describe("PATCH /team/:memberId", () => {
     expect(state.update).toHaveBeenCalledOnce();
   });
 
+  it("sets a person's work days and odd jobs switch", async () => {
+    state.requireMember.mockResolvedValue({ role: "master", status: "active" });
+    state.isMaster.mockReturnValue(true);
+    const sets: unknown[] = [];
+    state.update.mockReturnValue({
+      set: (values: unknown) => { sets.push(values); return { where: () => ({ returning: () => Promise.resolve([{ clerkId: "worker-1", workDays: [1, 5], oddJobs: true }]) }) }; },
+    });
+    const response = await patchMember("worker-1", { workDays: [5, 1, 1], oddJobs: true });
+    expect(response.status).toBe(200);
+    expect(sets).toEqual([{ workDays: [1, 5], oddJobs: true }]);
+  });
+
+  it("needs at least one work day", async () => {
+    state.requireMember.mockResolvedValue({ role: "master", status: "active" });
+    state.isMaster.mockReturnValue(true);
+    for (const workDays of [[], [7], ["Mon"]]) {
+      const response = await patchMember("worker-1", { workDays });
+      expect(response.status).toBe(400);
+      expect((response.body as { error: string }).error).toBe("Pick at least one work day.");
+    }
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
   it("denies a worker from changing a display name", async () => {
     state.requireMember.mockResolvedValue({ role: "worker", status: "active" });
     state.isMaster.mockReturnValue(false);

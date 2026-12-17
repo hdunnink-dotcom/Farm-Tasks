@@ -150,7 +150,7 @@ const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master", st
 function move(id: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id, taskId: "mulch", taskTitle: "Job mulch", movedById: "kit", movedByName: "Kit",
-    fromDates: ["2026-12-17"], toDates: ["2026-12-22"], createdAt: "2026-12-16T01:00:00.000Z",
+    fromDates: ["2026-12-17"], toDates: ["2026-12-22"], kind: "move", note: "", workedDay: "", createdAt: "2026-12-16T01:00:00.000Z",
     seenAt: null, undoneAt: null, ...extra,
   };
 }
