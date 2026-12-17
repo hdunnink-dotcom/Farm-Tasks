@@ -293,6 +293,14 @@ One "Where" section, the same on quick add and the full form. It combines PR #8 
 - Event prep generated from the Farm events calendar, starting with Gary's arrival about 2 Jan.
 - Later: weekly and monthly lists that crew tick off.
 
+## Asked on 17 Dec, to plan next
+
+- **Crew notes on jobs.** Workers can add a note to any job they can see. Notes keep the writer and the time, and sit under Harnold's instructions; they never change them. Harnold sees new notes in Needs you.
+- **Hours reports.** First read how the Budget 2026 sheet totals and reports hours now. Then decide: keep the sheet as the report, or send reports from the app on the desktop. Either way the budget rows keep going in as the record.
+  - Reports go to Gary, Carlene and the crew. At least as good as the budget sheet's.
+  - Harnold and Melissa: a file that imports into Smartly (see Phase 3).
+  - Otto and Eli: attach the invoice each sends by email (made in Hnry) to their hours, so it goes with the hours report to Carlene and Gary.
+
 ## Build order
 
 0. Start: Wed 16 Dec 2026, 9 pm (a scheduled task).
