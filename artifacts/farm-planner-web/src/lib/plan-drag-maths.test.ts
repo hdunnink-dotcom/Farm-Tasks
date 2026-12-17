@@ -54,6 +54,9 @@ describe('canLift', () => {
     expect(canLift({ ...job, fixedDate: true }, false)).toEqual({ ok: false, reason: 'This job has a fixed date. Ask Harnold to move it.' });
     expect(canLift({ ...job, reviewStatus: 'pending' }, false)).toEqual({ ok: false, reason: 'Harnold has to check this job before it can move.' });
   });
+  it('lets crew lift a job that came from the calendar now the link is off', () => {
+    expect(canLift({ ...job, source: 'Google Calendar' }, false)).toEqual({ ok: true });
+  });
   it('lets Harnold lift a fixed job, but nobody lifts a done one', () => {
     expect(canLift({ ...job, fixedDate: true }, true)).toEqual({ ok: true });
     expect(canLift({ ...job, done: true }, true)).toEqual({ ok: false, reason: 'This job is done.' });

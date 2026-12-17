@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { CALENDAR_LINK_ON } from "@workspace/planner-rules";
 import { startOrchardCalendarSchedule } from "./lib/orchard-calendar";
 import { startClaudeTaskPlannerSchedule } from "./lib/claude-task-planner";
 import { startDailyPlanSchedule } from "./lib/daily-plan";
@@ -41,7 +42,7 @@ app.listen(port, (err) => {
   // Cloud Scheduler calling POST /api/internal/tick, so they can be switched off
   // to avoid a calendar sync and Claude scan on every cold start.
   if (process.env.FARM_IN_PROCESS_SCHEDULERS !== "false") {
-    startOrchardCalendarSchedule();
+    if (CALENDAR_LINK_ON) startOrchardCalendarSchedule();
     startClaudeTaskPlannerSchedule();
     startDailyPlanSchedule();
   }

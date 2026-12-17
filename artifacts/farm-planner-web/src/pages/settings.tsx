@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ErrorState, PageHeader, PlannerShell, SourcePill, SyncNotice } from '@/components/farm-planner';
 import { resolveDefaultLocation } from '@/lib/farm-settings-options';
 import { isSafeExternalUrl } from '@/lib/task-map-links';
+import { CALENDAR_LINK_ON } from '@workspace/planner-rules';
 
 const PREF_KEY = 'fieldbook-preferences';
 
@@ -35,7 +36,7 @@ export default function SettingsPage() {
   const [defaultLocation, setDefaultLocation] = useState('');
   const [farmSettingsMessage, setFarmSettingsMessage] = useState('');
   const sourceQuery = useListFarmTasks({ includeDone: true }, { query: { queryKey: getListFarmTasksQueryKey({ includeDone: true }), enabled: member?.isManager === true } });
-  const calendarQuery = useGetOrchardCalendarSyncStatus({ query: { queryKey: getGetOrchardCalendarSyncStatusQueryKey(), enabled: member?.isManager === true } });
+  const calendarQuery = useGetOrchardCalendarSyncStatus({ query: { queryKey: getGetOrchardCalendarSyncStatusQueryKey(), enabled: member?.isManager === true && CALENDAR_LINK_ON } });
   const calendarSync = useSyncOrchardCalendar({
     mutation: {
       onSuccess: (result) => {
@@ -311,7 +312,7 @@ export default function SettingsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[hsl(var(--border))] pt-5"><button type="button" onClick={() => void sourceQuery.refetch()} disabled={sourceQuery.isFetching} data-testid="button-refresh-source" className="inline-flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] px-4 py-2.5 text-xs font-semibold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] disabled:opacity-50"><RefreshCw size={14} className={sourceQuery.isFetching ? 'animate-spin' : ''} /> Refresh connection</button><span className="text-[11px] text-[hsl(var(--muted-foreground))]">Connection is managed by your planner setup.</span></div>
               </div>
             </section>
-            <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-7" data-testid="panel-calendar-sync">
+            {CALENDAR_LINK_ON && <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-7" data-testid="panel-calendar-sync">
               <div className="flex items-start justify-between gap-4">
                 <div><p className="font-mono text-[10px] uppercase tracking-[.14em] text-[hsl(var(--muted-foreground))]">Combined one-way calendar import</p><h2 className="mt-1 font-serif text-2xl text-[hsl(var(--foreground))]">Farm & agenda calendars</h2><p className="mt-2 max-w-lg text-xs leading-5 text-[hsl(var(--muted-foreground))]">Events from seven calendar sources become clearly grouped fieldbook tasks. This import is read-only: changes here never alter your calendars.</p></div>
                 <CalendarSync size={22} className="shrink-0 text-[hsl(var(--primary))]" />
@@ -332,7 +333,7 @@ export default function SettingsPage() {
                     })}
                  </div>}
                     <p className="mt-4 text-[11px] text-[hsl(var(--muted-foreground))]">Sources: Primary Google Calendar, Orchard Managment, Pasture Management, Yurtsforyou, Wwoofers, Mahakaruna Classroom bookings, and the public Hirshberg Institute calendar. The first import includes events from the start of the current year.</p>
-            </section>
+            </section>}
             <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-7" data-testid="panel-preferences">
               <div className="flex items-center gap-3"><div className="flex size-10 items-center justify-center rounded-xl bg-[hsl(35_82%_66%/.2)] text-[hsl(26_55%_35%)]"><Settings2 size={19} /></div><div><p className="font-mono text-[10px] uppercase tracking-[.14em] text-[hsl(var(--muted-foreground))]">On this device</p><h2 className="mt-1 font-serif text-2xl text-[hsl(var(--foreground))]">Planner preferences</h2></div></div>
               <div className="mt-7 divide-y divide-[hsl(var(--border))]">

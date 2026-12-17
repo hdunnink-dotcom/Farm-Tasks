@@ -1,4 +1,5 @@
 import { checkWorkerMove, type MoveRuleTask } from "./move-rules";
+import { isCalendarLinked } from "./calendar-link";
 
 /** The fields the planner screens need from a job. */
 export type PlanTask = MoveRuleTask & {
@@ -92,7 +93,7 @@ export function moveWarnings(
 ): MoveWarning[] {
   const warnings: MoveWarning[] = [];
   const check = checkWorkerMove(task, [], [toDate], ctx.today);
-  if (task.fixedDate || task.source === "Google Calendar") {
+  if (task.fixedDate || isCalendarLinked(task)) {
     warnings.push({ kind: "fixed", text: "This job has a fixed date. Ask Harnold to move it." });
   } else if (task.reviewStatus === "pending") {
     warnings.push({ kind: "pending", text: "Harnold has to check this job before it can move." });

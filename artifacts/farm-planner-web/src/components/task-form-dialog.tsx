@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select';
+import { isCalendarLinked } from '@workspace/planner-rules';
 
 type TaskDraft = TaskInput;
 
@@ -415,7 +416,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
                   });
                   setCalendarError('');
                   setValidationError('');
-                }} requireDate={task?.source === 'Google Calendar'} />
+                }} requireDate={!!task && isCalendarLinked(task)} />
                <div className="mt-3 border-t border-[hsl(var(--border))] pt-3">
                  <p className="text-xs font-semibold text-[hsl(var(--foreground))]">Add linked days</p>
                  <p className="mt-1 text-[11px] leading-4 text-[hsl(var(--muted-foreground))]">One task can appear on several days and shares its completion state.</p>
@@ -438,7 +439,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
             <FormField label="Repeat">
                <Select
                  value={draft.recurrence ?? (draft.repeatWeekly ? 'weekly' : 'none')}
-                 disabled={task?.source === 'Google Calendar'}
+                 disabled={!!task && isCalendarLinked(task)}
                   onValueChange={(value) => {
                     if (!TASK_RECURRENCES.has(value as TaskRecurrence)) return;
                     set('recurrence', value as TaskRecurrence);
@@ -463,7 +464,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
                    <SelectItem value="yearly">Every year</SelectItem>
                  </SelectContent>
                </Select>
-               {task?.source === 'Google Calendar' && <p className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">Imported calendar tasks cannot become manual recurring routines.</p>}
+               {!!task && isCalendarLinked(task) && <p className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">Imported calendar tasks cannot become manual recurring routines.</p>}
             </FormField>
           </div>
            {canAssign ? (

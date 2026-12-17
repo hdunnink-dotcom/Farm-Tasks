@@ -1,3 +1,4 @@
+import { isCalendarLinked } from "./calendar-link";
 export type MoveRuleTask = {
   source: string;
   fixedDate?: boolean;
@@ -34,7 +35,7 @@ export function checkWorkerMove(
 ): MoveCheck {
   if (sameDates(fromDates, toDates)) return { ok: true, changed: false };
 
-  if (task.fixedDate || task.source === "Google Calendar") {
+  if (task.fixedDate || isCalendarLinked(task)) {
     return { ok: false, status: 403, error: "This job has a fixed date. Ask Harnold to move it." };
   }
   if (task.reviewStatus === "pending") {

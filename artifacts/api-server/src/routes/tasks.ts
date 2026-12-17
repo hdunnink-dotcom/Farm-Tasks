@@ -49,7 +49,7 @@ import { db, farmMembers } from "@workspace/db";
 import { queueDailyPlanRefresh } from "../lib/daily-plan";
 import { readMutationReceipt, writeMutationReceipt } from "../lib/task-repository";
 import { checkWorkerMove, sameDates } from "../lib/task-move-rules";
-import { sortDay, taskDays } from "@workspace/planner-rules";
+import { isCalendarLinked, sortDay, taskDays } from "@workspace/planner-rules";
 import { logger } from "../lib/logger";
 import { clearPinsForTask } from "../lib/task-pins";
 import { recordCounts } from "../lib/spray-store";
@@ -344,12 +344,17 @@ function calendarChangeFor(existing: SheetTask, input: Partial<SheetTask>): Cale
   return change;
 }
 
+/**
+ * The team members a job is given to. Someone already on the job stays on it
+ * when it is saved, even if they have since left the team; anyone new must be
+ * a current or invited member.
+ */
 async function authorizedAssignments(input: {
   assigneeIds?: string[];
   assigneeNames?: string[];
   assigneeId?: string;
   assigneeName?: string;
-}): Promise<{ assigneeIds: string[]; assigneeNames: string[]; assigneeId: string; assigneeName: string } | null | undefined> {
+}, existing?: { assigneeIds?: string[]; assigneeNames?: string[] }): Promise<{ assigneeIds: string[]; assigneeNames: string[]; assigneeId: string; assigneeName: string } | null | undefined> {
   const requested = input.assigneeIds ?? (input.assigneeId !== undefined ? [input.assigneeId] : undefined);
   if (requested === undefined) return undefined;
   const ids = [...new Set(requested.map((id) => id.trim()).filter(Boolean))];
@@ -359,7 +364,9 @@ async function authorizedAssignments(input: {
       (candidate.status === "active" || candidate.status === "invited")
       && (candidate.clerkId === id || (candidate.status === "invited" && candidate.invitationId === id)),
     );
-    return member ? { id, name: member.displayName } : null;
+    if (member) return { id, name: member.displayName };
+    const kept = existing?.assigneeIds?.indexOf(id) ?? -1;
+    return kept >= 0 ? { id, name: existing?.assigneeNames?.[kept] || id } : null;
   });
   if (resolved.some((item) => item === null)) return null;
   const assignments = resolved.filter((item): item is { id: string; name: string } => item !== null);
@@ -574,7 +581,8 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     const requestedRecurrence = body.data.recurrence ?? (
       body.data.repeatWeekly === true ? "weekly" : "none"
     );
-    if (existing.source === "Google Calendar" && requestedRecurrence !== "none") {
+    const calendarLinked = isCalendarLinked(existing);
+    if (calendarLinked && requestedRecurrence !== "none") {
       res.status(400).json({ error: "Imported calendar tasks cannot be made into manual recurrence routines." });
       return;
     }
@@ -609,7 +617,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
       delete incoming.fixedDate;
       delete incoming.weatherNeed;
     }
-    const sheetInput = existing.source === "Google Calendar"
+    const sheetInput = calendarLinked
       ? withoutClearedCalendarDate(normalizeSheetTaskInput(incoming))
       : normalizeSheetTaskInput(incoming);
     // A worker may change a job's days within the move rules. Unchanged
@@ -627,7 +635,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         workerMove = { fromDates, toDates: [...new Set(toDates)].sort() };
       }
     }
-    const assignments = isMaster(member) ? await authorizedAssignments(body.data) : undefined;
+    const assignments = isMaster(member) ? await authorizedAssignments(body.data, existing) : undefined;
     if (assignments === null) {
       res.status(400).json({ error: "Every assignee must be a current or invited farm team member." });
       return;
@@ -640,7 +648,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         : "Recurring tasks require a scheduled calendar start." });
       return;
     }
-    if (existing.source === "Google Calendar") {
+    if (calendarLinked) {
       // A calendar event has one date. Moves from the planner can arrive as
       // [old day, new day]; treat that as a move to the day chosen.
       const requested = { calendarStart: body.data.calendarStart, scheduledDates: sheetInput.scheduledDates };
@@ -660,8 +668,8 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
       }
     }
     const effectiveScheduledDates = sheetInput.scheduledDates ?? taskScheduledDates(existing);
-    if (effectiveScheduledDates.length > 1 && (existing.source === "Google Calendar" || effectiveRecurrence !== "none")) {
-      res.status(400).json({ error: existing.source === "Google Calendar"
+    if (effectiveScheduledDates.length > 1 && (calendarLinked || effectiveRecurrence !== "none")) {
+      res.status(400).json({ error: calendarLinked
         ? "Imported calendar tasks cannot use linked scheduled dates."
         : "Recurring tasks cannot use linked scheduled dates." });
       return;
@@ -693,7 +701,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         ...(workerMove ? { scheduledDates: workerMove.toDates, calendarStart: workerMove.toDates[0] } : {}),
         ...skipFields,
       };
-    if (isMaster(member) && existing.source === "Google Calendar") {
+    if (isMaster(member) && calendarLinked) {
       // Changes to an imported calendar task are written to its Google
       // Calendar event first, so the calendar sync keeps them.
       const change = calendarChangeFor(existing, sheetInput as Partial<SheetTask>);

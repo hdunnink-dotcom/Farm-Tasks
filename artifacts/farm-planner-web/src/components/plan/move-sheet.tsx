@@ -1,5 +1,5 @@
 import type { FarmTask } from '@workspace/api-client-react';
-import { moveWarnings, taskDays, type MoveWarning } from '@workspace/planner-rules';
+import { isCalendarLinked, moveWarnings, taskDays, type MoveWarning } from '@workspace/planner-rules';
 import { X } from 'lucide-react';
 import { asPlanTask, dayLabel } from '@/lib/plan-layout';
 import { sheetDays } from '@/lib/plan-moves';
@@ -30,7 +30,7 @@ export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHa
   const current = taskDays(task);
   const copying = mode === 'copy';
   const freeOfLocks = isHarnold || copying;
-  const lock = copying ? '' : !isHarnold && (task.fixedDate || task.source === 'Google Calendar')
+  const lock = copying ? '' : !isHarnold && (task.fixedDate || isCalendarLinked(task))
     ? 'This job has a fixed date. Ask Harnold to move it.'
     : !isHarnold && task.reviewStatus === 'pending'
       ? 'Harnold has to check this job before it can move.'

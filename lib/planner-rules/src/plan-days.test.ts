@@ -93,6 +93,7 @@ describe("moveWarnings", () => {
     const text = (task: PlanTask, to: string) => moveWarnings(task, to, ctx).map((w) => w.text);
     expect(text(job({ id: "a", doBy: "2026-12-17" }), "2026-12-18")).toContain("This job must be done by 2026-12-17.");
     expect(text(job({ id: "a", fixedDate: true }), "2026-12-17")).toContain("This job has a fixed date. Ask Harnold to move it.");
+    expect(text(job({ id: "b", source: "Google Calendar" }), "2026-12-17")).not.toContain("This job has a fixed date. Ask Harnold to move it.");
     expect(text(job({ id: "a", reviewStatus: "pending" }), "2026-12-17")).toContain("Harnold has to check this job before it can move.");
     expect(text(job({ id: "a" }), "2026-12-15")).toContain("Pick today or a later day.");
   });

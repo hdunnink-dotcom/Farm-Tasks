@@ -2,6 +2,7 @@ import { GoogleConnectors } from "./google-connectors";
 import { withTaskCreationLock } from "./task-idempotency";
 import { normalizeConfiguredTaskCategory } from "./task-categories";
 import { logger } from "./logger";
+import { isCalendarLinked } from "@workspace/planner-rules";
 import type { TaskWeatherNeed } from "./task-weather";
 import type { MixLine } from "./spray-records";
 import {
@@ -460,7 +461,7 @@ export function canonicalScheduledDates(input: {
   const recurrence = input.recurrence ?? (input.repeatWeekly ? "weekly" : "none");
   // Imported instances and recurring rows are a single occurrence, not a
   // manual linked-day schedule.
-  return input.source === "Google Calendar" || recurrence !== "none" ? dates.slice(0, 1) : dates;
+  return isCalendarLinked(input) || recurrence !== "none" ? dates.slice(0, 1) : dates;
 }
 
 function toTask(row: string[], header: string[], rowNumber: number): SheetTask | null {
@@ -951,7 +952,7 @@ async function createSheetTaskOnce(
     calendarRecurringEventId: input.calendarRecurringEventId ?? "",
     // Imported events retain their exact provider timestamp; scheduledDates is
     // its Auckland-day projection rather than a replacement calendar anchor.
-    calendarStart: input.source === "Google Calendar"
+    calendarStart: isCalendarLinked(input)
       ? input.calendarStart ?? ""
       : scheduledCalendarAnchor(input.calendarStart ?? "", scheduledDates, input.scheduledDates !== undefined),
     scheduledDates,
@@ -1023,7 +1024,7 @@ export async function updateSheetTaskSheetBacking(
     calendarRecurringEventId: input.calendarRecurringEventId ?? current.calendarRecurringEventId,
     // As on creation, a Google Calendar scheduled date is a projection of
     // calendarStart, not an instruction to replace the original timestamp.
-    calendarStart: source === "Google Calendar"
+    calendarStart: isCalendarLinked({ source })
       ? input.calendarStart ?? current.calendarStart
       : scheduledCalendarAnchor(
         input.calendarStart ?? current.calendarStart,

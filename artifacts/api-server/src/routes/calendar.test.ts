@@ -85,12 +85,15 @@ describe("orchard calendar sync access", () => {
 
     expect(workerResponse.status).toBe(403);
     expect(state.sync).not.toHaveBeenCalled();
+  });
 
+  it("does not sync while the calendar link is off", async () => {
     state.requireMember.mockResolvedValue({ role: "master", status: "active" });
     state.isMaster.mockReturnValue(true);
     const ownerResponse = await request("POST");
 
-    expect(ownerResponse.status).toBe(200);
-    expect(state.sync).toHaveBeenCalledOnce();
+    expect(ownerResponse.status).toBe(409);
+    expect(ownerResponse.body).toEqual({ error: "The calendar link is off." });
+    expect(state.sync).not.toHaveBeenCalled();
   });
 });

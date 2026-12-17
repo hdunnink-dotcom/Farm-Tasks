@@ -57,6 +57,12 @@ describe('MoveSheet', () => {
     expect(day('2026-12-18').disabled).toBe(true);
   });
 
+  it('lets crew move a job that came from the calendar', () => {
+    renderSheet(testJob('a', { scheduledDates: ['2026-12-17'], source: 'Google Calendar' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(day('2026-12-18').disabled).toBe(false);
+  });
+
   it('lets Harnold move a fixed job and pick past the do-by', () => {
     renderSheet(testJob('a', { scheduledDates: ['2026-12-17'], fixedDate: true, doBy: '2026-12-18' }), { isHarnold: true });
     expect(screen.queryByRole('alert')).toBeNull();

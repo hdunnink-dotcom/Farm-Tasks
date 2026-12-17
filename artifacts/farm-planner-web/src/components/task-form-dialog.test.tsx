@@ -303,7 +303,7 @@ describe('TaskFormDialog schedule', () => {
     }), []);
   });
 
-  it('does not allow imported calendar tasks to become recurring routines', () => {
+  it('lets an imported calendar task repeat now the calendar link is off', () => {
     render(<TaskFormDialog open onClose={vi.fn()} onSave={vi.fn()} task={{
       id: 'calendar-1', task: 'Calendar task', group: 'Orchards', done: false, urgency: 'Medium',
       month: '', location: '', notes: '', link: '', subtasks: [], attachments: [], source: 'Google Calendar',
@@ -311,8 +311,8 @@ describe('TaskFormDialog schedule', () => {
       scheduledDates: ['2026-09-14'],
       calendarUpdated: '', updatedAt: '', assigneeId: '', assigneeName: '',
     }} />);
-    expect(screen.getByTestId('select-task-recurrence').hasAttribute('data-disabled')).toBe(true);
-    expect(screen.getByText('Imported calendar tasks cannot become manual recurring routines.')).toBeTruthy();
+    expect(screen.getByTestId('select-task-recurrence').hasAttribute('data-disabled')).toBe(false);
+    expect(screen.queryByText('Imported calendar tasks cannot become manual recurring routines.')).toBeNull();
   });
 
   it('awaits an asynchronous save and shows failures without leaving the button stuck', async () => {

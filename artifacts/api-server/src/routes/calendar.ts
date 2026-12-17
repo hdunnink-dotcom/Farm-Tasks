@@ -3,6 +3,7 @@ import {
   SyncOrchardCalendarResponse,
 } from "@workspace/api-zod";
 import { Router, type IRouter } from "express";
+import { CALENDAR_LINK_ON } from "@workspace/planner-rules";
 import { getOrchardCalendarStatus, syncOrchardCalendar } from "../lib/orchard-calendar";
 import { isMaster, requireMember } from "../lib/farm-access";
 
@@ -23,6 +24,10 @@ router.post("/calendar/orchard/sync", async (req, res): Promise<void> => {
   if (!member) return;
   if (!isMaster(member)) {
     res.status(403).json({ error: "Only the farm owner can synchronize calendars." });
+    return;
+  }
+  if (!CALENDAR_LINK_ON) {
+    res.status(409).json({ error: "The calendar link is off." });
     return;
   }
   try {

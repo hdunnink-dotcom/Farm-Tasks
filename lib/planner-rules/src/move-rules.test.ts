@@ -29,9 +29,9 @@ describe("checkWorkerMove", () => {
       .toEqual({ ok: false, status: 403, error: FIXED });
   });
 
-  it("refuses a Google Calendar job", () => {
+  it("lets crew move a job that came from the calendar, now the link is off", () => {
     expect(checkWorkerMove({ ...base, source: "Google Calendar" }, ["2026-12-17"], ["2026-12-18"], TODAY))
-      .toEqual({ ok: false, status: 403, error: FIXED });
+      .toEqual({ ok: true, changed: true });
   });
 
   it("refuses a job Harnold has not checked", () => {

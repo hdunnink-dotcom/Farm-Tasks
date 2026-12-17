@@ -1,4 +1,5 @@
 import { addDays, weekStartOf } from './plan-layout';
+import { isCalendarLinked } from '@workspace/planner-rules';
 
 /** Where a job lands among a day's rows: the top half of a row puts it above, the bottom half below. */
 export function dropSlot(pointerY: number, rows: { top: number; height: number }[]): number {
@@ -32,7 +33,7 @@ export function canLift(
   isHarnold: boolean,
 ): { ok: true } | { ok: false; reason: string } {
   if (task.done) return { ok: false, reason: 'This job is done.' };
-  if (!isHarnold && (task.fixedDate || task.source === 'Google Calendar')) return { ok: false, reason: 'This job has a fixed date. Ask Harnold to move it.' };
+  if (!isHarnold && (task.fixedDate || isCalendarLinked(task))) return { ok: false, reason: 'This job has a fixed date. Ask Harnold to move it.' };
   if (!isHarnold && task.reviewStatus === 'pending') return { ok: false, reason: 'Harnold has to check this job before it can move.' };
   return { ok: true };
 }

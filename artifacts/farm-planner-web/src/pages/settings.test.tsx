@@ -155,6 +155,16 @@ describe('Farm Defaults ordering', () => {
     expect(screen.queryByRole('link', { name: /Spray stock and rules/ })).toBeNull();
   });
 
+  it('hides the calendar sync while the calendar link is off', async () => {
+    vi.spyOn(global, 'fetch').mockImplementation(async (input) => ({
+      ok: true,
+      json: async () => String(input).includes('/api/me') ? { isManager: true, role: 'master' } : [],
+    } as Response));
+    render(<SettingsPage />);
+    await screen.findByRole('link', { name: /Spray stock and rules/ });
+    expect(screen.queryByTestId('panel-calendar-sync')).toBeNull();
+  });
+
   it('gives everyone a link to stock, so the crew can say Running low', async () => {
     vi.spyOn(global, 'fetch').mockImplementation(async (input) => ({
       ok: true,

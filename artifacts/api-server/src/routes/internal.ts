@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { Router, type IRouter } from "express";
+import { CALENDAR_LINK_ON } from "@workspace/planner-rules";
 import { scanTaskSourcesIfDue } from "../lib/claude-task-planner";
 import { runScheduledDailyPlanCheck } from "../lib/daily-plan";
 import { logger } from "../lib/logger";
@@ -36,7 +37,9 @@ router.post("/internal/tick", async (req, res) => {
     return;
   }
   const outbox = await step("sheet-outbox", processTaskOutbox);
+  // The calendar link is off: the app is the plan and the calendar is kept as a backup.
   const calendar = await step("calendar-sync", async () => {
+    if (!CALENDAR_LINK_ON) return "off" as const;
     const result = await syncOrchardCalendar();
     return { created: result.created, updated: result.updated, cancelled: result.cancelled, errors: result.errors };
   });
