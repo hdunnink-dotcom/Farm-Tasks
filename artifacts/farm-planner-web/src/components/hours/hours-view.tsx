@@ -3,13 +3,20 @@ import type { HoursEntry, HoursEvent } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { canEditHours, dayName, historyLine, hoursText, teamWeek, weekDays, weekStart } from '@/lib/hours-week';
 import { hoursMarker, shortDay } from '@/lib/my-hours';
+import { HOURS_ACTIVITIES } from '@/lib/hours-activities';
+
+/** What a Change saves: the hours, the kind of work and the note. */
+export type HoursChange = { hours: number; activity: string; note: string };
+export type EditHours = (entry: HoursEntry, change: HoursChange) => Promise<unknown>;
 
 const button = 'min-h-11 rounded-lg px-3 text-sm font-semibold';
 const muted = 'text-[hsl(var(--muted-foreground))]';
 
-function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: boolean; onEdit: (entry: HoursEntry, hours: number) => Promise<unknown> }) {
+function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: boolean; onEdit: EditHours }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(hoursText(entry.hours));
+  const [activity, setActivity] = useState(entry.activity);
+  const [note, setNote] = useState(entry.note);
   const [problem, setProblem] = useState('');
   const marker = hoursMarker(entry);
   const save = () => {
@@ -18,13 +25,15 @@ function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: bo
       setProblem('Hours must be 0 to 16 in quarter hours. Put 0 to remove them.');
       return;
     }
-    onEdit(entry, hours).then(() => setEditing(false), (cause: unknown) => setProblem(cause instanceof Error ? cause.message : 'Could not save the hours.'));
+    onEdit(entry, { hours, activity: activity.trim(), note: note.trim() }).then(() => setEditing(false), (cause: unknown) => setProblem(cause instanceof Error ? cause.message : 'Could not save the hours.'));
   };
   return (
     <li className="py-2">
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm">{entry.taskTitle}</p>
+          {entry.activity && <p className={`text-xs ${muted}`}>{entry.activity}</p>}
+          {entry.note && <p className="whitespace-pre-line text-xs italic">{entry.note}</p>}
           {marker && <p className={`text-xs italic ${muted}`}>{marker}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -44,8 +53,25 @@ function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: bo
             onChange={(event) => { setText(event.target.value); setProblem(''); }}
             className="min-h-11 w-20 rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 text-center text-base"
           />
+          <label htmlFor={`activity-${entry.memberId}-${entry.taskId}-${entry.date}`} className="text-sm">Activity</label>
+          <input
+            id={`activity-${entry.memberId}-${entry.taskId}-${entry.date}`}
+            list="hours-activities" maxLength={60}
+            value={activity}
+            onChange={(event) => setActivity(event.target.value)}
+            className="min-h-11 w-48 rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 text-base"
+          />
+          <datalist id="hours-activities">{HOURS_ACTIVITIES.map((name) => <option key={name} value={name} />)}</datalist>
+          <label htmlFor={`note-${entry.memberId}-${entry.taskId}-${entry.date}`} className="w-full text-sm">Note</label>
+          <textarea
+            id={`note-${entry.memberId}-${entry.taskId}-${entry.date}`}
+            maxLength={1000} rows={3}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            className="w-full rounded-lg border border-[hsl(var(--border))] bg-transparent p-2 text-base"
+          />
           <button type="button" onClick={save} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>Save</button>
-          <button type="button" onClick={() => { setEditing(false); setText(hoursText(entry.hours)); setProblem(''); }} className={`${button} border border-[hsl(var(--border))]`}>Cancel</button>
+          <button type="button" onClick={() => { setEditing(false); setText(hoursText(entry.hours)); setActivity(entry.activity); setNote(entry.note); setProblem(''); }} className={`${button} border border-[hsl(var(--border))]`}>Cancel</button>
           {problem && <p role="alert" className="w-full rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">{problem}</p>}
         </div>
       )}
@@ -54,7 +80,7 @@ function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: bo
 }
 
 export function PersonDays({ entries, days, editable, onEdit, totalLabel = 'Week total', emptyText = 'No hours this week.' }: {
-  entries: HoursEntry[]; days: string[]; editable: (entry: HoursEntry) => boolean; onEdit: (entry: HoursEntry, hours: number) => Promise<unknown>; totalLabel?: string; emptyText?: string;
+  entries: HoursEntry[]; days: string[]; editable: (entry: HoursEntry) => boolean; onEdit: EditHours; totalLabel?: string; emptyText?: string;
 }) {
   const worked = days.filter((day) => entries.some((entry) => entry.date === day));
   const total = entries.reduce((sum, entry) => sum + entry.hours, 0);
@@ -72,7 +98,7 @@ export function PersonDays({ entries, days, editable, onEdit, totalLabel = 'Week
                 <span>{hoursText(onDay.reduce((sum, entry) => sum + entry.hours, 0))} h</span>
               </h3>
               <ul className="divide-y divide-[hsl(var(--border))]">
-                {onDay.map((entry) => <EntryRow key={`${entry.memberId}|${entry.taskId}|${entry.date}|${entry.hours}`} entry={entry} editable={editable(entry)} onEdit={onEdit} />)}
+                {onDay.map((entry) => <EntryRow key={`${entry.memberId}|${entry.taskId}|${entry.date}|${entry.hours}|${entry.activity}|${entry.note}`} entry={entry} editable={editable(entry)} onEdit={onEdit} />)}
               </ul>
             </section>
           );
@@ -91,7 +117,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
   entries: HoursEntry[];
   history: HoursEvent[];
   onWeek: (by: -1 | 1) => void;
-  onEdit: (entry: HoursEntry, hours: number) => Promise<unknown>;
+  onEdit: EditHours;
 }) {
   const [person, setPerson] = useState<string | null>(null);
   const days = weekDays(monday);

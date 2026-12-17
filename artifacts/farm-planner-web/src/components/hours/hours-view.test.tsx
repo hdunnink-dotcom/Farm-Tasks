@@ -56,8 +56,18 @@ describe('HoursView for Harnold', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kit' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change Mow orchard rows, Mon 14 Dec' }));
     fireEvent.change(screen.getByLabelText('Hours'), { target: { value: '2.5' } });
+    fireEvent.change(screen.getByLabelText('Activity'), { target: { value: 'Mowing' } });
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Top rows' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(props.onEdit).toHaveBeenCalledWith(entries[0], 2.5);
+    expect(props.onEdit).toHaveBeenCalledWith(entries[0], { hours: 2.5, activity: 'Mowing', note: 'Top rows' });
+  });
+
+  it('shows the activity and note under the job', () => {
+    renderView({ entries: [entry({ activity: 'Mowing', note: 'Top rows done' })] });
+    fireEvent.click(screen.getByRole('button', { name: 'Kit' }));
+    const days = screen.getByTestId('hours-days');
+    expect(days.textContent).toContain('Mowing');
+    expect(days.textContent).toContain('Top rows done');
   });
 
   it('lists the week history newest first', () => {

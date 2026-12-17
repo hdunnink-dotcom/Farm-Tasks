@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { canEditHours, historyLine, hoursText, teamWeek } from '@/lib/hours-week';
 import { dayTotals, periodLabel, periodRange, personSummaries, workBreakdown, type HoursMode } from '@/lib/hours-summary';
 import { shortDay } from '@/lib/my-hours';
-import { PersonDays } from './hours-view';
+import { PersonDays, type EditHours } from './hours-view';
 
 const button = 'min-h-11 rounded-lg px-3 text-sm font-semibold';
 const outline = `${button} border border-[hsl(var(--border))]`;
@@ -30,7 +30,7 @@ export function HoursWide({ meId, today, mode, start, entries, history, onMode, 
   history: HoursEvent[];
   onMode: (mode: HoursMode) => void;
   onPeriod: (by: -1 | 1) => void;
-  onEdit: (entry: HoursEntry, hours: number) => Promise<unknown>;
+  onEdit: EditHours;
   onPrint: (memberId: string | null) => void;
 }) {
   const [person, setPerson] = useState<string | null>(null);

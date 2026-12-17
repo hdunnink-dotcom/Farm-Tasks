@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getListHoursQueryKey, listHours, setMemberTaskHours, setMyTaskHours, type HoursEntry } from '@workspace/api-client-react';
 import { aucklandDate } from '@workspace/planner-rules';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
-import { HoursView } from '@/components/hours/hours-view';
+import { HoursView, type HoursChange } from '@/components/hours/hours-view';
 import { useMe } from '@/hooks/use-me';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
@@ -22,8 +22,8 @@ export default function HoursPage() {
   const period = useQuery({ queryKey: getListHoursQueryKey(params), queryFn: () => listHours(params), enabled: Boolean(me) });
   const queryClient = useQueryClient();
 
-  const edit = async (entry: HoursEntry, hours: number) => {
-    const input = { date: entry.date, hours };
+  const edit = async (entry: HoursEntry, { hours, activity, note }: HoursChange) => {
+    const input = { date: entry.date, hours, activity, note };
     try {
       if (me?.isManager) await setMemberTaskHours(entry.memberId, entry.taskId, input);
       else await setMyTaskHours(entry.taskId, input);
