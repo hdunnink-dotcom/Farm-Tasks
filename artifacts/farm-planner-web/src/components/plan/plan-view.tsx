@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FarmTask } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { moveWarnings, sortDay, taskDays } from '@workspace/planner-rules';
-import { addDays, asPlanTask, assigneesOf, filterByPerson, planColumns, weekStartOf } from '@/lib/plan-layout';
+import { addDays, asPlanTask, assigneesOf, filterByPerson, planColumns, weekStartOf, workDaysLookup } from '@/lib/plan-layout';
 import { usePlanDrag } from '@/hooks/use-plan-drag';
 import { DragLabel } from './drag-label';
 import { WeekGrid } from './week-grid';
@@ -24,7 +24,7 @@ export function peopleFrom(tasks: FarmTask[]): Record<string, string> {
   return people;
 }
 
-export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGrid, rainyDays = [], onMove, onReorder, onBlocked, initialView = 'week', pinnedTaskId }: {
+export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGrid, rainyDays = [], onMove, onReorder, onBlocked, initialView = 'week', pinnedTaskId, workDaysById }: {
   tasks: FarmTask[];
   isHarnold: boolean;
   myId: string;
@@ -39,6 +39,8 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
   initialView?: PlanViewMode;
   /** The job I am on, shown first in the Day view. */
   pinnedTaskId?: string;
+  /** Each person's work days, for the Extra day warning. */
+  workDaysById?: Record<string, number[]>;
 }) {
   const thisWeek = weekStartOf(today);
   const [weekStart, setWeekStart] = useState(thisWeek);
@@ -57,8 +59,8 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
     [shown],
   );
   const warningsFor = useCallback(
-    (task: FarmTask, date: string) => moveWarnings(asPlanTask(task), date, { today, tasks: planTasks, rainyDays, names: people }),
-    [today, planTasks, rainyDays, people],
+    (task: FarmTask, date: string) => moveWarnings(asPlanTask(task), date, { today, tasks: planTasks, rainyDays, names: people, workDaysFor: workDaysLookup(workDaysById) }),
+    [today, planTasks, rainyDays, people, workDaysById],
   );
   const { drag, labelRef } = usePlanDrag({
     containerRef,

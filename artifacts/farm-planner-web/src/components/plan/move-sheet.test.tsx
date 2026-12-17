@@ -7,11 +7,11 @@ import { testJob } from './plan-test-data';
 const TODAY = '2026-12-16';
 const openCard = vi.fn();
 
-function renderSheet(task: FarmTask, extra: { isHarnold?: boolean; rainyDays?: string[]; tasks?: FarmTask[]; mode?: 'move' | 'copy' } = {}) {
+function renderSheet(task: FarmTask, extra: { isHarnold?: boolean; rainyDays?: string[]; tasks?: FarmTask[]; mode?: 'move' | 'copy'; workDaysById?: Record<string, number[]> } = {}) {
   const onPick = vi.fn();
   render(
     <MoveSheet task={task} fromDate="2026-12-17" tasks={extra.tasks ?? [task]} today={TODAY} rainyDays={extra.rainyDays ?? []}
-      names={{ kit: 'Kit' }} isHarnold={extra.isHarnold ?? false} onPick={onPick} onClose={vi.fn()} onOpenCard={openCard} mode={extra.mode} />,
+      names={{ kit: 'Kit' }} isHarnold={extra.isHarnold ?? false} onPick={onPick} onClose={vi.fn()} onOpenCard={openCard} mode={extra.mode} workDaysById={extra.workDaysById} />,
   );
   return onPick;
 }
@@ -43,6 +43,12 @@ describe('MoveSheet', () => {
     expect(day('2026-12-21').textContent).toContain('Extra day (Mon)');
     fireEvent.click(day('2026-12-21'));
     expect(onPick).toHaveBeenCalledWith('2026-12-21');
+  });
+
+  it('drops the Extra day warning on a day the person on the job works', () => {
+    renderSheet(testJob('a', { scheduledDates: ['2026-12-17'] }), { workDaysById: { kit: [1, 2, 3] } });
+    expect(day('2026-12-21').textContent).not.toContain('Extra day');
+    expect(day('2026-12-24').textContent).toContain('Extra day (Thu)');
   });
 
   it('shows a full day', () => {

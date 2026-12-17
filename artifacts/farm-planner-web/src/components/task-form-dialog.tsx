@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from './ui/select';
 import { isCalendarLinked } from '@workspace/planner-rules';
+import { pickerWorkers, workerLabel } from '@/lib/odd-jobs';
 
 type TaskDraft = TaskInput;
 
@@ -370,7 +371,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
   // We type task slightly loosely here for attachments since it might be passed as Partial<TaskDraft> 
   const attachments = visibleAttachments;
   const monthOptions = monthChoices([draft.month ?? '']);
-  const assignableWorkers = workers.filter((worker) => worker.status === 'active' || worker.status === 'invited');
+  const assignableWorkers = pickerWorkers(workers.filter((worker) => worker.status === 'active' || worker.status === 'invited'));
   const assignmentOptions = [
     ...assignableWorkers,
     ...(draft.assigneeIds ?? []).flatMap((id, index) => assignableWorkers.some((worker) => worker.clerkId === id)
@@ -499,7 +500,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
                          })}
                          data-testid={`checkbox-task-assignee-${worker.clerkId}`}
                        />
-                       <span>{worker.displayName}{worker.status === 'invited' ? ' (Invited)' : ''}</span>
+                       <span>{workerLabel(worker)}{worker.status === 'invited' ? ' (Invited)' : ''}</span>
                      </label>
                    );
                  })}

@@ -5,6 +5,7 @@ import type { Place } from '@workspace/api-client-react';
 import { localAucklandDateKey } from '@/lib/task-calendar';
 import { EMPTY_WHERE, WhereSection, type WhereValue } from '@/components/where-section';
 import { readRecentPlaces } from '@/lib/recent-places';
+import { pickerWorkers, workerLabel } from '@/lib/odd-jobs';
 
 export type TaskWorker = { clerkId: string; displayName: string; status: string };
 
@@ -39,7 +40,7 @@ export function CompactTaskCreate({ open, onOpenChange, workers, places = [], in
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const activeWorkers = workers.filter((worker) => worker.status === 'active' || worker.status === 'invited');
+  const activeWorkers = pickerWorkers(workers.filter((worker) => worker.status === 'active' || worker.status === 'invited'));
   const initialTeamKey = initialAssigneeIds.join(',');
   useEffect(() => {
     if (!open) return;
@@ -79,7 +80,7 @@ export function CompactTaskCreate({ open, onOpenChange, workers, places = [], in
           <label className="block text-xs font-semibold text-[hsl(var(--muted-foreground))]">Task title<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 w-full rounded-lg border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))]" /></label>
           <label className="block text-xs font-semibold text-[hsl(var(--muted-foreground))]">Auckland date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full rounded-lg border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))]" /></label>
           <WhereSection value={where} places={places} recentIds={recentIds} onChange={setWhere} disabled={saving} />
-          <fieldset><legend className="mb-2 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Team</legend><div className="max-h-[150px] space-y-2 overflow-y-auto">{activeWorkers.map((worker) => <label key={worker.clerkId} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={assigneeIds.includes(worker.clerkId)} onChange={() => setAssigneeIds((current) => current.includes(worker.clerkId) ? current.filter((id) => id !== worker.clerkId) : [...current, worker.clerkId])} />{worker.displayName}{worker.status === 'invited' ? ' (Invited)' : ''}</label>)}</div></fieldset>
+          <fieldset><legend className="mb-2 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Team</legend><div className="max-h-[150px] space-y-2 overflow-y-auto">{activeWorkers.map((worker) => <label key={worker.clerkId} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={assigneeIds.includes(worker.clerkId)} onChange={() => setAssigneeIds((current) => current.includes(worker.clerkId) ? current.filter((id) => id !== worker.clerkId) : [...current, worker.clerkId])} />{workerLabel(worker)}{worker.status === 'invited' ? ' (Invited)' : ''}</label>)}</div></fieldset>
           {error && <p role="alert" className="rounded-lg bg-[hsl(var(--destructive)/.1)] p-2 text-sm text-[hsl(var(--destructive))]">{error}</p>}
         </div>
         <div className="mt-6 flex flex-col gap-2"><button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[hsl(var(--primary))] py-2 text-sm font-semibold text-[hsl(var(--primary-foreground))] disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button><button type="button" onClick={continueToEditor} disabled={saving} className="rounded-lg border border-[hsl(var(--border))] py-2 text-sm font-semibold">Continue to full editor</button></div>

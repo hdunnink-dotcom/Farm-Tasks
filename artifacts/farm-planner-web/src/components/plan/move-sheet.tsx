@@ -1,7 +1,7 @@
 import type { FarmTask } from '@workspace/api-client-react';
 import { isCalendarLinked, moveWarnings, taskDays, type MoveWarning } from '@workspace/planner-rules';
 import { X } from 'lucide-react';
-import { asPlanTask, dayLabel } from '@/lib/plan-layout';
+import { asPlanTask, dayLabel, workDaysLookup } from '@/lib/plan-layout';
 import { sheetDays } from '@/lib/plan-moves';
 
 /** Warnings that stop a move. Harnold is only stopped by days in the past. */
@@ -11,7 +11,7 @@ function blocks(warning: MoveWarning, isHarnold: boolean): boolean {
 }
 
 /** Tap a job, pick a day. Each day shows its warnings before you choose. */
-export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHarnold, onPick, onClose, onOpenCard, mode = 'move' }: {
+export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHarnold, onPick, onClose, onOpenCard, mode = 'move', workDaysById }: {
   task: FarmTask;
   fromDate: string | null;
   tasks: FarmTask[];
@@ -24,6 +24,8 @@ export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHa
   onOpenCard?: () => void;
   /** Copy makes a new job, so the fixed-date and waiting locks do not apply. */
   mode?: 'move' | 'copy';
+  /** Each person's work days, for the Extra day warning. */
+  workDaysById?: Record<string, number[]>;
 }) {
   const job = asPlanTask(task);
   const planTasks = tasks.map(asPlanTask);
@@ -58,7 +60,7 @@ export function MoveSheet({ task, fromDate, tasks, today, rainyDays, names, isHa
         <div className="grid grid-cols-2 gap-1.5">
           {sheetDays(today).map((date) => {
             const isNow = current.includes(date);
-            const warnings = moveWarnings(job, date, { today, tasks: planTasks, rainyDays, names })
+            const warnings = moveWarnings(job, date, { today, tasks: planTasks, rainyDays, names, workDaysFor: workDaysLookup(workDaysById) })
               .filter((warning) => !(freeOfLocks && (warning.kind === 'fixed' || warning.kind === 'pending')));
             const disabled = Boolean(lock) || isNow || warnings.some((warning) => blocks(warning, isHarnold));
             return (

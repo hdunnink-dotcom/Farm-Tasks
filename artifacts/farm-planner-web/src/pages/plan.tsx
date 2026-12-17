@@ -53,6 +53,14 @@ export default function PlanPage() {
   const tasks = accountScope && offline.readyForScope ? offline.tasks : [];
   const isHarnold = member?.role === 'master';
   const names = useMemo(() => peopleFrom(tasks), [tasks]);
+  // Harnold sees the whole team's days; crew only know their own, the rest use the farm's days.
+  const team = useWorkers(isHarnold).data;
+  const workDaysById = useMemo(() => {
+    const byId: Record<string, number[]> = {};
+    for (const worker of team ?? []) if (worker.workDays?.length) byId[worker.clerkId] = worker.workDays;
+    if (member?.workDays?.length) byId[member.clerkId] = member.workDays;
+    return byId;
+  }, [team, member]);
   const rainyDays = useRainyDays(Boolean(member));
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
@@ -61,7 +69,7 @@ export default function PlanPage() {
   const movingTask = moving ? tasks.find((task) => task.id === moving.taskId) : undefined;
   const detailTask = detail ? tasks.find((task) => task.id === detail.taskId) : undefined;
   const editingTask = editingId ? tasks.find((task) => task.id === editingId) : undefined;
-  const workers = useWorkers(isHarnold).data ?? [];
+  const workers = team ?? [];
   const places = usePlaces(Boolean(member)).data ?? [];
   const savedMixes = useSavedMixes(isHarnold).data;
   const sprayProducts = useSpraySetup(isHarnold).data?.products;
@@ -121,6 +129,7 @@ export default function PlanPage() {
               initialView={initialView}
               pinnedTaskId={myPin?.taskId}
               rainyDays={rainyDays}
+              workDaysById={workDaysById}
               onBlocked={(reason) => toast({ title: reason })}
               onReorder={(date, order) => void actions.reorderDay(date, order)}
               onMove={async (task, from, to, order) => {
@@ -144,6 +153,7 @@ export default function PlanPage() {
           rainyDays={rainyDays}
           names={names}
           isHarnold={isHarnold}
+          workDaysById={workDaysById}
           onClose={() => setMoving(null)}
           mode={moving.mode}
           onOpenCard={moving.mode === 'copy' ? undefined : () => { setMoving(null); setDetail({ taskId: movingTask.id, date: moving.fromDate }); }}

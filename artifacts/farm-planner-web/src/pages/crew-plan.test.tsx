@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FarmTask } from '@workspace/api-client-react';
 import { BoardTask, CrewTaskSidebar, crewPlanTaskEditUrl, getNewCalendarStart, replaceScheduledDate, shiftDateKey } from './crew-plan';
+import { boardWorkers, pickerWorkers, workerLabel } from '@/lib/odd-jobs';
 
 afterEach(cleanup);
 
@@ -451,5 +452,22 @@ describe('Crew Plan Utilities', () => {
         scheduledDates: ['2026-08-30', '2026-08-31'],
       })));
     });
+  });
+});
+
+describe('odd jobs people', () => {
+  const kit = { clerkId: 'kit', displayName: 'Kit', status: 'active' };
+  const lou = { clerkId: 'lou', displayName: 'Lou', status: 'active', oddJobs: true };
+  const sam = { clerkId: 'sam', displayName: 'Sam', status: 'active', oddJobs: true };
+  const dates = ['2026-12-21', '2026-12-22'];
+
+  it('leaves an odd jobs person off the board unless they have a job in the days shown', () => {
+    const byDay = { '2026-12-22_sam': [task({ id: 'gate', task: 'Fix the gate' })] };
+    expect(boardWorkers([kit, lou, sam], byDay, dates).map((worker) => worker.clerkId)).toEqual(['kit', 'sam']);
+  });
+
+  it('lists odd jobs people last in the pickers, marked odd jobs', () => {
+    expect(pickerWorkers([lou, kit]).map(workerLabel)).toEqual(['Kit', 'Lou (odd jobs)']);
+    expect(pickerWorkers([lou, kit])[1].displayName).toBe('Lou');
   });
 });

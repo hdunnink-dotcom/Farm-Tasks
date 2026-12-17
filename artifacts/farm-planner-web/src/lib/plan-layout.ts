@@ -1,4 +1,4 @@
-import { dayOfWeek, taskDays } from '@workspace/planner-rules';
+import { DEFAULT_WORK_DAYS, dayOfWeek, taskDays } from '@workspace/planner-rules';
 
 export type ColumnSize = 'wide' | 'narrow';
 export type PlanColumns = { weeks: 1 | 2; stacked: boolean; days: { dow: number; size: ColumnSize }[] };
@@ -75,4 +75,10 @@ export function toPlanList<T extends Plannable>(tasks: T[]): T[] {
 /** A FarmTask in the shape the shared planner rules expect. */
 export function asPlanTask<T extends Plannable & Assigned & { estimatedHours?: number | null; weatherNeed?: string; dayOrder?: Record<string, number>; fixedDate?: boolean; source: string }>(task: T) {
   return { ...task, assigneeIds: assigneesOf(task), estimatedHours: task.estimatedHours ?? null };
+}
+
+/** A person's work days, or the farm's days when they are not known. */
+export function workDaysLookup(byId: Record<string, number[]> | undefined): ((memberId: string) => number[]) | undefined {
+  if (!byId) return undefined;
+  return (memberId) => (byId[memberId]?.length ? byId[memberId] : DEFAULT_WORK_DAYS);
 }

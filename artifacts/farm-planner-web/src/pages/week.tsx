@@ -19,6 +19,7 @@ import { RoutePrintSheet } from '@/components/route-print-sheet';
 import { FarmMap } from '@/components/farm-map';
 import { taskPins } from '@/lib/map-pins';
 import type { RoutePrintGroup } from '@/lib/route-print';
+import { pickerWorkers, workerLabel } from '@/lib/odd-jobs';
 
 export default function WeekPage() {
   const { isLoaded, isSignedIn, userId } = useAuth();
@@ -161,9 +162,9 @@ export default function WeekPage() {
                   data-testid="select-week-worker"
                 >
                   <option value="me">My route</option>
-                  {workers.filter(w => w.status === 'active' || w.status === 'invited').map(worker => (
+                  {pickerWorkers(workers.filter(w => w.status === 'active' || w.status === 'invited')).map(worker => (
                     <option key={worker.clerkId} value={worker.clerkId}>
-                      {worker.displayName} {worker.status === 'invited' ? '(Invited)' : ''}
+                      {workerLabel(worker)} {worker.status === 'invited' ? '(Invited)' : ''}
                     </option>
                   ))}
                 </select>

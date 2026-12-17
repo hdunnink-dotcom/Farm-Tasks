@@ -22,6 +22,7 @@ import { orderCrewPlanTasks } from '@/lib/task-sort';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { useWorkers, type Worker } from '@/hooks/use-workers';
+import { boardWorkers, pickerWorkers, workerLabel } from '@/lib/odd-jobs';
 import type { FarmTask, TaskInput } from '@workspace/api-client-react';
 
 type SaveTask = (task: FarmTask | undefined, data: TaskInput) => Promise<FarmTask>;
@@ -363,7 +364,7 @@ export function BoardTask({ task, workers, saveTask, onEdit, onOpen, onDelete, v
                           onChange={() => toggleWorker(w.clerkId)}
                           className="rounded border-[hsl(var(--border))] text-[hsl(var(--primary))] focus:ring-[hsl(var(--primary))]"
                         />
-                        {w.displayName}
+                        {workerLabel(w)}
                       </label>
                     ))}
                   </div>
@@ -541,7 +542,7 @@ export default function CrewPlanPage() {
     setBoardError('');
     void saveTask(task, { task: task.task, urgency }).catch((cause: unknown) => setBoardError(cause instanceof Error ? cause.message : 'Could not change the urgency.'));
   }, [saveTask]);
-  const activeWorkers = useMemo(() => workers.filter((worker) => worker.status === 'active' || worker.status === 'invited'), [workers]);
+  const activeWorkers = useMemo(() => pickerWorkers(workers.filter((worker) => worker.status === 'active' || worker.status === 'invited')), [workers]);
   const dates = useMemo(() => Array.from({ length: 30 }, (_, index) => shiftDateKey(startDate, index)), [startDate]);
   const todayKey = localAucklandDateKey();
   const handleMobileRefresh = useCallback(() => {
@@ -612,7 +613,7 @@ export default function CrewPlanPage() {
 
   const workerRows = [
     { clerkId: 'unassigned', displayName: 'Unassigned/Open work', status: 'open' },
-    ...activeWorkers
+    ...boardWorkers(activeWorkers, tasksByDateAndWorker, dates)
   ];
 
   const handleMove = async (taskId: string, sourceWorkerId: string, sourceDate: string | null, targetDate: string, targetWorkerId: string) => {

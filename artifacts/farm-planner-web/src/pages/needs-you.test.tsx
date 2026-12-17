@@ -31,6 +31,26 @@ describe('NeedsYouView', () => {
     expect(props.onUndo).toHaveBeenCalledWith(move);
   });
 
+  it('shows a partly done carry on with what is left, Seen and Undo', () => {
+    const partly: TaskMove = { ...move, id: 'm2', kind: 'partly', fromDates: ['2026-12-16'], toDates: ['2026-12-22'], workedDay: '2026-12-16', note: 'East side still to do' };
+    const props = renderView({ moves: [partly] });
+    const row = screen.getByTestId('needs-move-m2');
+    expect(row.textContent).toContain('Kit: partly done Mulch young trees on Wed 16. Carries on Tue 22.');
+    expect(row.textContent).toContain("What's left: East side still to do");
+    fireEvent.click(within(row).getByRole('button', { name: 'Undo' }));
+    expect(props.onUndo).toHaveBeenCalledWith(partly);
+  });
+
+  it('says a partly done job left for Harnold needs another day, with Seen only', () => {
+    const partly: TaskMove = { ...move, id: 'm3', kind: 'partly', fromDates: ['2026-12-16'], toDates: ['2026-12-16'], workedDay: '2026-12-16', note: '' };
+    renderView({ moves: [partly] });
+    const row = screen.getByTestId('needs-move-m3');
+    expect(row.textContent).toContain('Kit: partly done Mulch young trees on Wed 16. Needs another day.');
+    expect(row.textContent).not.toContain("What's left");
+    expect(within(row).queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(within(row).getByRole('button', { name: 'Seen' })).toBeTruthy();
+  });
+
   it('lists waiting jobs with Approve, Change and Reject', () => {
     const props = renderView();
     const row = screen.getByTestId('needs-waiting-w');
