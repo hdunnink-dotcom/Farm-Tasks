@@ -1,6 +1,6 @@
 # Partly done and work days: design
 
-Date: 17 December 2026. Asked for by Harnold.
+Date: 17 December 2026. Asked for by Harnold. Approved: Harnold said "finish the partly done job as well and push it live" (17 Dec).
 
 ## Intent
 
@@ -51,11 +51,14 @@ Carry on
   [ Leave it for Harnold ]
 ```
 
+- **The worked day is replaced, not kept.** Both carry-on choices take the job off today and off any past days, keep its later days, and add the carry-on day. The hours and the Needs you line are the record that it was worked. (Keeping today would make the job Overdue tomorrow.)
+- **A job that already has a later day** offers "Carry on Wed 23 Dec (already planned)" instead of Next working day, and adds no day. So when two people press Partly done on one job, the second one sees the day the first one added.
 - **Next working day** is the first day after today that is one of the saving person's work days and is not already one of the job's days, and is on or before the job's do by date. If there is none, the button is not shown and the person is told "No working day before the do by date. Pick a day or leave it for Harnold."
 - **Pick a day**: the new day replaces today in the job's days. Other future days of the job stay.
 - **Leave it for Harnold**: the job's days do not change.
 - The "What's left?" note is added to the end of the job's notes as `Partly done Thu 17 Dec (Kit): <note>`.
-- Jobs with a fixed date, calendar-linked jobs, recurring jobs and jobs waiting for Harnold's check offer only **Leave it for Harnold**, with the reason shown.
+- Jobs with a fixed date, calendar-linked jobs, recurring jobs, jobs waiting for Harnold's check, and spray jobs with a mix offer only **Leave it for Harnold**, with the reason shown. Sprays stay with Harnold because a moved spray shifts the BioGro intervals of the sprays after it.
+- "Today" is the real Auckland date when the server receives the save (an offline save sent the next day works from that day).
 - A Partly done job is not "Overdue" the next day when a carry-on day was chosen, because it still has a future day.
 - When the job is a spray with a mix, the BioGro record step after Done also follows Partly done (the spray part done today is recorded).
 
@@ -112,6 +115,12 @@ Jason   Mon [ ] Tue [x] Wed [x] Thu [x] Fri [ ] Sat [ ] Sun [ ]   Odd jobs only 
 - The note goes on the end of the job's notes with the date and name.
 - New members start on Tue, Wed, Thu.
 - Undo puts back the days only, not the hours or note.
+
+## How it is built (my calls)
+
+- The task save gains a `partlyDone` part: `{ day, carryOn, note }` (carryOn a date or empty for Leave it for Harnold). The server works out the new days itself with a shared rule, appends the note, and writes the crew move log. This uses the existing save path, so offline saves queue as now.
+- The crew move log gains a kind (move or partly), the note and the worked day.
+- Team members gain work days (weekday numbers, default Tue, Wed, Thu) and an odd jobs switch, changed through the existing team update.
 
 ## Left to the builder
 
