@@ -68,6 +68,7 @@ import type {
   SavedMixSaved,
   SkippedTaskList,
   SprayImportResult,
+  SprayPlan,
   SprayProductsInput,
   SprayRecord,
   SprayRecordInput,
@@ -1473,6 +1474,83 @@ export function useGetSpraySetup<TData = Awaited<ReturnType<typeof getSpraySetup
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetSpraySetupQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSprayPlanUrl = () => {
+
+
+
+
+  return `/api/spray-plan`
+}
+
+/**
+ * @summary Every approved spray job for the whole crew, for the spray list
+ */
+export const listSprayPlan = async ( options?: Parameters<typeof customFetch>[1]): Promise<SprayPlan> => {
+
+  return customFetch<SprayPlan>(getListSprayPlanUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSprayPlanQueryKey = () => {
+    return [
+    `/api/spray-plan`
+    ] as const;
+    }
+
+
+export const getListSprayPlanQueryOptions = <TData = Awaited<ReturnType<typeof listSprayPlan>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSprayPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSprayPlanQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSprayPlan>>> = ({ signal }) => listSprayPlan({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSprayPlan>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSprayPlanQueryResult = NonNullable<Awaited<ReturnType<typeof listSprayPlan>>>
+export type ListSprayPlanQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Every approved spray job for the whole crew, for the spray list
+ */
+
+export function useListSprayPlan<TData = Awaited<ReturnType<typeof listSprayPlan>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSprayPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSprayPlanQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

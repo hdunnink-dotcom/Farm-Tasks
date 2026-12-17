@@ -4,8 +4,9 @@ import { HoursSheet, SkipSheet } from '@/components/plan/finish-sheets';
 import { SpraySkipSheet } from '@/components/plan/spray-skip-sheet';
 import { usePlaces } from '@/hooks/use-places';
 import { useSpraySetup } from '@/hooks/use-spray-setup';
+import { useSprayPlan } from '@/hooks/use-spray-plan';
 import { EMPTY_SPRAY_SETUP } from '@/lib/spray-mix';
-import { daysBetween, isSprayJob, shiftDates } from '@/lib/spray-plan';
+import { daysBetween, isSprayJob, shiftDates, withOwnJobs } from '@/lib/spray-plan';
 import { taskDays } from '@workspace/planner-rules';
 import { useHours } from '@/hooks/use-hours';
 import { useSprayRecords } from '@/hooks/use-spray-records';
@@ -36,6 +37,7 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
   const [sprayMoving, setSprayMoving] = useState<FarmTask | null>(null);
   const setup = useSpraySetup(Boolean(scope)).data ?? EMPTY_SPRAY_SETUP;
   const places = usePlaces(Boolean(scope)).data ?? [];
+  const crewSprays = useSprayPlan(Boolean(scope) && online).data ?? [];
   const [recording, setRecording] = useState<{ task: FarmTask; date: string } | null>(null);
   const hours = useHours(scope, online, refresh);
   const sprayRecords = useSprayRecords(scope, online, refresh);
@@ -123,6 +125,7 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
         <SpraySkipSheet
           task={sprayMoving}
           tasks={tasks.some((item) => item.id === sprayMoving.id) ? tasks : [sprayMoving, ...tasks]}
+          planned={withOwnJobs(crewSprays, tasks.some((item) => item.id === sprayMoving.id) ? tasks : [sprayMoving, ...tasks])}
           places={places}
           setup={setup}
           today={today}

@@ -323,6 +323,17 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SpraySetup" }
+  /spray-plan:
+    get:
+      operationId: listSprayPlan
+      tags: [spray]
+      summary: Every approved spray job for the whole crew, for the spray list
+      responses:
+        "200":
+          description: Spray jobs. Crew get who did each spray but not their hours.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayPlan" }
   /spray/products:
     put:
       operationId: setSprayProducts
@@ -1659,6 +1670,11 @@ components:
         recent: { type: array, items: { $ref: "#/components/schemas/RecentSpray" } }
         blocks: { type: array, items: { $ref: "#/components/schemas/SprayBlockInfo" } }
       required: [products, rules, recent, blocks]
+    SprayPlan:
+      type: object
+      properties:
+        tasks: { type: array, items: { $ref: "#/components/schemas/FarmTask" } }
+      required: [tasks]
     SprayProductsInput:
       type: object
       properties:

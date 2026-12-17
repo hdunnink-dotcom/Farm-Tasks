@@ -1255,6 +1255,112 @@ export const GetSpraySetupResponse = zod.object({
 
 
 /**
+ * @summary Every approved spray job for the whole crew, for the spray list
+ */
+export const listSprayPlanResponseTasksItemScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+export const listSprayPlanResponseTasksItemScheduledDatesMax = 366;
+
+export const listSprayPlanResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
+export const listSprayPlanResponseTasksItemEstimatedHoursMin = 0.25;
+export const listSprayPlanResponseTasksItemEstimatedHoursMax = 24;
+
+export const listSprayPlanResponseTasksItemMixItemNameMax = 120;
+
+export const listSprayPlanResponseTasksItemMixItemAmountMin = 0;
+export const listSprayPlanResponseTasksItemMixItemAmountMax = 100000;
+
+
+
+export const ListSprayPlanResponse = zod.object({
+  "tasks": zod.array(zod.object({
+  "id": zod.string(),
+  "group": zod.string(),
+  "task": zod.string(),
+  "done": zod.boolean(),
+  "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
+  "month": zod.string(),
+  "location": zod.string(),
+  "latitude": zod.number().nullish(),
+  "longitude": zod.number().nullish(),
+  "locationCapturedAt": zod.string().nullish(),
+  "atlasLink": zod.string().optional(),
+  "notes": zod.string(),
+  "link": zod.string(),
+  "subtasks": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "done": zod.boolean()
+})),
+  "attachments": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "name": zod.string(),
+  "contentType": zod.string(),
+  "size": zod.number(),
+  "downloadUrl": zod.string()
+})),
+  "source": zod.enum(['Manual', 'Google Calendar']),
+  "calendarEventId": zod.string(),
+  "calendarRecurringEventId": zod.string(),
+  "calendarStart": zod.string(),
+  "scheduledDates": zod.array(zod.string().regex(listSprayPlanResponseTasksItemScheduledDatesItemRegExp)).max(listSprayPlanResponseTasksItemScheduledDatesMax).describe('Canonical sorted, unique Pacific\/Auckland calendar date keys for one linked task. calendarStart remains the primary (first) date for backwards compatibility.'),
+  "recurrence": zod.enum(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']).optional().describe('Manual task recurrence interval. Imported calendar tasks must use none.'),
+  "repeatWeekly": zod.boolean().optional(),
+  "calendarUpdated": zod.string(),
+  "updatedAt": zod.coerce.date(),
+  "assigneeId": zod.string(),
+  "assigneeName": zod.string(),
+  "assigneeIds": zod.array(zod.string()).optional().describe('Canonical list of assigned farm member or pending invitation IDs.'),
+  "assigneeNames": zod.array(zod.string()).optional().describe('Display names corresponding by index to assigneeIds.'),
+  "reviewStatus": zod.enum(['approved', 'pending', 'rejected']).optional(),
+  "submittedById": zod.string().optional(),
+  "submittedByName": zod.string().optional(),
+  "reviewNote": zod.string().optional(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "doBy": zod.string().regex(listSprayPlanResponseTasksItemDoByRegExp).optional().describe('Last Pacific\/Auckland date the job may be done on, or empty for no deadline.'),
+  "estimatedHours": zod.number().min(listSprayPlanResponseTasksItemEstimatedHoursMin).max(listSprayPlanResponseTasksItemEstimatedHoursMax).nullish().describe('Estimated hours per person per day.'),
+  "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
+  "pendingMove": zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "movedById": zod.string(),
+  "movedByName": zod.string(),
+  "fromDates": zod.array(zod.string()),
+  "toDates": zod.array(zod.string()),
+  "createdAt": zod.coerce.date(),
+  "seenAt": zod.coerce.date().nullable(),
+  "undoneAt": zod.coerce.date().nullable()
+}).nullish().describe('The newest worker move Harnold has not seen or undone yet.'),
+  "skippedReason": zod.string().optional().describe('Why the job was skipped as no longer needed. Empty when it was not skipped.'),
+  "skippedByName": zod.string().optional(),
+  "skipCheckedAt": zod.string().nullish().describe('When Harnold checked the skip in Needs you.'),
+  "workedHours": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number(),
+  "savedOn": zod.string().optional().describe('Auckland date the entry was last saved.'),
+  "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
+  "changedByName": zod.string().optional().describe('Who saved it last')
+})).optional().describe('Hours each person recorded on this job.'),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(listSprayPlanResponseTasksItemMixItemNameMax),
+  "amount": zod.number().min(listSprayPlanResponseTasksItemMixItemAmountMin).max(listSprayPlanResponseTasksItemMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).optional().describe('Spray mix per 100 L, in mixing order. Empty when the job is not a spray.'),
+  "mixId": zod.string().optional().describe('The saved mix this job\'s mix came from, or empty.'),
+  "sprayRecordCount": zod.number().optional().describe('BioGro records sent from the crew for this job.')
+}))
+})
+
+
+/**
  * @summary Harnold saves the stock list
  */
 export const setSprayProductsBodyProductsItemNameMax = 120;

@@ -15,9 +15,12 @@ const shortDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateStri
  * Skip on a spray job: the sprays for the next 4 weeks, then move it to
  * another day (with the later sprays on the same blocks if wanted) or skip it.
  */
-export function SpraySkipSheet({ task, tasks, places, setup, today, onMove, onSkip, onClose }: {
+export function SpraySkipSheet({ task, tasks, planned = tasks, places, setup, today, onMove, onSkip, onClose }: {
   task: FarmTask;
+  /** Jobs this person can move: the later sprays offered come from here. */
   tasks: FarmTask[];
+  /** Every planned spray for the crew, for the overview and the warnings. */
+  planned?: FarmTask[];
   places: Place[];
   setup: SpraySetup;
   today: string;
@@ -31,11 +34,11 @@ export function SpraySkipSheet({ task, tasks, places, setup, today, onMove, onSk
   const [unticked, setUnticked] = useState<string[]>([]);
   const [problem, setProblem] = useState('');
   const fromDate = taskDays(task)[0] ?? today;
-  const rows = useMemo(() => sprayRows(tasks, today, shiftDates([today], 27)[0], places), [tasks, today, places]);
+  const rows = useMemo(() => sprayRows(planned, today, shiftDates([today], 27)[0], places), [planned, today, places]);
   const later = useMemo(() => laterSprays(tasks, task, fromDate), [tasks, task, fromDate]);
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
   const shift = validDate ? daysBetween(fromDate, date) : 0;
-  const warnings = validDate ? moveWarnings(task, date, tasks, setup, places) : [];
+  const warnings = validDate ? moveWarnings(task, date, planned, setup, places) : [];
 
   const move = () => {
     if (!validDate || date < today) { setProblem('Pick today or a later day.'); return; }

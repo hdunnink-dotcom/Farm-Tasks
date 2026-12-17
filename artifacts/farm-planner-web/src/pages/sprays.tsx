@@ -4,6 +4,8 @@ import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { SprayListView } from '@/components/spray/spray-list';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
+import { useSprayPlan } from '@/hooks/use-spray-plan';
+import { withOwnJobs } from '@/lib/spray-plan';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 
@@ -15,7 +17,10 @@ export default function SpraysPage() {
   const scope = member && member.clerkId === activeIdentity ? member.clerkId : null;
   const offline = useOfflineFieldbook(true, scope);
   const places = usePlaces(Boolean(scope)).data ?? [];
-  const tasks = scope && offline.readyForScope ? offline.tasks : [];
+  const mine = scope && offline.readyForScope ? offline.tasks : [];
+  // The crew's sprays from the server, with this phone's copy of your own jobs; your own still show offline.
+  const crew = useSprayPlan(Boolean(scope)).data ?? [];
+  const tasks = withOwnJobs(crew, mine);
 
   return (
     <PlannerShell>

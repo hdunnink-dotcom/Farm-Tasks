@@ -713,6 +713,10 @@ export interface SpraySetup {
   blocks: SprayBlockInfo[];
 }
 
+export interface SprayPlan {
+  tasks: FarmTask[];
+}
+
 export interface SprayProductsInput {
   /** @maxItems 300 */
   products: SprayProduct[];

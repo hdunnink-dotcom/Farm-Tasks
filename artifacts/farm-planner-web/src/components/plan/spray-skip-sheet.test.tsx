@@ -67,6 +67,19 @@ describe('SpraySkipSheet', () => {
     expect(also.map((task: FarmTask) => task.id)).toEqual(['cu', 'b', 'c']);
   });
 
+  it('shows the other crew sprays and warns about them, but only moves jobs you can move', () => {
+    const onMove = vi.fn();
+    const others = [spray('eli', ['2026-12-21'], { mix: [copper], task: 'Copper by Eli' }), spray('eli2', ['2026-12-30'], { task: 'Seaweed by Eli' })];
+    render(<SpraySkipSheet task={job} tasks={[job]} planned={[...TASKS, ...others]} places={PLACES} setup={setup} today={TODAY} onMove={onMove} onSkip={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByTestId('overview-row-eli-2026-12-21')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Move to another day' }));
+    fireEvent.change(screen.getByLabelText('New day'), { target: { value: '2026-12-24' } });
+    expect(screen.getByTestId('move-warnings').textContent).toContain('Biology goes on 10 or more days after copper or sulphur.');
+    expect(screen.queryByTestId('later-sprays')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Move spray' }));
+    expect(onMove.mock.calls[0][2]).toEqual([]);
+  });
+
   it('will not move to a day before today', () => {
     const { onMove } = renderSheet();
     fireEvent.click(screen.getByRole('button', { name: 'Move to another day' }));

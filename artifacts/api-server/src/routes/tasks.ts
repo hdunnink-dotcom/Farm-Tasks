@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
+  ListSprayPlanResponse,
   CreateFarmTaskBody,
   CreateFarmTaskResponse,
   DeleteFarmTaskParams,
@@ -410,6 +411,22 @@ router.param("taskId", async (req, _res, next, value: string) => {
   } catch (error) {
     next(error);
   }
+});
+
+/**
+ * Every approved spray job, so the whole crew can read and print the spray
+ * list. Crew see who did a spray but not how long it took.
+ */
+router.get("/spray-plan", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  const sprays = (await listSheetTasks()).filter((task) => task.reviewStatus === "approved" && (task.mix?.length ?? 0) > 0);
+  const tasks = await withAttachments(sprays);
+  const shown = isMaster(member) ? tasks : tasks.map((task) => ({
+    ...task,
+    workedHours: task.workedHours.map((entry) => ({ memberId: entry.memberId, memberName: entry.memberName, date: entry.date, hours: 0 })),
+  }));
+  res.json(ListSprayPlanResponse.parse({ tasks: shown }));
 });
 
 router.get("/tasks", async (req, res): Promise<void> => {

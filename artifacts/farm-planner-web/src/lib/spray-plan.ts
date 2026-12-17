@@ -106,3 +106,10 @@ export function moveWarnings(task: FarmTask, newDate: string, tasks: FarmTask[],
       })));
   return warningsForMix({ items: task.mix ?? [], task, places, setup: { ...setup, recent: [...setup.recent, ...planned] }, date: newDate });
 }
+
+/** The crew's spray jobs with this phone's copy of your own jobs, which may hold changes not sent yet. */
+export function withOwnJobs(crew: FarmTask[], mine: FarmTask[]): FarmTask[] {
+  const own = new Map(mine.map((task) => [task.id, task]));
+  const ids = new Set(crew.map((task) => task.id));
+  return [...crew.map((task) => own.get(task.id) ?? task), ...mine.filter((task) => !ids.has(task.id))];
+}

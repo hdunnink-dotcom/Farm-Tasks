@@ -15,6 +15,7 @@ vi.mock('@/hooks/use-stock', () => ({
   useStock: () => ({ data: { items: [{ productId: 'p1', name: 'Blood and bone', unit: 'kg', onHand: 40, lowAt: 10, low: false }], flags: [] } }),
 }));
 vi.mock('@/hooks/use-spray-setup', () => ({ useSpraySetup: () => ({ data: undefined }) }));
+vi.mock('@/hooks/use-spray-plan', () => ({ useSprayPlan: () => ({ data: undefined }) }));
 vi.mock('@/hooks/use-places', () => ({ usePlaces: () => ({ data: [] }) }));
 vi.mock('@/hooks/use-toast', () => ({ toast: vi.fn() }));
 import { toast } from '@/hooks/use-toast';

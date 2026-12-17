@@ -101,6 +101,7 @@ export * from './savedMixSaved';
 export * from './skippedTaskList';
 export * from './sprayBlockInfo';
 export * from './sprayImportResult';
+export * from './sprayPlan';
 export * from './sprayProduct';
 export * from './sprayProductsInput';
 export * from './sprayProductUnit';

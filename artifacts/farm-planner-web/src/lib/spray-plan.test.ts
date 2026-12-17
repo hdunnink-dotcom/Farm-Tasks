@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FarmTask, Place } from '@workspace/api-client-react';
 import { testJob } from '@/components/plan/plan-test-data';
 import { TEST_SETUP, testLine } from '@/components/spray/spray-test-data';
-import { daysBetween, isSprayJob, laterSprays, moveWarnings, shiftDates, sprayRows } from './spray-plan';
+import { daysBetween, isSprayJob, withOwnJobs, laterSprays, moveWarnings, shiftDates, sprayRows } from './spray-plan';
 
 const place = (id: string, name: string) => ({ id, group: 'Orchard', subgroup: '', name, geometry: null, latitude: null, longitude: null, hidden: false }) as unknown as Place;
 const PLACES = [place('pl1', 'Top rows'), place('pl2', 'Bottom rows')];
@@ -94,5 +94,15 @@ describe('moveWarnings', () => {
     const warnings = moveWarnings(bio, '2026-12-25', tasks, setup, PLACES);
     expect(warnings.map((warning) => warning.ruleId)).toContain('biology-after-copper');
     expect(moveWarnings(bio, '2027-01-05', tasks, setup, PLACES).map((warning) => warning.ruleId)).not.toContain('biology-after-copper');
+  });
+});
+
+describe('withOwnJobs', () => {
+  it('uses the phone copy of your own jobs over the crew list', () => {
+    const crew = [spray('a', ['2026-12-18']), spray('b', ['2026-12-19'])];
+    const mine = [spray('a', ['2026-12-21']), spray('new', ['2026-12-22']), testJob('mow', { scheduledDates: ['2026-12-22'] })];
+    expect(withOwnJobs(crew, mine).map((task) => [task.id, task.scheduledDates[0]])).toEqual([
+      ['a', '2026-12-21'], ['b', '2026-12-19'], ['new', '2026-12-22'], ['mow', '2026-12-22'],
+    ]);
   });
 });
