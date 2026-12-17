@@ -6,6 +6,7 @@ import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
+import { useSpraySetup } from '@/hooks/use-spray-setup';
 import { SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, useSkippedJobs, useUnseenMoves, useWaitingJobs } from '@/hooks/use-moves';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
@@ -100,6 +101,7 @@ export default function NeedsYouPage() {
   const skipped = useSkippedJobs(isHarnold);
   const workers = useWorkers(isHarnold).data ?? [];
   const places = usePlaces(isHarnold).data ?? [];
+  const sprayProducts = useSpraySetup(isHarnold).data?.products;
   const queryClient = useQueryClient();
   const [changing, setChanging] = useState<FarmTask | undefined>();
 
@@ -142,6 +144,7 @@ export default function NeedsYouPage() {
           workers={workers}
           canAssign
           places={places}
+          sprayProducts={sprayProducts}
         />
       )}
     </PlannerShell>

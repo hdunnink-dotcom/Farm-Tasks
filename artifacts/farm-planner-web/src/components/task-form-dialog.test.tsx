@@ -438,6 +438,20 @@ describe('TaskFormDialog planning fields and places', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ doBy: '2026-12-22', estimatedHours: 1.5, fixedDate: true, weatherNeed: 'evening' }), []);
   });
 
+  it('lets Harnold set the spray mix, and keeps it from workers', () => {
+    const onSave = vi.fn();
+    const { unmount } = render(<TaskFormDialog open onClose={vi.fn()} onSave={vi.fn()} initialDraft={{ task: 'Olive foliar' }} />);
+    expect(screen.queryByTestId('mix-editor')).toBeNull();
+    unmount();
+    render(<TaskFormDialog open canAssign onClose={vi.fn()} onSave={onSave} initialDraft={{ task: 'Olive foliar' }}
+      sprayProducts={[{ id: 'p1', name: 'Sea tonic', unit: 'L', tags: ['seaweed'], approved: true, approvalNote: '', copperFraction: null, hidden: false }]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
+    fireEvent.change(screen.getByLabelText('Product 1'), { target: { value: 'Sea tonic' } });
+    fireEvent.change(screen.getByLabelText('Amount 1 per 100 L'), { target: { value: '2' } });
+    fireEvent.click(screen.getByTestId('button-save-task'));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ mix: [expect.objectContaining({ productId: 'p1', name: 'Sea tonic', amount: 2, unit: 'L' })] }), []);
+  });
+
   it('clears the hours when Harnold empties the box', () => {
     const onSave = vi.fn();
     render(<TaskFormDialog open canAssign onClose={vi.fn()} onSave={onSave} initialDraft={{ task: 'Olive foliar', estimatedHours: 2 }} />);

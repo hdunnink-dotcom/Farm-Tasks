@@ -138,4 +138,20 @@ describe('Farm Defaults ordering', () => {
       },
     });
   });
+
+  it('gives Harnold a link to the spray stock and rules', async () => {
+    vi.spyOn(global, 'fetch').mockImplementation(async (input) => ({
+      ok: true,
+      json: async () => String(input).includes('/api/me') ? { isManager: true, role: 'master' } : [],
+    } as Response));
+    render(<SettingsPage />);
+    const link = await screen.findByRole('link', { name: /Spray stock and rules/ });
+    expect(link.getAttribute('href')).toBe('/spray-setup');
+  });
+
+  it('keeps the spray setup link from other managers', async () => {
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByTestId('panel-farm-settings')).toBeTruthy());
+    expect(screen.queryByRole('link', { name: /Spray stock and rules/ })).toBeNull();
+  });
 });
