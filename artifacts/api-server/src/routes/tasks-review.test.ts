@@ -159,6 +159,15 @@ describe("worker task visibility and review access", () => {
     });
   });
 
+  it("does not let a worker put a spray mix or saved mix link on a job they submit", async () => {
+    state.requireMember.mockResolvedValue({ clerkId: "jason", displayName: "Jason", role: "worker", status: "active" });
+    state.createTask.mockImplementation(async (input: Record<string, unknown>) => ({ ...task("new-jason", "jason", "pending", "Spray"), ...input }));
+    await request("POST", "/tasks", { task: "Spray", mixId: "olive-foliar", mix: [{ id: "m1", productId: "", name: "Seaweed", amount: 1, unit: "L" }] });
+    const input = state.createTask.mock.calls[0][0];
+    expect(input).not.toHaveProperty("mixId");
+    expect(input).not.toHaveProperty("mix");
+  });
+
   it("lets workers submit tasks and only see their own pending or rejected submissions", async () => {
     const submitted = task("submitted-jason", "jason", "pending", "Submit a new repair");
     state.requireMember.mockResolvedValue({

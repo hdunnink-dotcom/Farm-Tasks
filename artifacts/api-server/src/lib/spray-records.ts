@@ -94,17 +94,27 @@ export type StoredProduct = {
   copperFraction: number | null; hidden: boolean; source: string; rates?: SprayRate[];
 };
 
-/** Same product: equal names, or one name holds the other (case ignored). */
-function sameProduct(a: string, b: string): boolean {
-  const x = a.trim().toLowerCase();
-  const y = b.trim().toLowerCase();
-  return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x));
+const words = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/** True when all of the short name's words appear in a row in the long name. */
+function holdsWords(long: string[], short: string[]): boolean {
+  if (!short.length || short.join("").length < 4) return false;
+  return long.some((_, start) => short.every((word, at) => long[start + at] === word));
+}
+
+/** The Inputs row for a product: the same name, else the longest row name that shares whole words with it. */
+function inputsRowFor(rows: string[][], name: string): string[] | undefined {
+  const target = words(name);
+  const named = rows.map((row) => ({ row, words: words(String(row[0] ?? "")) })).filter((item) => item.words.length);
+  const exact = named.find((item) => item.words.join(" ") === target.join(" "));
+  if (exact) return exact.row;
+  return named.filter((item) => holdsWords(item.words, target) || holdsWords(target, item.words))
+    .sort((a, b) => b.words.join(" ").length - a.words.join(" ").length)[0]?.row;
 }
 
 /** The farm's rates per 100 L from the Inputs tab (Product in A, Rate in use in E). */
 export function ratesFromInputs(rows: string[][], products: StoredProduct[]): StoredProduct[] {
   return products.map((product) => {
-    const row = rows.find((cells) => sameProduct(String(cells[0] ?? ""), product.name));
+    const row = inputsRowFor(rows, product.name);
     if (!row) return product;
     return { ...product, rates: parseRates(String(row[4] ?? "")) };
   });

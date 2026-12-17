@@ -450,7 +450,10 @@ router.post("/tasks", async (req, res): Promise<void> => {
         return;
       }
     }
-    const sheetInput = normalizeSheetTaskInput(body.data);
+    const normalized = normalizeSheetTaskInput(body.data);
+    // The spray mix and its saved mix link are Harnold's to set.
+    const { mix: _mix, mixId: _mixId, ...workerInput } = normalized;
+    const sheetInput = ownerCreated ? normalized : workerInput;
     if (sheetInput.scheduledDates && sheetInput.scheduledDates.length > 1 && sheetInput.recurrence && sheetInput.recurrence !== "none") {
       res.status(400).json({ error: "Recurring tasks cannot use linked scheduled dates." });
       return;

@@ -167,6 +167,10 @@ export function defaultSprayRules(): SprayRule[] {
   ];
 }
 
+/** Limits from the API: label length and rates per product. */
+const MAX_RATE_LABEL = 120;
+const MAX_RATES = 12;
+
 /** Rates per 100 L from the Inputs tab "Rate in use" text. Per ha, per tree and label rates give none. */
 export function parseRates(text: string): SprayRate[] {
   const whole = text.trim();
@@ -176,7 +180,13 @@ export function parseRates(text: string): SprayRate[] {
   for (const raw of whole.split(";")) {
     const segment = raw.trim();
     if (!segment || /\/\s*(ha|m2|tree)|per\s+\d*\s*(ha|tree|trees|m2)\b|per\s+\d+\s+\w+\s+trees/i.test(segment)) continue;
-    const found = segment.match(/(\d+(?:\.\d+)?)(?:\s*to\s*(\d+(?:\.\d+)?))?\s*(mL|ml|kg|g|L)\b(?:\s*(?:\/|per)\s*(\d+)\s*L\b)?/);
+    // The first amount that is not a "per 100 L" heading and not a per litre rate.
+    const found = [...segment.matchAll(/(\d+(?:\.\d+)?)(?:\s*to\s*(\d+(?:\.\d+)?))?\s*(mL|ml|kg|g|L)\b(?:\s*(?:\/|per)\s*(\d+)\s*L\b)?/g)].find((match) => {
+      const before = segment.slice(0, match.index);
+      const after = segment.slice((match.index ?? 0) + match[0].length);
+      if (match[3] === "L" && /(per|\/)\s*$/i.test(before)) return false;
+      return Boolean(match[4]) || !/^\s*(\/|per)\s*L\b/i.test(after);
+    });
     if (!found) continue;
     const volume = found[4] ? Number(found[4]) : per100Text ? 100 : 0;
     if (!volume) continue;
@@ -184,9 +194,11 @@ export function parseRates(text: string): SprayRate[] {
     const unit = unitWord as SprayUnit;
     const first = Number(found[1]);
     const shown = `${found[1]}${found[2] ? ` to ${found[2]}` : ""} ${unit}`;
-    let label = segment.replace(found[0], found[2] ? shown : "").replace(/\s*per\s*100\s*L\b/i, "").replace(/\s+/g, " ").trim();
+    let label = segment.replace(found[0], found[2] ? shown : "").replace(/\s*per\s*100\s*L\b/i, "").replace(/\s+/g, " ")
+      .replace(/^[\s:;,.-]+|[\s:;,-]+$/g, "").trim();
     if (volume !== 100) label = `${label} (${shown} in ${volume} L)`.trim();
-    rates.push({ label, amount: tidy((first * 100) / volume), unit });
+    rates.push({ label: label.slice(0, MAX_RATE_LABEL).trim(), amount: tidy((first * 100) / volume), unit });
+    if (rates.length === MAX_RATES) break;
   }
   return rates;
 }

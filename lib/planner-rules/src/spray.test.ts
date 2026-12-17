@@ -242,3 +242,18 @@ describe("rates from the Inputs tab", () => {
     expect(pickRate([], ["Apple block"])).toBeNull();
   });
 });
+
+describe("parseRates limits and odd text", () => {
+  it("keeps labels to 120 characters and at most 12 rates", () => {
+    const long = parseRates(`2 L/100 L ${"word ".repeat(40)}`);
+    expect(long[0].label.length).toBeLessThanOrEqual(120);
+    const many = parseRates(Array.from({ length: 15 }, (_, i) => `${i + 1} g/100 L`).join("; "));
+    expect(many).toHaveLength(12);
+  });
+
+  it("does not take a per 100 L heading or a per litre rate as the amount", () => {
+    expect(parseRates("Per 100 L: 2 L")).toEqual([{ label: "", amount: 2, unit: "L" }]);
+    expect(parseRates("2 g/L; 200 g/100 L")).toEqual([{ label: "", amount: 200, unit: "g" }]);
+  });
+});
+

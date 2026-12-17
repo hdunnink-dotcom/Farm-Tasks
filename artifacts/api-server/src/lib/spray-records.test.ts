@@ -120,6 +120,13 @@ describe("sheet rows from crew text", () => {
 describe("ratesFromInputs", () => {
   const product = (name: string) => ({ id: name, name, unit: "L" as const, tags: [], approved: true, approvalNote: "", copperFraction: null, hidden: false, source: "register" });
 
+  it("picks the closest name: whole words, longest row, never part of a word", () => {
+    const rows = [["Lime", "", "", "", "1 kg/100 L"], ["Grochem Lime Sulphur", "", "", "", "7 L/100 L"], ["Soil conditioner", "", "", "", "5 L/100 L"]];
+    const [limeSulphur, oil] = ratesFromInputs(rows, [product("Lime sulphur"), product("Oil")]);
+    expect(limeSulphur.rates).toEqual([{ label: "", amount: 7, unit: "L" }]);
+    expect(oil.rates).toBeUndefined();
+  });
+
   it("matches names either way round and leaves unmatched products alone", () => {
     const rows = [["Microthiol", "", "", "", "300 g/100 L"], ["Omnia K-humate S100", "", "", "", "Label rate"]];
     const [microthiol, humate, fish] = ratesFromInputs(rows, [product("Microthiol Disperss"), product("Omnia K-humate S100"), product("Fish")]);
