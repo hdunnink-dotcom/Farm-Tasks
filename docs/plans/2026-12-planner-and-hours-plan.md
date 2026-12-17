@@ -142,13 +142,16 @@ Decided (17 Dec):
   - Never mix biology with copper or sulphur. Biology goes on 10 or more days after copper or lime sulphur.
   - No oil within 14 days of lime sulphur.
   - No lime sulphur on apples. No sulphur of any kind on the stonefruit block (apricots).
-  - Borozinc goes in the tank first.
+  - Borozinc goes in last, slowly, then top up and spray straight away (farm Rules tab, checked against the label 26 Oct 2026).
+  - QualiCal Pro goes in the tank alone.
+  - Zinc sulphate never with copper.
   - Ulexite is on hold on the orchard until the January leaf tests.
   - Metal sulphates go on with fish and seaweed.
   - A product with no BioGro approval recorded shows "Check BioGro approval before use".
 - Recent sprays: the timing rules look at spray jobs marked done in the app for the same block.
 - BioGro: at Done, the total of each product (amount per tank times tanks) and the blocks fill the Record input form. The worker confirms the quantities. Then it goes to the weekly BioGro check, the BioGro diary tab and the Copper load tab, as decided above.
-- To decide: whether a warning stops the worker, or lets them carry on once they tick "Checked with Harnold".
+- Decided: a warning does not stop the worker. They carry on once they tick "Checked with Harnold", and Harnold sees it in the BioGro check.
+- Build plan: `docs/plans/2026-12-17-spray-mix-biogro.md`.
 
 ## Phase 2: the bot as the main way to add jobs
 
