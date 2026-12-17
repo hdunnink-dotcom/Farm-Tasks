@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useStock } from './use-stock';
 import { listPendingFarmTasks, listSkippedFarmTasks, listSprayRecords, listTaskMoves } from '@workspace/api-client-react';
 
 export const UNSEEN_MOVES_QUERY_KEY = ['task-moves', 'unseen'] as const;
@@ -26,11 +27,13 @@ export function useWaitingSprayRecords(enabled: boolean) {
   return useQuery({ queryKey: WAITING_RECORDS_QUERY_KEY, queryFn: () => listSprayRecords({ status: 'waiting' }), enabled, refetchInterval: 120_000 });
 }
 
-/** The number on the Needs you badge: unseen moves, waiting jobs, skipped jobs and BioGro records to check. */
+/** The number on the Needs you badge: unseen moves, waiting jobs, skipped jobs, BioGro records to check and products to order. */
 export function useNeedsYouCount(enabled: boolean): number {
   const moves = useUnseenMoves(enabled);
   const waiting = useWaitingJobs(enabled);
   const skipped = useSkippedJobs(enabled);
   const records = useWaitingSprayRecords(enabled);
-  return (moves.data?.unseenCount ?? 0) + (waiting.data?.pendingCount ?? 0) + (skipped.data?.uncheckedCount ?? 0) + (records.data?.records.length ?? 0);
+  const stock = useStock(enabled);
+  const toOrder = stock.data?.flags.filter((flag) => flag.status === 'needed').length ?? 0;
+  return (moves.data?.unseenCount ?? 0) + (waiting.data?.pendingCount ?? 0) + (skipped.data?.uncheckedCount ?? 0) + (records.data?.records.length ?? 0) + toOrder;
 }

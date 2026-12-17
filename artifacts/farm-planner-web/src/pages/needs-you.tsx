@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { useAuth } from '@clerk/react';
+import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { approveFarmTask, markSkipChecked, markSprayRecordNotApplied, markTaskMoveSeen, rejectFarmTask, sendSprayRecord, undoTaskMove, updateFarmTask, type FarmTask, type SprayBlockInfo, type SprayRecord, type SprayRecordSendInput, type TaskMove } from '@workspace/api-client-react';
+import { approveFarmTask, markSkipChecked, markSprayRecordNotApplied, markTaskMoveSeen, rejectFarmTask, sendSprayRecord, undoTaskMove, updateFarmTask, type FarmTask, type SprayBlockInfo, type SprayRecord, type SprayRecordSendInput, type StockFlag, type TaskMove, closeStockFlag, markStockOrdered } from '@workspace/api-client-react';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { BiogroCheck } from '@/components/spray/biogro-check';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { SPRAY_SETUP_QUERY_KEY, useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
+import { STOCK_QUERY_KEY, useStock } from '@/hooks/use-stock';
 import { SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, WAITING_RECORDS_QUERY_KEY, useSkippedJobs, useUnseenMoves, useWaitingJobs, useWaitingSprayRecords } from '@/hooks/use-moves';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
@@ -34,9 +36,12 @@ function MoveRow({ move, onSeen, onUndo }: { move: TaskMove; onSeen: (move: Task
 }
 
 /** Crew moves to check and crew jobs waiting for Harnold. */
-export function NeedsYouView({ moves, waiting, skipped = [], records = [], blocksInfo = [], onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied }: {
+export function NeedsYouView({ moves, waiting, skipped = [], records = [], blocksInfo = [], toOrder = [], onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied }: {
   moves: TaskMove[];
   records?: SprayRecord[];
+  toOrder?: StockFlag[];
+  onOrdered?: (flag: StockFlag) => void;
+  onNotNeeded?: (flag: StockFlag) => void;
   blocksInfo?: SprayBlockInfo[];
   onSendRecord?: (record: SprayRecord, input: SprayRecordSendInput) => Promise<unknown>;
   onNotApplied?: (record: SprayRecord) => Promise<unknown>;
@@ -50,7 +55,7 @@ export function NeedsYouView({ moves, waiting, skipped = [], records = [], block
   onChange: (task: FarmTask) => void;
   onReject: (task: FarmTask) => void;
 }) {
-  if (!moves.length && !waiting.length && !skipped.length && !records.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
+  if (!moves.length && !waiting.length && !skipped.length && !records.length && !toOrder.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
   return (
     <div className="space-y-6">
       {moves.length > 0 && (
@@ -93,6 +98,26 @@ export function NeedsYouView({ moves, waiting, skipped = [], records = [], block
           </ul>
         </section>
       )}
+      {toOrder.length > 0 && (
+        <section>
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <h2 className="detail-label">To order</h2>
+            <Link href="/stock" className="text-sm font-semibold text-[hsl(var(--primary))] underline-offset-2 hover:underline">Open stock</Link>
+          </div>
+          <ul className="space-y-2">
+            {toOrder.map((flag) => (
+              <li key={flag.id} data-testid={`needs-order-${flag.id}`} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
+                <p className="font-semibold">{flag.productName}</p>
+                <p className="text-sm">{flag.source === 'count' ? 'The count is low' : `Running low, from ${flag.raisedByName}`}{flag.note ? `: ${flag.note}` : ''}</p>
+                <div className="mt-2 flex gap-2">
+                  <button type="button" className={`${buttonClass} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`} onClick={() => onOrdered?.(flag)}>Ordered</button>
+                  <button type="button" className={buttonClass} onClick={() => onNotNeeded?.(flag)}>Not needed</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {skipped.length > 0 && (
         <section>
           <h2 className="detail-label mb-2">Skipped by the crew</h2>
@@ -127,6 +152,7 @@ export default function NeedsYouPage() {
   const sprayProducts = spraySetup?.products;
   const savedMixes = useSavedMixes(isHarnold).data;
   const records = useWaitingSprayRecords(isHarnold);
+  const stock = useStock(isHarnold);
   const queryClient = useQueryClient();
   const [changing, setChanging] = useState<FarmTask | undefined>();
 
@@ -150,6 +176,7 @@ export default function NeedsYouPage() {
     toast({ title: 'Marked not applied.' });
     refreshRecords();
   };
+  const refreshStock = () => { void queryClient.invalidateQueries({ queryKey: STOCK_QUERY_KEY }); };
   const failed = (fallback: string) => (cause: unknown) => toast({ title: serverMessage(cause, fallback), variant: 'destructive' });
 
   return (
@@ -165,6 +192,9 @@ export default function NeedsYouPage() {
             onApprove={(task) => { approveFarmTask(task.id).then(() => { toast({ title: 'Approved.' }); refresh(); }, failed('Could not approve that job.')); }}
             skipped={skipped.data?.tasks ?? []}
             records={records.data?.records ?? []}
+            toOrder={stock.data?.flags.filter((flag) => flag.status === 'needed') ?? []}
+            onOrdered={(flag) => { markStockOrdered(flag.id).then(() => { toast({ title: `${flag.productName} marked ordered.` }); refreshStock(); }, failed('Could not change the To order list.')); }}
+            onNotNeeded={(flag) => { closeStockFlag(flag.id).then(refreshStock, failed('Could not change the To order list.')); }}
             blocksInfo={spraySetup?.blocks ?? []}
             onSendRecord={sendRecord}
             onNotApplied={notApplied}

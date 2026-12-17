@@ -85,4 +85,20 @@ describe('NeedsYouView', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Send to BioGro diary' }));
     await waitFor(() => expect(onSendRecord).toHaveBeenCalledWith(record, expect.objectContaining({ target: 'Black spot' })));
   });
+
+  it('lists products to order with Ordered, Not needed and a link to stock', () => {
+    const flag = { id: 'f1', productId: 'p3', productName: 'Copper powder', status: 'needed' as const, note: 'Last bag', raisedByName: 'Kit', source: 'crew' as const, createdAt: '2026-12-16T21:00:00.000Z', orderedAt: null };
+    const onOrdered = vi.fn();
+    const onNotNeeded = vi.fn();
+    renderView({ moves: [], waiting: [], skipped: [], toOrder: [flag], onOrdered, onNotNeeded });
+    const row = screen.getByTestId('needs-order-f1');
+    expect(row.textContent).toContain('Copper powder');
+    expect(row.textContent).toContain('Kit');
+    expect(row.textContent).toContain('Last bag');
+    fireEvent.click(within(row).getByRole('button', { name: 'Ordered' }));
+    expect(onOrdered).toHaveBeenCalledWith(flag);
+    fireEvent.click(within(row).getByRole('button', { name: 'Not needed' }));
+    expect(onNotNeeded).toHaveBeenCalledWith(flag);
+    expect(screen.getByRole('link', { name: 'Open stock' }).getAttribute('href')).toBe('/stock');
+  });
 });

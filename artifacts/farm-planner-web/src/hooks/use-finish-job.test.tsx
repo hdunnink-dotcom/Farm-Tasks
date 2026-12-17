@@ -7,10 +7,17 @@ import { pendingHours } from '@/lib/hours-outbox';
 import { pendingSprayRecords } from '@/lib/spray-outbox';
 import { readSprayProgress, saveSprayProgress } from '@/lib/spray-progress';
 
-vi.mock('@workspace/api-client-react', () => ({ setMyTaskHours: vi.fn(async () => ({})), saveSprayRecord: vi.fn(async () => ({})) }));
+const stockApi = vi.hoisted(() => ({ post: vi.fn(async (_input: unknown) => ({})) }));
+vi.mock('@workspace/api-client-react', () => ({ setMyTaskHours: vi.fn(async () => ({})), saveSprayRecord: vi.fn(async () => ({})), useStock: stockApi.post }));
+vi.mock('@tanstack/react-query', async (original) => ({ ...(await original<object>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock('@/hooks/use-stock', () => ({
+  STOCK_QUERY_KEY: ['/api/stock'],
+  useStock: () => ({ data: { items: [{ productId: 'p1', name: 'Blood and bone', unit: 'kg', onHand: 40, lowAt: 10, low: false }], flags: [] } }),
+}));
 vi.mock('@/hooks/use-spray-setup', () => ({ useSpraySetup: () => ({ data: undefined }) }));
 vi.mock('@/hooks/use-places', () => ({ usePlaces: () => ({ data: [] }) }));
 vi.mock('@/hooks/use-toast', () => ({ toast: vi.fn() }));
+import { toast } from '@/hooks/use-toast';
 
 import { useFinishJob } from './use-finish-job';
 
@@ -37,6 +44,38 @@ describe('useFinishJob', () => {
     expect(pendingHours('me')).toEqual([expect.objectContaining({ taskId: 'a', date: '2026-12-17', hours: 1.5 })]);
     expect(startOf('a')).toBeNull();
     expect(onFinished).toHaveBeenCalledWith(job);
+  });
+
+  it('takes the stock used off when the job is done', async () => {
+    const saveTask = vi.fn(async (task: FarmTask) => task);
+    render(<Harness saveTask={saveTask} />);
+    act(() => api.done(job));
+    fireEvent.click(screen.getByRole('button', { name: 'Add stock used' }));
+    fireEvent.change(screen.getByLabelText('Amount used 1'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(stockApi.post).toHaveBeenCalledWith({ taskId: 'a', items: [{ productId: 'p1', amount: 20, unit: 'kg' }] }));
+    expect(saveTask).toHaveBeenCalled();
+  });
+
+  it('still finishes the job when the stock used can not be saved', async () => {
+    stockApi.post.mockRejectedValueOnce(new Error('offline'));
+    const saveTask = vi.fn(async (task: FarmTask) => task);
+    render(<Harness saveTask={saveTask} />);
+    act(() => api.done(job));
+    fireEvent.click(screen.getByRole('button', { name: 'Add stock used' }));
+    fireEvent.change(screen.getByLabelText('Amount used 1'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: 'Could not save the stock used. Tell Harnold.' }));
+    expect(saveTask).toHaveBeenCalledWith(job, { task: 'Fix the trough', done: true });
+  });
+
+  it('sends no stock when none was added', async () => {
+    stockApi.post.mockClear();
+    render(<Harness saveTask={vi.fn(async (task: FarmTask) => task)} />);
+    act(() => api.done(job));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).toBeNull());
+    expect(stockApi.post).not.toHaveBeenCalled();
   });
 
   it('skips a job with a reason', async () => {
