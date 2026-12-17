@@ -23,6 +23,9 @@ export function MixPanel({ task, setup, places, today }: { task: FarmTask; setup
 
   const toggle = (id: string, on: boolean) => update({ ...progress, ticked: on ? [...progress.ticked, id] : progress.ticked.filter((tickedId) => tickedId !== id) });
   const setTank = (litres: number) => { if (Number.isFinite(litres) && litres > 0 && litres <= 2000) update({ ...progress, tankLitres: litres }); };
+  // What is typed in the box, so it can be cleared and typed again.
+  const [tankText, setTankText] = useState(String(progress.tankLitres));
+  const chooseTank = (litres: number) => { setTankText(String(litres)); setTank(litres); };
 
   return (
     <section data-testid="mix-panel" className="space-y-3 rounded-2xl border border-[hsl(var(--border))] p-4">
@@ -32,12 +35,12 @@ export function MixPanel({ task, setup, places, today }: { task: FarmTask; setup
       </div>
       <div role="group" aria-label="Tank size" className="flex flex-wrap items-center gap-2">
         {TANK_SIZES.map((size) => (
-          <button key={size} type="button" aria-pressed={progress.tankLitres === size} onClick={() => setTank(size)}
+          <button key={size} type="button" aria-pressed={progress.tankLitres === size} onClick={() => chooseTank(size)}
             className={`${button} ${progress.tankLitres === size ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] hover:bg-[hsl(var(--primary))]' : ''}`}>{size} L</button>
         ))}
         <label className="inline-flex items-center gap-1 text-sm">
-          <input type="number" inputMode="decimal" min={1} max={2000} aria-label="Tank size in litres" value={progress.tankLitres}
-            onChange={(event) => setTank(Number(event.target.value))} className="min-h-11 w-20 rounded-xl border border-[hsl(var(--border))] bg-transparent px-2" /> L
+          <input type="number" inputMode="decimal" min={1} max={2000} aria-label="Tank size in litres" value={tankText}
+            onChange={(event) => { setTankText(event.target.value); setTank(Number(event.target.value)); }} onBlur={() => setTankText(String(progress.tankLitres))} className="min-h-11 w-20 rounded-xl border border-[hsl(var(--border))] bg-transparent px-2" /> L
         </label>
       </div>
       <ol className="space-y-1">

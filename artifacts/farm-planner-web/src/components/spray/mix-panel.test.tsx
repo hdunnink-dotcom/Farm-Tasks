@@ -37,6 +37,18 @@ describe('MixPanel', () => {
     expect(amount('m2')).toBe('22.5 g');
   });
 
+  it('lets the tank box be cleared and typed again', () => {
+    show();
+    const box = screen.getByLabelText('Tank size in litres') as HTMLInputElement;
+    fireEvent.change(box, { target: { value: '' } });
+    expect(box.value).toBe('');
+    fireEvent.change(box, { target: { value: '25' } });
+    expect(box.value).toBe('25');
+    expect(amount('m2')).toBe('22.5 g');
+    fireEvent.click(screen.getByRole('button', { name: '40 L' }));
+    expect(box.value).toBe('40');
+  });
+
   it('counts tanks and clears the ticks for the next one', () => {
     show();
     expect(screen.getByTestId('mix-tank').textContent).toBe('Tank 1');

@@ -38,7 +38,16 @@ export async function appendDiaryRows(rows: string[][]): Promise<void> {
  * Copper lines go into the first empty rows of the table, where the sheet
  * already has its formulas. Each row is A to G, then the source note in J.
  */
-export async function writeCopperRows(rows: string[][]): Promise<void> {
+export function writeCopperRows(rows: string[][]): Promise<void> {
+  // One at a time: two sends at once would otherwise pick the same empty rows.
+  const next = copperQueue.then(() => writeCopperRowsNow(rows));
+  copperQueue = next.catch(() => undefined);
+  return next;
+}
+
+let copperQueue: Promise<unknown> = Promise.resolve();
+
+async function writeCopperRowsNow(rows: string[][]): Promise<void> {
   if (!rows.length) return;
   const body = await sheets(`/values/${range(`'${COPPER}'!A${COPPER_FIRST_ROW}:A1000`)}`) as { values?: string[][] };
   const start = COPPER_FIRST_ROW + firstEmptyRun(body.values ?? [], rows.length);

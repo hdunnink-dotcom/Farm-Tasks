@@ -126,6 +126,9 @@ router.get("/spray/records", async (req, res): Promise<void> => {
   }
 });
 
+/** A record another send has claimed and not finished. */
+const BEING_SENT = "This record is being sent. Wait a minute and try again.";
+
 router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member || !harnoldOnly(member, res, "send records to the BioGro diary")) return;
@@ -138,7 +141,7 @@ router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => 
       const current = await store.findRecord(recordId);
       if (!current) { res.status(404).json({ error: "Record not found." }); return; }
       if (current.status === "sent") { res.json(SendSprayRecordResponse.parse(current)); return; }
-      res.status(409).json({ error: "This record is marked not applied." });
+      res.status(409).json({ error: current.status === "waiting" ? BEING_SENT : "This record is marked not applied." });
       return;
     }
     const ready = { ...claimed, ...body.data, weather: body.data.weather.trim(), target: body.data.target.trim(), justification: body.data.justification.trim() };
@@ -151,13 +154,17 @@ router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => 
     const sent = await store.finishSending(recordId, {
       status: "sent", sentByName: member.displayName, target: ready.target, justification: ready.justification, weather: ready.weather, blocks: ready.blocks,
     });
-    await store.saveBlocks(ready.blocks.filter((block) => block.placeId).map((block) => ({ placeId: block.placeId, crop: block.crop, areaHa: block.areaHa })));
     try {
       await sheet.writeCopperRows(copperRowsFor(ready));
     } catch (error) {
       req.log.error({ err: error }, "Could not write the copper load");
       res.status(502).json({ error: "The diary line is in, but the copper load line could not be written. Add it on the copper load tab by hand." });
       return;
+    } finally {
+      // Crop and area for next time; the record is sent whether or not this works.
+      await Promise.resolve()
+        .then(() => store.saveBlocks(ready.blocks.filter((block) => block.placeId).map((block) => ({ placeId: block.placeId, crop: block.crop, areaHa: block.areaHa }))))
+        .catch((error: unknown) => req.log.error({ err: error }, "Could not remember the block details"));
     }
     res.json(SendSprayRecordResponse.parse(sent));
   } catch (error) {
@@ -171,7 +178,12 @@ router.post("/spray/records/:recordId/not-applied", async (req, res): Promise<vo
   if (!member || !harnoldOnly(member, res, "change BioGro records")) return;
   try {
     const record = await store.markNotApplied(req.params.recordId);
-    if (!record) { res.status(409).json({ error: "This record has already gone to the diary." }); return; }
+    if (!record) {
+      const current = await store.findRecord(req.params.recordId);
+      if (!current) { res.status(404).json({ error: "Record not found." }); return; }
+      res.status(409).json({ error: current.status === "waiting" ? BEING_SENT : "This record has already gone to the diary." });
+      return;
+    }
     res.json(MarkSprayRecordNotAppliedResponse.parse(record));
   } catch (error) {
     req.log.error({ err: error }, "Could not change the BioGro record");

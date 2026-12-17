@@ -187,6 +187,28 @@ describe("Harnold's BioGro check", () => {
     expect(state.sheet.writeCopperRows).not.toHaveBeenCalled();
   });
 
+  it("says a record is still being sent, not that it is not applied", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.claimForSending.mockResolvedValue(null);
+    state.store.findRecord.mockResolvedValue({ ...stored, status: "waiting" });
+    const response = await request("POST", "/spray/records/r1/send", send);
+    expect(response.status).toBe(409);
+    expect(response.body.error).toBe("This record is being sent. Wait a minute and try again.");
+    state.store.markNotApplied.mockResolvedValue(null);
+    const marked = await request("POST", "/spray/records/r1/not-applied");
+    expect(marked.status).toBe(409);
+    expect(marked.body.error).toBe("This record is being sent. Wait a minute and try again.");
+  });
+
+  it("still writes the copper line when remembering the blocks fails", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.claimForSending.mockResolvedValue(stored);
+    state.store.saveBlocks.mockRejectedValueOnce(new Error("DB blip"));
+    const response = await request("POST", "/spray/records/r1/send", send);
+    expect(response.status).toBe(200);
+    expect(state.sheet.writeCopperRows).toHaveBeenCalled();
+  });
+
   it("lists waiting records and marks one not applied", async () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     const list = await request("GET", "/spray/records?status=waiting");

@@ -30,6 +30,13 @@ const tidy = (value: number) => String(Number(value.toPrecision(4)));
 const unitOf = (unit: string) => unit as SprayUnit;
 
 /** BioGro diary lines, one per block, in the diary's 18 columns. */
+/** Crew text that starts like a formula (= + - @) goes in as plain text. */
+export function sheetText(value: string): string {
+  return /^[=+\-@]/.test(value) ? `'${value}` : value;
+}
+
+const safeRows = (rows: string[][]): string[][] => rows.map((row) => row.map(sheetText));
+
 export function diaryRowsFor(record: SprayRecordLike): string[][] {
   const names = record.products.map((product) => product.name).join(" + ");
   const batches = record.products.filter((product) => product.batch.trim()).map((product) => `${product.name}: ${product.batch.trim()}`).join("; ");
@@ -37,14 +44,14 @@ export function diaryRowsFor(record: SprayRecordLike): string[][] {
   const warned = record.warnings.length
     ? ` Warnings: ${record.warnings.join(" ")}${record.checkedWithHarnold ? " Checked with Harnold." : " Not checked with Harnold."}`
     : "";
-  return record.blocks.map((block) => {
+  return safeRows(record.blocks.map((block) => {
     const totals = record.products.map((product) => `${product.name} ${formatAmount(scaleAmount(product.amount, unitOf(product.unit), block.litres))}`).join("; ");
     return [
       "APPLIED", record.date, block.name, block.crop, block.areaHa === null ? "" : `${tidy(block.areaHa)} ha`, record.taskTitle, names, batches, rates,
       tidy(record.tankLitres), totals, record.target, record.justification, record.weather, record.operatorName, record.equipment, "",
       `From the farm planner. ${tidy(block.litres)} L sprayed on this block.${warned}`,
     ];
-  });
+  }));
 }
 
 function kilograms(amount: number, unit: string, litres: number): number | null {
@@ -68,7 +75,7 @@ export function copperRowsFor(record: SprayRecordLike): string[][] {
       ]);
     }
   }
-  return rows;
+  return safeRows(rows);
 }
 
 /** The first row (0 based) where `count` empty rows follow, or the end of the rows read. */

@@ -102,3 +102,17 @@ describe("recentFromRecords", () => {
     ])).toEqual([{ date: "2026-12-16", placeIds: ["stone", "home"], tags: ["copper", "seaweed"] }]);
   });
 });
+
+describe("sheet rows from crew text", () => {
+  it("keeps text that starts like a formula as plain text", () => {
+    const risky: SprayRecordLike = {
+      ...record, weather: "+ light wind", equipment: "=IMAGE(\"x\")", operatorName: "@Kit", target: "-2 frost",
+      blocks: [{ ...record.blocks[0], name: "=HYPERLINK(\"x\")" }],
+      products: [{ ...record.products[0], batch: "-B1" }],
+    };
+    const cells = [...diaryRowsFor(risky), ...copperRowsFor(risky)].flat();
+    expect(cells.filter((cell) => /^[=+\-@]/.test(cell))).toEqual([]);
+    expect(diaryRowsFor(risky)[0]).toContain("'+ light wind");
+    expect(diaryRowsFor(risky)[0]).toContain(record.date);
+  });
+});

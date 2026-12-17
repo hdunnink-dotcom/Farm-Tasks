@@ -17,15 +17,18 @@ export function splitLitres(litres: number, count: number): number[] {
 }
 
 /** One block for each of the job's places, or the job's location when it has none. */
+/** The longest block name a record takes. */
+const BLOCK_NAME_MAX = 120;
+
 export function startingBlocks(task: Pick<FarmTask, 'placeIds' | 'location' | 'task'>, places: Place[], info: SprayBlockInfo[], litres: number): SprayRecordBlock[] {
   const ids = task.placeIds ?? [];
-  if (!ids.length) return [{ placeId: '', name: task.location?.trim() || task.task, litres, crop: '', areaHa: null }];
+  if (!ids.length) return [{ placeId: '', name: (task.location?.trim() || task.task).slice(0, BLOCK_NAME_MAX), litres, crop: '', areaHa: null }];
   const shares = splitLitres(litres, ids.length);
   return ids.map((placeId, index) => {
     const saved = info.find((block) => block.placeId === placeId);
     return {
       placeId,
-      name: places.find((place) => place.id === placeId)?.name ?? 'Unknown place',
+      name: (places.find((place) => place.id === placeId)?.name ?? 'Unknown place').slice(0, BLOCK_NAME_MAX),
       litres: shares[index],
       crop: saved?.crop ?? '',
       areaHa: saved?.areaHa ?? null,

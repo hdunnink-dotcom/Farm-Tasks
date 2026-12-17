@@ -58,3 +58,10 @@ describe('spray record', () => {
     expect(productTotal({ amount: 1.1, unit: 'L' }, 300)).toBe('3.3 L');
   });
 });
+
+describe('startingBlocks names', () => {
+  it('cuts a long job title to the 120 characters the record allows', () => {
+    const job = testJob('long', { task: 'x'.repeat(200), location: '', placeIds: [] });
+    expect(startingBlocks(job, places, [], 40)[0].name).toHaveLength(120);
+  });
+});

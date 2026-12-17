@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, farmSprayBlocks, farmSprayProducts, farmSprayRecords, farmSprayRules, type FarmSprayRecord } from "@workspace/db";
 import { defaultSprayRules, type SprayRule } from "@workspace/planner-rules";
 import type { StoredProduct } from "./spray-records";
@@ -78,7 +78,7 @@ function recordFromRow(row: FarmSprayRecord): SprayRecordOut {
     ...row,
     status: row.status === "sending" ? "waiting" : row.status,
     tankLitres: Number(row.tankLitres), tanks: Number(row.tanks),
-    sentAt: row.sentAt ? row.sentAt.toISOString() : null, createdAt: row.createdAt.toISOString(),
+    sentAt: row.status === "sent" && row.sentAt ? row.sentAt.toISOString() : null, createdAt: row.createdAt.toISOString(),
   };
 }
 
@@ -108,10 +108,20 @@ export async function listRecords(status?: string): Promise<SprayRecordOut[]> {
   return rows.map(recordFromRow);
 }
 
-/** Takes a waiting record for sending, so two clicks can't write the diary twice. */
+/** A send that has not finished after this long (a restart mid-send) can be taken again. */
+const STALE_CLAIM_MS = 5 * 60_000;
+
+/**
+ * Takes a waiting record for sending, so two clicks can't write the diary twice.
+ * While sending, sentAt holds the time of the claim.
+ */
 export async function claimForSending(id: string): Promise<SprayRecordOut | null> {
-  const [row] = await db.update(farmSprayRecords).set({ status: "sending" })
-    .where(and(eq(farmSprayRecords.id, id), eq(farmSprayRecords.status, "waiting"))).returning();
+  const stale = new Date(Date.now() - STALE_CLAIM_MS);
+  const [row] = await db.update(farmSprayRecords).set({ status: "sending", sentAt: new Date() })
+    .where(and(eq(farmSprayRecords.id, id), or(
+      eq(farmSprayRecords.status, "waiting"),
+      and(eq(farmSprayRecords.status, "sending"), or(isNull(farmSprayRecords.sentAt), lt(farmSprayRecords.sentAt, stale))),
+    ))).returning();
   return row ? recordFromRow(row) : null;
 }
 
@@ -120,7 +130,7 @@ export async function finishSending(id: string, values: {
   blocks?: FarmSprayRecord["blocks"];
 }): Promise<SprayRecordOut> {
   const [row] = await db.update(farmSprayRecords).set({
-    ...values, ...(values.status === "sent" ? { sentAt: new Date() } : {}),
+    ...values, sentAt: values.status === "sent" ? new Date() : null,
   }).where(eq(farmSprayRecords.id, id)).returning();
   return recordFromRow(row);
 }
