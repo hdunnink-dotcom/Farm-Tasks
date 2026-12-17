@@ -17,6 +17,8 @@ export type MoveWarningKind = "rain" | "full" | "extraDay" | "afterDoBy" | "fixe
 export type MoveWarning = { kind: MoveWarningKind; text: string };
 
 export const DAY_HOURS = 8;
+/** The farm's usual days, Sunday 0: Tue, Wed, Thu. */
+export const DEFAULT_WORK_DAYS = [2, 3, 4];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Today's (or any moment's) calendar date in Pacific/Auckland, as YYYY-MM-DD. */
@@ -89,7 +91,11 @@ export function dayLoads(date: string, tasks: PlanTask[]): Record<string, { hour
 export function moveWarnings(
   task: PlanTask,
   toDate: string,
-  ctx: { today: string; tasks: PlanTask[]; rainyDays: string[]; workDays?: number[]; names?: Record<string, string> },
+  ctx: {
+    today: string; tasks: PlanTask[]; rainyDays: string[]; workDays?: number[]; names?: Record<string, string>;
+    /** Each person's work days; the day is extra when none of the people on the job work it. */
+    workDaysFor?: (memberId: string) => number[];
+  },
 ): MoveWarning[] {
   const warnings: MoveWarning[] = [];
   const check = checkWorkerMove(task, [], [toDate], ctx.today);
@@ -116,8 +122,11 @@ export function moveWarnings(
   }
 
   const dow = dayOfWeek(toDate);
-  const workDays = ctx.workDays ?? [2, 3, 4];
-  if (!workDays.includes(dow)) {
+  const farmDays = ctx.workDays ?? DEFAULT_WORK_DAYS;
+  const worked = ctx.workDaysFor && task.assigneeIds.length
+    ? task.assigneeIds.some((person) => ctx.workDaysFor!(person).includes(dow))
+    : farmDays.includes(dow);
+  if (!worked) {
     warnings.push({ kind: "extraDay", text: dow === 0 || dow === 6 ? "Weekend" : `Extra day (${DAY_NAMES[dow]})` });
   }
   return warnings;

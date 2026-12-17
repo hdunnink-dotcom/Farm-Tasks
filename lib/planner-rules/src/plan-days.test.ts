@@ -89,6 +89,14 @@ describe("moveWarnings", () => {
     expect(kinds(job({ id: "a" }), "2026-12-17")).not.toContain("extraDay"); // Thursday
   });
 
+  it("uses the work days of the people on the job", () => {
+    const mondays = { workDaysFor: (id: string) => (id === "m1" ? [1] : [2, 3, 4]) };
+    expect(kinds(job({ id: "a" }), "2026-12-21", mondays)).not.toContain("extraDay"); // Monday, m1 works it
+    expect(kinds(job({ id: "a" }), "2026-12-17", mondays)).toContain("extraDay"); // Thursday, m1 does not
+    expect(kinds(job({ id: "a", assigneeIds: ["m1", "m2"] }), "2026-12-17", mondays)).not.toContain("extraDay"); // m2 does
+    expect(kinds(job({ id: "a", assigneeIds: [] }), "2026-12-21", mondays)).toContain("extraDay"); // nobody: Tue to Thu
+  });
+
   it("uses the server's wording for blocked moves", () => {
     const text = (task: PlanTask, to: string) => moveWarnings(task, to, ctx).map((w) => w.text);
     expect(text(job({ id: "a", doBy: "2026-12-17" }), "2026-12-18")).toContain("This job must be done by 2026-12-17.");
