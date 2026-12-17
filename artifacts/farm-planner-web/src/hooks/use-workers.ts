@@ -7,6 +7,9 @@ export interface Worker {
   clerkId: string;
   displayName: string;
   status: string;
+  role?: string;
+  workDays?: number[];
+  oddJobs?: boolean;
 }
 
 export function useWorkers(enabled = true) {
