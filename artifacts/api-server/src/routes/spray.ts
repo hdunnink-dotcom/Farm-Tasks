@@ -5,12 +5,14 @@ import {
   SaveSprayRecordBody, SaveSprayRecordResponse, SendSprayRecordBody, SendSprayRecordResponse, SetSprayProductsBody, SetSprayProductsResponse,
   SetSprayRulesBody, SetSprayRulesResponse,
 } from "@workspace/api-zod";
-import { aucklandDate, type SprayRule } from "@workspace/planner-rules";
+import { aucklandDate, usedFromRecord, type SprayRule } from "@workspace/planner-rules";
 import { isMaster, requireMember } from "../lib/farm-access";
 import { findSheetTask, listSheetTasks, updateSheetTask } from "../lib/farm-sheet";
 import { copperRowsFor, diaryRowsFor, normalizeMix, productsFromRegister, ratesFromInputs, recentFromRecords, sameMix, type MixLine } from "../lib/spray-records";
 import * as sheet from "../lib/spray-sheet";
 import * as store from "../lib/spray-store";
+import { syncStockSheet } from "../lib/stock-sync";
+import * as stock from "../lib/stock-store";
 
 const router: IRouter = Router();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -156,6 +158,13 @@ router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => 
     const sent = await store.finishSending(recordId, {
       status: "sent", sentByName: member.displayName, target: ready.target, justification: ready.justification, weather: ready.weather, blocks: ready.blocks,
     });
+    // What was sprayed comes off stock. The record is sent whether or not this works.
+    try {
+      await stock.takeOff(usedFromRecord(ready), "sprayed", { taskId: ready.taskId, recordId }, { id: member.clerkId, name: member.displayName });
+      syncStockSheet(req.log);
+    } catch (error) {
+      req.log.error({ err: error }, "Could not take the sprayed amounts off stock");
+    }
     try {
       await sheet.writeCopperRows(copperRowsFor(ready));
     } catch (error) {

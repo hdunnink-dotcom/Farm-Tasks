@@ -11,7 +11,8 @@ const state = vi.hoisted(() => ({
     recentRecords: vi.fn(), storeRecord: vi.fn(), findRecord: vi.fn(), listRecords: vi.fn(), claimForSending: vi.fn(),
     finishSending: vi.fn(), markNotApplied: vi.fn(), listMixes: vi.fn(), findMix: vi.fn(), saveMix: vi.fn(), deleteMix: vi.fn(),
   },
-  sheet: { readRegister: vi.fn(), readInputs: vi.fn(), appendDiaryRows: vi.fn(), writeCopperRows: vi.fn() },
+  sheet: { readRegister: vi.fn(), readInputs: vi.fn(), appendDiaryRows: vi.fn(), writeCopperRows: vi.fn(), writeOnHand: vi.fn() },
+  stock: { takeOff: vi.fn(), listStock: vi.fn() },
   tasks: [] as Array<Record<string, unknown>>,
   updateTask: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMas
 vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask, listSheetTasks: async () => state.tasks, updateSheetTask: state.updateTask }));
 vi.mock("../lib/spray-store", () => state.store);
 vi.mock("../lib/spray-sheet", () => state.sheet);
+vi.mock("../lib/stock-store", () => state.stock);
 
 import router from "./spray";
 
@@ -83,6 +85,9 @@ beforeEach(() => {
   state.store.markNotApplied.mockResolvedValue({ ...stored, status: "not-applied" });
   state.sheet.appendDiaryRows.mockResolvedValue(undefined);
   state.sheet.writeCopperRows.mockResolvedValue(undefined);
+  state.sheet.writeOnHand.mockResolvedValue(undefined);
+  state.stock.takeOff.mockResolvedValue(undefined);
+  state.stock.listStock.mockResolvedValue({ items: [], flags: [] });
   state.sheet.readInputs.mockResolvedValue([]);
   state.tasks = [];
   state.updateTask.mockImplementation(async (id: string, values: Record<string, unknown>) => ({ id, ...values }));
@@ -237,6 +242,39 @@ describe("Harnold's BioGro check", () => {
     expect(response.status).toBe(200);
     expect(response.body.status).toBe("sent");
     expect(state.sheet.appendDiaryRows).not.toHaveBeenCalled();
+  });
+
+  it("takes the sprayed amounts off stock after the diary line is in", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.claimForSending.mockResolvedValue(stored);
+    expect((await request("POST", "/spray/records/r1/send", send)).status).toBe(200);
+    expect(state.stock.takeOff).toHaveBeenCalledWith(
+      [expect.objectContaining({ productId: "p-nordox", unit: "g", amount: 22.5 })], "sprayed", { taskId: "j7", recordId: "r1" }, { id: "harnold", name: "Harnold" },
+    );
+    expect(state.stock.takeOff.mock.invocationCallOrder[0]).toBeGreaterThan(state.sheet.appendDiaryRows.mock.invocationCallOrder[0]);
+    await vi.waitFor(() => expect(state.sheet.writeOnHand).toHaveBeenCalled());
+  });
+
+  it("takes nothing off for a record already sent, or when the diary write fails", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.claimForSending.mockResolvedValue(null);
+    state.store.findRecord.mockResolvedValue({ ...stored, status: "sent" });
+    await request("POST", "/spray/records/r1/send", send);
+    state.store.claimForSending.mockResolvedValue(stored);
+    state.sheet.appendDiaryRows.mockRejectedValue(new Error("Sheets down"));
+    await request("POST", "/spray/records/r1/send", send);
+    expect(state.stock.takeOff).not.toHaveBeenCalled();
+  });
+
+  it("still sends when stock can't be taken off, and still takes it off when the copper line fails", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.claimForSending.mockResolvedValue(stored);
+    state.stock.takeOff.mockRejectedValue(new Error("db down"));
+    expect((await request("POST", "/spray/records/r1/send", send)).status).toBe(200);
+    state.stock.takeOff.mockResolvedValue(undefined);
+    state.sheet.writeCopperRows.mockRejectedValue(new Error("Sheets down"));
+    expect((await request("POST", "/spray/records/r1/send", send)).status).toBe(502);
+    expect(state.stock.takeOff).toHaveBeenCalledTimes(2);
   });
 
   it("puts the record back to waiting when the diary can't be written", async () => {

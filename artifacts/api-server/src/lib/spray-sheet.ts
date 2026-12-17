@@ -1,5 +1,5 @@
 import { GoogleConnectors } from "./google-connectors";
-import { firstEmptyRun } from "./spray-records";
+import { firstEmptyRun, onHandColumn } from "./spray-records";
 
 /** The Orchard and Garden Master, where the BioGro diary and copper load live. */
 const MASTER_SHEET_ID = process.env.FARM_MASTER_SHEET_ID ?? "1KeHLj1Ev02dcyukbUJb93CSxVFCiYQaw0FX53-1JgfU";
@@ -68,5 +68,26 @@ async function writeCopperRowsNow(rows: string[][]): Promise<void> {
         { range: `'${COPPER}'!J${start}:J${end}`, values: rows.map((row) => [row[7]]) },
       ],
     },
+  });
+}
+
+/** Column I of the Inputs tab. Column H is the purchase record for BioGro and is never written. */
+const ON_HAND_HEADER = "On hand (app)";
+let onHandQueue: Promise<unknown> = Promise.resolve();
+
+/** Writes the counts into the Inputs tab, one write at a time. */
+export function writeOnHand(items: Array<{ name: string; unit: "L" | "kg"; onHand: number | null }>): Promise<void> {
+  const next = onHandQueue.then(() => writeOnHandNow(items));
+  onHandQueue = next.catch(() => undefined);
+  return next;
+}
+
+async function writeOnHandNow(items: Array<{ name: string; unit: "L" | "kg"; onHand: number | null }>): Promise<void> {
+  const body = await sheets(`/values/${range(`'${INPUTS}'!A5:I80`)}`) as { values?: string[][] };
+  const rows = body.values ?? [];
+  const values = [[ON_HAND_HEADER], ...onHandColumn(rows, items)];
+  await sheets("/values:batchUpdate", {
+    method: "POST",
+    body: { valueInputOption: "RAW", data: [{ range: `'${INPUTS}'!I4:I${4 + rows.length}`, values }] },
   });
 }

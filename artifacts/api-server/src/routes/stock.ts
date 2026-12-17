@@ -5,6 +5,7 @@ import {
 } from "@workspace/api-zod";
 import { isMaster, requireMember } from "../lib/farm-access";
 import * as store from "../lib/stock-store";
+import { syncStockSheet } from "../lib/stock-sync";
 
 const router: IRouter = Router();
 
@@ -37,6 +38,7 @@ router.post("/stock/use", async (req, res): Promise<void> => {
   if (!body.success) { res.status(400).json({ error: "Add what was used, up to 20 lines." }); return; }
   try {
     await store.takeOff(body.data.items, "used", { taskId: body.data.taskId, recordId: "" }, by(member));
+    syncStockSheet(req.log);
     res.json(UseStockResponse.parse(await store.listStock()));
   } catch (error) {
     req.log.error({ err: error }, "Could not take stock off");
@@ -52,6 +54,7 @@ router.put("/stock/:productId", async (req, res): Promise<void> => {
   try {
     const found = await store.setStock(req.params.productId, { onHand: body.data.onHand ?? null, lowAt: body.data.lowAt ?? null }, by(member));
     if (!found) { res.status(404).json({ error: "That product is not on the stock list." }); return; }
+    syncStockSheet(req.log);
     res.json(SetStockResponse.parse(await store.listStock()));
   } catch (error) {
     req.log.error({ err: error }, "Could not save the count");
@@ -82,6 +85,7 @@ const flagRoute = (action: "ordered" | "arrived" | "close", what: string, run: (
       const done = await run(req.params.flagId, member, req.body);
       if (done === "bad") { res.status(400).json({ error: "The amount is a number, 0 or more." }); return; }
       if (!done) { res.status(404).json({ error: "That is no longer on the To order list." }); return; }
+      if (action === "arrived") syncStockSheet(req.log);
       const list = await store.listStock();
       const parse = action === "ordered" ? MarkStockOrderedResponse : action === "arrived" ? MarkStockArrivedResponse : CloseStockFlagResponse;
       res.json(parse.parse(list));

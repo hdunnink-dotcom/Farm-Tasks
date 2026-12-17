@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { copperRowsFor, diaryRowsFor, firstEmptyRun, normalizeMix, productsFromRegister, ratesFromInputs, recentFromRecords, sameMix, type SprayRecordLike } from "./spray-records";
+import { onHandColumn } from "./spray-records";
 
 const record: SprayRecordLike = {
   id: "r1", taskId: "j7", taskTitle: "Copper on the stonefruit", date: "2026-12-16", operatorName: "Kit",
@@ -141,5 +142,21 @@ describe("sameMix", () => {
     const line = { id: "a", productId: "s1", name: "Seaweed", amount: 2, unit: "L" as const };
     expect(sameMix([line], [{ ...line, id: "b" }])).toBe(true);
     expect(sameMix([line], [{ ...line, amount: 3 }])).toBe(false);
+  });
+});
+
+describe("onHandColumn", () => {
+  const item = (name: string, onHand: number | null, unit: "L" | "kg" = "L") => ({ name, unit, onHand });
+  const row = (name: string, current = "") => [name, "", "", "", "", "", "", "", current];
+
+  it("puts each count on its Inputs row and leaves other rows as they are", () => {
+    const rows = [row("Grochem Lime Sulphur"), row("Soil conditioner", "5 bags"), row(""), row("Nordox 75WG", "old")];
+    expect(onHandColumn(rows, [item("Lime sulphur", 12.5), item("Nordox 75WG", null, "kg")])).toEqual([["12.5 L"], ["5 bags"], [""], ["Not counted"]]);
+  });
+
+  it("writes nothing on a row two products could both be, unless one has its exact name", () => {
+    const rows = [row("Seaweed", "was"), row("Lime sulphur", "was")];
+    const items = [item("BioSea seaweed", 40), item("Seaweed tonic", 2), item("Lime sulphur", 7), item("Grochem Lime Sulphur", 3)];
+    expect(onHandColumn(rows, items)).toEqual([["was"], ["7 L"]]);
   });
 });

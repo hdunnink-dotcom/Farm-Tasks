@@ -8,10 +8,12 @@ const state = vi.hoisted(() => ({
     listStock: vi.fn(), setStock: vi.fn(), takeOff: vi.fn(), raiseFlag: vi.fn(),
     orderFlag: vi.fn(), arriveFlag: vi.fn(), closeFlag: vi.fn(),
   },
+  syncStockSheet: vi.fn(),
 }));
 
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
 vi.mock("../lib/stock-store", () => state.store);
+vi.mock("../lib/stock-sync", () => ({ syncStockSheet: state.syncStockSheet }));
 
 import router from "./stock";
 
@@ -121,5 +123,15 @@ describe("stock routes", () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     expect((await request("POST", "/stock/flags/f1/arrived", { amount: 20 })).status).toBe(200);
     expect(state.store.arriveFlag).toHaveBeenCalledWith("f1", 20, { id: "harnold", name: "Harnold" });
+  });
+
+  it("copies the counts to the Master after a change, and not after a refusal", async () => {
+    await request("PUT", "/stock/p1", { onHand: 3, lowAt: 1 });
+    expect(state.syncStockSheet).not.toHaveBeenCalled();
+    await request("POST", "/stock/use", { taskId: "j7", items: [{ productId: "p1", amount: 1, unit: "L" }] });
+    state.requireMember.mockResolvedValue(HARNOLD);
+    await request("PUT", "/stock/p1", { onHand: 3, lowAt: 1 });
+    await request("POST", "/stock/flags/f1/arrived", { amount: 20 });
+    expect(state.syncStockSheet).toHaveBeenCalledTimes(3);
   });
 });

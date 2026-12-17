@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copperFractionFrom, formatAmount, parseRates, scaleAmount, tagsForRegisterRow, type RecentSpray, type SprayRate, type SprayUnit } from "@workspace/planner-rules";
+import { copperFractionFrom, formatAmount, formatStock, parseRates, scaleAmount, tagsForRegisterRow, type RecentSpray, type SprayRate, type SprayUnit } from "@workspace/planner-rules";
 
 export type MixLine = { id: string; productId: string; name: string; amount: number; unit: SprayUnit };
 
@@ -117,6 +117,29 @@ export function ratesFromInputs(rows: string[][], products: StoredProduct[]): St
     const row = inputsRowFor(rows, product.name);
     if (!row) return product;
     return { ...product, rates: parseRates(String(row[4] ?? "")) };
+  });
+}
+
+/**
+ * Column I of the Inputs tab (rows from row 5, Product in A, current I at
+ * index 8): each product's count on its row. A row stays as it is when no
+ * product matches it, or when two products could be it and neither has its
+ * exact name, so a count never lands on the wrong row.
+ */
+export function onHandColumn(rows: string[][], items: Array<{ name: string; unit: "L" | "kg"; onHand: number | null }>): Array<[string]> {
+  const claims = new Map<string[], Array<{ item: (typeof items)[number]; exact: boolean }>>();
+  for (const item of items) {
+    const row = inputsRowFor(rows, item.name);
+    if (!row) continue;
+    const exact = words(String(row[0] ?? "")).join(" ") === words(item.name).join(" ");
+    claims.set(row, [...(claims.get(row) ?? []), { item, exact }]);
+  }
+  return rows.map((row) => {
+    const current = String(row[8] ?? "");
+    const found = claims.get(row) ?? [];
+    const exact = found.filter((claim) => claim.exact);
+    const pick = exact.length === 1 ? exact[0] : found.length === 1 ? found[0] : undefined;
+    return [pick ? formatStock(pick.item.onHand, pick.item.unit) : current];
   });
 }
 
