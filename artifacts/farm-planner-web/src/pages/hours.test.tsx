@@ -1,0 +1,120 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { HoursEntry } from '@workspace/api-client-react';
+import { aucklandDate } from '@workspace/planner-rules';
+import { periodRange } from '@/lib/hours-summary';
+
+const state = vi.hoisted(() => ({
+  me: { clerkId: 'harnold', role: 'master', isManager: true, isHarnold: true } as Record<string, unknown>,
+  listHours: vi.fn(),
+  setMyOtherHours: vi.fn(),
+  setMyTaskHours: vi.fn(),
+  setMemberTaskHours: vi.fn(),
+  wide: true,
+  listeners: [] as Array<() => void>,
+}));
+
+vi.mock('@clerk/react', () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: true }) }));
+vi.mock('@/hooks/use-me', () => ({ useMe: () => ({ data: state.me }) }));
+vi.mock('@/components/farm-planner', () => ({
+  PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+  PlannerShell: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock('@workspace/api-client-react', () => ({
+  getListHoursQueryKey: (params: unknown) => ['/api/hours', params],
+  listHours: state.listHours,
+  setMyOtherHours: state.setMyOtherHours,
+  setMyTaskHours: state.setMyTaskHours,
+  setMemberTaskHours: state.setMemberTaskHours,
+  getGetFarmSettingsQueryKey: () => ['/api/settings'],
+  useGetFarmSettings: () => ({ data: { groups: ['Admin', 'Orchard'] } }),
+}));
+
+import HoursPage from './hours';
+
+const today = aucklandDate(new Date());
+const entry = (extra: Partial<HoursEntry>): HoursEntry => ({
+  memberId: 'kit', memberName: 'Kit', taskId: 'other-admin-general-admin', taskTitle: 'Admin: General admin', date: today, hours: 2,
+  note: 'Reply emails', savedOn: today, changed: false, changedByName: '', category: 'Admin', location: '', activity: 'General admin', ...extra,
+});
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><HoursPage /></QueryClientProvider>);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.me = { clerkId: 'harnold', role: 'master', isManager: true, isHarnold: true };
+  state.wide = true;
+  state.listeners = [];
+  state.listHours.mockImplementation(async (params: { from: string; to: string }) => ({ ...params, entries: [], history: [] }));
+  state.setMyOtherHours.mockResolvedValue({});
+  state.setMyTaskHours.mockResolvedValue({});
+  state.setMemberTaskHours.mockResolvedValue({});
+  window.matchMedia = vi.fn().mockImplementation(() => ({
+    get matches() { return state.wide; },
+    addEventListener: (_type: string, listener: () => void) => { state.listeners.push(listener); },
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+});
+afterEach(cleanup);
+
+describe('HoursPage', () => {
+  it('Harnold on a wide screen gets the wide view and can load a month', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Month' }));
+    const month = periodRange('month', today);
+    await waitFor(() => expect(state.listHours).toHaveBeenLastCalledWith({ from: month.from, to: month.to }));
+  });
+
+  it('a narrow screen keeps the normal week view', async () => {
+    state.wide = false;
+    renderPage();
+    await screen.findByRole('button', { name: 'Previous week' });
+    expect(screen.queryByRole('button', { name: 'Month' })).toBeNull();
+  });
+
+  it('narrowing the window in month view goes back to this week', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Month' }));
+    state.wide = false;
+    state.listeners.forEach((listener) => listener());
+    const week = periodRange('week', today);
+    await waitFor(() => expect(state.listHours).toHaveBeenLastCalledWith({ from: week.from, to: week.to }));
+    expect(screen.queryByRole('button', { name: 'Month' })).toBeNull();
+  });
+
+  it('crew never get the wide view', async () => {
+    state.me = { clerkId: 'kit', role: 'worker', isManager: false, isHarnold: false };
+    renderPage();
+    await screen.findByRole('button', { name: 'Previous week' });
+    expect(screen.queryByRole('button', { name: 'Month' })).toBeNull();
+  });
+
+  it('anyone can add other hours', async () => {
+    state.me = { clerkId: 'kit', role: 'worker', isManager: false, isHarnold: false };
+    state.wide = false;
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Work type'), { target: { value: 'Orchard' } });
+    fireEvent.change(screen.getAllByLabelText('Hours').at(-1)!, { target: { value: '1.5' } });
+    fireEvent.change(screen.getAllByLabelText('Note').at(-1)!, { target: { value: 'Checked the traps' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add hours' }));
+    await waitFor(() => expect(state.setMyOtherHours).toHaveBeenCalledWith({ date: today, hours: 1.5, category: 'Orchard', activity: '', note: 'Checked the traps' }));
+  });
+
+  it('changing the activity on other hours moves them to the new activity', async () => {
+    state.me = { clerkId: 'kit', role: 'worker', isManager: false, isHarnold: false };
+    state.wide = false;
+    state.listHours.mockImplementation(async (params: { from: string; to: string }) => ({ ...params, entries: [entry({})], history: [] }));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /^Change Admin: General admin/ }));
+    fireEvent.change(screen.getAllByLabelText('Activity')[0], { target: { value: 'Planning and research' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(state.setMyOtherHours).toHaveBeenCalledTimes(2));
+    expect(state.setMyOtherHours.mock.calls[0][0]).toEqual({ date: today, hours: 2, category: 'Admin', activity: 'Planning and research', note: 'Reply emails' });
+    expect(state.setMyOtherHours.mock.calls[1][0]).toEqual({ date: today, hours: 0, category: 'Admin', activity: 'General admin' });
+    expect(state.setMyTaskHours).not.toHaveBeenCalled();
+  });
+});
