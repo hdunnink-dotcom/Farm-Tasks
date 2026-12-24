@@ -97,7 +97,7 @@ describe('MonthPanel', () => {
     const boxes = within(list).getAllByRole('checkbox') as HTMLInputElement[];
     expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([[true, false], [false, true], [false, false]]);
     await click('Send 1 email');
-    await waitFor(() => expect(api.sendMonth).toHaveBeenCalledWith('2026-11', { timesheets: ['kit'], summary: false, smartly: false }));
+    await waitFor(() => expect(api.sendMonth).toHaveBeenCalledWith('2026-11', { timesheets: ['kit'], summary: false, smartly: false, sentBefore: 1 }));
     expect((await screen.findByText("Sent: Kit's timesheet.")).textContent).toBeTruthy();
   });
 

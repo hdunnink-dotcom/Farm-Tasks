@@ -96,6 +96,25 @@ describe("rates", () => {
   it("stay when they were typed", () => {
     expect(withoutNewRates("Put 2kg on each tree. Water with 10 L.", "give each tree 2 kg")).toEqual({ text: "Put 2kg on each tree.", removed: true });
     expect(withoutNewRates("Take 3 traps and 20 m of rope", "")).toEqual({ text: "Take 3 traps and 20 m of rope", removed: false });
+    for (const text of ["Mix two cups of soap", "Add 3 tsp salt", "Add a tablespoon of oil", "Spread 2 tonnes", "Use half a litre", "Put 1 bag on"]) expect(withoutNewRates(text, "")).toEqual({ text: "", removed: true });
+    for (const text of ["Take a bucket and a bag", "Wear a T-shirt"]) expect(withoutNewRates(text, "").removed).toBe(false);
+    expect(withoutNewRates("Use 200 to 300 g", "300 g").removed).toBe(true);
+    expect(withoutNewRates("Use two litres", "2 L each").removed).toBe(false);
     expect(withoutNewRates("Mix at 1:200. Dilute to 0.5%", "")).toEqual({ text: "", removed: true });
+  });
+
+  it("never puts an amount or product nobody gave in the title, place or question", () => {
+    const products = ["Nordox 75WG", "BioSea Liquid Seaweed", "Lime sulphur"];
+    const result = finish({ title: "Spray copper 300 g per 100 L", where: "Shed, 2 bags", placeIds: [], question: "Use 300 g?" }, { products }, "spray copper");
+    expect(result).toMatchObject({ question: "", draft: { task: "spray copper", location: "" } });
+    expect(result.checks.join(" ")).toContain("left out");
+    expect(finish({ title: "Spray Nordox", steps: ["Shake the nordox", "Take lime  sulphur", "Wear gloves"] }, { products }, "spray copper").draft).toMatchObject({ task: "spray copper", steps: ["Wear gloves"] });
+    expect(finish({ title: "Spray Nordox 75WG" }, { products }, "spray nordox on the apples").draft.task).toBe("Spray Nordox 75WG");
+  });
+
+  it("does not tell other managers who is on leave", () => {
+    const checks = finish({ dates: ["2026-12-30"] }, { leave: { kit: ["2026-12-30"] }, privateLeave: true }).checks.join(" ");
+    expect(checks).toContain("Kit isn't available");
+    expect(checks).not.toContain("leave");
   });
 });

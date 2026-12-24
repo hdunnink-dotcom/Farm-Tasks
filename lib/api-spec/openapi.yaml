@@ -2351,7 +2351,8 @@ components:
         timesheets: { type: array, items: { type: string }, description: Member ids. }
         summary: { type: boolean }
         smartly: { type: boolean }
-      required: [timesheets, summary, smartly]
+        sentBefore: { type: number, minimum: 0, description: How many emails for the month the screen knows of. Nothing is sent when there are more. }
+      required: [timesheets, summary, smartly, sentBefore]
     SendMonthResult:
       type: object
       properties:

@@ -81,7 +81,7 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
   };
   /** Partly done: my hours and stock as for Done, the job stays open and carries on. */
   const savePartly = ({ task, hours: worked, date, stockUsed }: Partly, carryOn: string, note: string, next?: true) => {
-    if (worked !== null) hours.record({ taskId: task.id, date, hours: worked });
+    if (worked !== null) hours.record({ taskId: task.id, title: task.task, date, hours: worked });
     postStock(task.id, stockUsed);
     forgetStart(task.id);
     // A spray still needs its BioGro record for what was sprayed today.
@@ -108,7 +108,7 @@ export function useFinishJob({ scope, online, refresh, today, saveTask, myPin, o
           onSave={(worked, date, stockUsed) => {
             const { task, mode } = finishing;
             setFinishing(null);
-            if (worked !== null) hours.record({ taskId: task.id, date, hours: worked });
+            if (worked !== null) hours.record({ taskId: task.id, title: task.task, date, hours: worked });
             if (mode === 'hours') { toast({ title: 'Hours saved.' }); return; }
             forgetStart(task.id);
             onFinished?.(task);

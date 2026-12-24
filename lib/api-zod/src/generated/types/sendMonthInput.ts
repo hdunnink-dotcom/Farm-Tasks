@@ -11,4 +11,9 @@ export interface SendMonthInput {
   timesheets: string[];
   summary: boolean;
   smartly: boolean;
+  /**
+     * How many emails for the month the screen knows of. Nothing is sent when there are more.
+     * @minimum 0
+     */
+  sentBefore: number;
 }

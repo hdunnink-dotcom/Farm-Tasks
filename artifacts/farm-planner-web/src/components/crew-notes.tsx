@@ -33,7 +33,7 @@ export function JobCrewNotes({ task, scope }: { task: FarmTask; scope: string | 
         </ul>
       )}
       {scope && (
-        <form className="mt-2 flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (text.trim()) { add(task.id, text.trim()); setText(''); } }}>
+        <form className="mt-2 flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (text.trim()) { add(task.id, text.trim(), task.task); setText(''); } }}>
           <textarea aria-label="Add a note" placeholder="Add a note" rows={2} maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} className="field-input min-h-11 flex-1 text-sm" />
           <button type="submit" disabled={!text.trim()} className="min-h-11 rounded-xl border border-[hsl(var(--border))] px-3 text-sm font-semibold disabled:opacity-50">Add note</button>
         </form>

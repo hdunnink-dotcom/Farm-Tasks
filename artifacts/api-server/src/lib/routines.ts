@@ -78,16 +78,19 @@ export function buildRoutines(entries: MonthEntry[], workLog: string[][]): Routi
 
 type Cell = string | number;
 
+/** The hours and the work log can have a routine with the same name, each with its own note. */
+const noteKey = (name: string, place: string, from: string) => `${keyOf(name, place)}|${from.trim().toLowerCase()}`;
+
 /** Rows for the tab. Notes stay with their routine, also when it isn't in the list any more. */
 export function routineRows(routines: Routine[], existing: string[][]): Cell[][] {
-  const notes = new Map(existing.filter((row) => row[9]?.trim()).map((row) => [keyOf(row[0] ?? "", row[2] ?? ""), row]));
+  const notes = new Map(existing.filter((row) => row[9]?.trim()).map((row) => [noteKey(row[0] ?? "", row[2] ?? "", row[8] ?? ""), row]));
   const rows = routines.map((item): Cell[] => {
-    const key = keyOf(item.name, item.place);
+    const key = [noteKey(item.name, item.place, item.from), noteKey(item.name, item.place, "")].find((candidate) => notes.has(candidate)) ?? "";
     const note = notes.get(key)?.[9] ?? "";
     notes.delete(key);
     return [item.name, item.category, item.place, item.times, item.gapDays ?? "", item.months.join(", "), item.hours ?? "", item.lastDone, item.from, note];
   });
-  return [...rows, ...[...notes.values()].map((row): Cell[] => [row[0] ?? "", row[1] ?? "", row[2] ?? "", "", "", "", "", "", "", row[9]!])];
+  return [...rows, ...[...notes.values()].map((row): Cell[] => [row[0] ?? "", row[1] ?? "", row[2] ?? "", "", "", "", "", "", row[8] ?? "", row[9]!])];
 }
 
 export function routineLines(routines: Routine[]): string[] {

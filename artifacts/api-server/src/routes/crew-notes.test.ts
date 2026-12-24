@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ requireMember: vi.fn(), findTask: vi.fn(), save: vi.fn(), listNew: vi.fn(), markSeen: vi.fn() }));
 vi.mock("@workspace/db", () => ({ db: {}, farmTaskNotes: {} }));
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role === "master" }));
-vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask }));
+vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask, listSheetTasks: async () => [] }));
 vi.mock("../lib/crew-notes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/crew-notes")>()),
   saveCrewNote: state.save, newCrewNotes: state.listNew, markCrewNoteSeen: state.markSeen,
@@ -80,5 +80,10 @@ describe("crew notes", () => {
     const now = new Date("2026-12-24T03:00:00Z");
     expect(noteTime("2026-12-23T20:00:00Z", now)).toEqual(new Date("2026-12-23T20:00:00Z"));
     for (const odd of [undefined, "x", "2026-12-25T00:00:00Z", "2020-01-01T00:00:00Z"]) expect(noteTime(odd, now)).toEqual(now);
+  });
+
+  it("find an imported calendar job whose id has escape codes in it", async () => {
+    state.findTask.mockImplementation(async (id: string) => id === "cal%3A1%40g" ? { ...job, id } : null);
+    expect((await request("POST", "/tasks/cal%3A1%40g/notes", NOTE)).status).toBe(200);
   });
 });

@@ -1275,10 +1275,15 @@ export const SendMonthParams = zod.object({
   "month": zod.coerce.string()
 })
 
+export const sendMonthBodySentBeforeMin = 0;
+
+
+
 export const SendMonthBody = zod.object({
   "timesheets": zod.array(zod.string()).describe('Member ids.'),
   "summary": zod.boolean(),
-  "smartly": zod.boolean()
+  "smartly": zod.boolean(),
+  "sentBefore": zod.number().min(sendMonthBodySentBeforeMin).describe('How many emails for the month the screen knows of. Nothing is sent when there are more.')
 })
 
 export const SendMonthResponse = zod.object({

@@ -149,13 +149,14 @@ router.put("/hours/:memberId/:taskId", async (req, res): Promise<void> => {
       return;
     }
     const task = await findSheetTask(taskId);
-    if (!task) { res.status(404).json({ error: "Job not found." }); return; }
-    const existing = await findWorkEntry(memberId, task.id, body.data.date);
-    const index = (task.assigneeIds ?? []).indexOf(memberId);
-    const memberName = existing?.memberName || (index >= 0 ? task.assigneeNames?.[index] : "") || (task.submittedById === memberId ? task.submittedByName ?? "" : "");
+    const existing = await findWorkEntry(memberId, task?.id ?? taskId, body.data.date);
+    // Hours stay when their job is deleted, so they can still be put right.
+    if (!task && !existing) { res.status(404).json({ error: "Job not found." }); return; }
+    const index = (task?.assigneeIds ?? []).indexOf(memberId);
+    const memberName = existing?.memberName || (index >= 0 ? task?.assigneeNames?.[index] : "") || (task?.submittedById === memberId ? task.submittedByName ?? "" : "");
     const saved = await recordHours({
-      memberId, memberName, taskId: task.id, taskTitle: task.task, date: body.data.date, minutes: checked.minutes,
-      note: body.data.note?.trim() ?? existing?.note ?? "", activity: body.data.activity?.trim(), category: task.group, byId: member.clerkId, byName: member.displayName,
+      memberId, memberName, taskId: task?.id ?? existing!.taskId, taskTitle: task?.task ?? existing!.taskTitle, date: body.data.date, minutes: checked.minutes,
+      note: body.data.note?.trim() ?? existing?.note ?? "", activity: body.data.activity?.trim(), category: task ? task.group : existing!.category, byId: member.clerkId, byName: member.displayName,
     });
     res.json(SetMemberTaskHoursResponse.parse(workedHoursReply(saved, memberId, memberName, body.data.date)));
   } catch (error) {

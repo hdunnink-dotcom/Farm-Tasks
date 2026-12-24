@@ -107,9 +107,9 @@ describe("a month", () => {
     expect(await request("GET", "/hours/months/2026-11/pay")).toMatchObject({ status: 502, body: { error: "Could not read the pay details." } });
   });
   it("sends only what was chosen", async () => {
-    expect((await request("POST", "/hours/months/2026-11/send", { timesheets: [], summary: false, smartly: false })).status).toBe(400);
+    expect((await request("POST", "/hours/months/2026-11/send", { timesheets: [], summary: false, smartly: false, sentBefore: 0 })).status).toBe(400);
     state.pay.sendMonth.mockResolvedValue({ sent: ["Kit's timesheet"], problems: [] });
-    expect((await request("POST", "/hours/months/2026-11/send", { timesheets: ["kit"], summary: false, smartly: false })).body.sent).toEqual(["Kit's timesheet"]);
+    expect((await request("POST", "/hours/months/2026-11/send", { timesheets: ["kit"], summary: false, smartly: false, sentBefore: 0 })).body.sent).toEqual(["Kit's timesheet"]);
   });
   it("previews a file", async () => {
     state.pay.monthFile.mockResolvedValueOnce({ name: "Smartly November 2026.csv", type: "text/csv", content: Buffer.from("#50") }).mockResolvedValueOnce(null);

@@ -323,6 +323,12 @@ describe("worker moves", () => {
       expect(state.saveNote).toHaveBeenCalledWith(expect.objectContaining({ taskId: "hedge", memberName: "Kit", text: "Partly done Wed 16 Dec. What's left: east side", seen: true }));
     });
 
+    it("changes nothing when what's left can't be kept, so the phone sends it again", async () => {
+      state.saveNote.mockRejectedValueOnce(new Error("db"));
+      expect((await partly("2026-12-22")).status).toBeGreaterThanOrEqual(500);
+      expect(state.updateTask).not.toHaveBeenCalled();
+    });
+
     it("works out the next working day itself, so a stale phone adds no extra day", async () => {
       // Hedge already has Wed 23 ahead, so "next" carries on there; the phone's stale Thu 17 is ignored.
       const response = await partly("2026-12-17", { partlyDone: { day: "2026-12-16", carryOn: "2026-12-17", next: true, note: "" } });

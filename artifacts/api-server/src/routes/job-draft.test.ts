@@ -2,7 +2,7 @@ import express from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ requireMember: vi.fn(), farm: vi.fn(), draft: vi.fn() }));
-vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role === "master" }));
+vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role === "master", isHarnold: (member: { clerkId: string }) => member.clerkId === "boss" }));
 vi.mock("../lib/job-draft", () => ({ draftFarm: state.farm, draftJob: state.draft }));
 
 import router from "./job-draft";
@@ -43,10 +43,14 @@ describe("the job bot", () => {
 
   it("only looks at the crew member's own farm, and the whole farm for Harnold", async () => {
     await send({ text: "x" });
-    expect(state.farm).toHaveBeenLastCalledWith("kit");
+    expect(state.farm).toHaveBeenLastCalledWith("kit", false);
     state.requireMember.mockResolvedValue({ clerkId: "boss", role: "master" });
     await send({ text: "x" });
-    expect(state.farm).toHaveBeenLastCalledWith(undefined);
+    expect(state.farm).toHaveBeenLastCalledWith(undefined, false);
+    // Another manager sees the whole farm, but not who is on leave.
+    state.requireMember.mockResolvedValue({ clerkId: "second", role: "master" });
+    await send({ text: "x" });
+    expect(state.farm).toHaveBeenLastCalledWith(undefined, true);
   });
 
   it("passes the answer to its question on", async () => {

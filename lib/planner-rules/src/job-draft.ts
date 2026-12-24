@@ -36,6 +36,10 @@ export type DraftFarm = {
   rainyDays: string[];
   /** Days each person is away. */
   leave: Record<string, string[]>;
+  /** Say only that someone isn't available, for managers who don't see leave. */
+  privateLeave?: boolean;
+  /** Names on the spray and stock list. One the person didn't say is left out. */
+  products?: string[];
   /** Set for crew: the job is theirs, and Harnold checks it. */
   self?: string;
 };
@@ -81,23 +85,52 @@ function isRealDay(date: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === date;
 }
 
-const AMOUNT = /\b(\d+(?:[.,]\d+)?)\s*(ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|g|gm|grams?|kg|kgs|kilos?|kilograms?|ppm|%)(?![a-z])/gi;
+const NUMBER_WORDS: Record<string, string> = {
+  half: "0.5", a: "1", an: "1", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10",
+  eleven: "11", twelve: "12", fifteen: "15", twenty: "20", thirty: "30", forty: "40", fifty: "50", hundred: "100",
+};
+const UNITS: Array<[name: string, words: string]> = [
+  ["ml", "ml|millilit(?:re|er)s?"], ["kg", "kgs?|kilos?|kilograms?"], ["l", "l|lit(?:re|er)s?"], ["g", "g|gms?|grams?"], ["ppm", "ppm"], ["%", "%|per ?cent"],
+  ["t", "t|tonnes?|tons?"], ["cup", "cups?|cupfuls?"], ["tsp", "tsps?|teaspoons?"], ["tbsp", "tbsps?|tablespoons?"], ["spoon", "spoons?|spoonfuls?"],
+  ["bag", "bags?"], ["bucket", "buckets?|bucketfuls?"], ["handful", "handfuls?"], ["scoop", "scoops?"], ["drop", "drops?"],
+];
+const NUMBER = `(?:\\d+(?:[.,]\\d+)?|\\b(?:${Object.keys(NUMBER_WORDS).join("|")})\\b)`;
+/** "300 g", "200 to 300 g", "two cups of", "half a litre". */
+const AMOUNT = new RegExp(`(?:(${NUMBER})\\s*(?:-|to|or)\\s*)?(${NUMBER})\\s*(?:an?\\s+)?(?:${UNITS.map(([, words]) => `(${words})`).join("|")})(?![a-z])`, "gi");
 const RATIO = /\b\d+(?:\.\d+)?\s*:\s*\d{2,}(?:\.\d+)?\b/g;
 
 function amounts(text: string): string[] {
-  const unit = (name: string) => name.startsWith("mill") ? "ml" : /^(kg|kilo)/.test(name) ? "kg" : name === "ml" || name === "ppm" || name === "%" ? name : name.startsWith("l") ? "l" : "g";
+  const number = (word: string) => Number((NUMBER_WORDS[word.toLowerCase()] ?? word).replace(",", "."));
   return [
-    ...[...text.matchAll(AMOUNT)].map((match) => `${Number(match[1]!.replace(",", "."))}${unit(match[2]!.toLowerCase())}`),
+    ...[...text.matchAll(AMOUNT)].flatMap((match) => {
+      const [whole, from, value, ...units] = match;
+      // "Take a bucket" is a tool; "a bucket of lime" is an amount.
+      if (/^an?$/i.test(value!) && !/^ of /i.test(text.slice(match.index + whole.length))) return [];
+      const unit = UNITS[units.findIndex((found) => typeof found === "string" && found)]![0];
+      return [from, value].flatMap((word) => word ? [`${number(word)}${unit}`] : []);
+    }),
     // A time such as 7:30 is not a mixing ratio.
     ...(text.match(RATIO) ?? []).map((ratio) => ratio.replace(/\s/g, "")).filter((ratio) => !/^([01]?\d|2[0-3]):[0-5]\d$/.test(ratio)),
   ];
 }
 
-/** Takes out any sentence with an amount the person did not give: rates come from the label or Harnold, never from the bot. */
-export function withoutNewRates(text: string, said: string): { text: string; removed: boolean } {
-  const given = new Set(amounts(said));
+const plain = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+
+/** The farm's products named in a text, by the whole name or by a first word that says enough ("Nordox"). */
+function namedProducts(text: string, products: string[]): string[] {
+  const words = plain(text);
+  return products.filter((name) => {
+    const whole = plain(name);
+    const first = whole.trim().split(" ")[0]!;
+    return whole.trim() && (words.includes(whole) || (first.length >= 6 && words.includes(` ${first} `)));
+  });
+}
+
+/** Takes out any sentence with an amount or product the person did not give: rates come from the label or Harnold, never from the bot. */
+export function withoutNewRates(text: string, said: string, products: string[] = []): { text: string; removed: boolean } {
+  const given = new Set([...amounts(said), ...namedProducts(said, products)]);
   const sentences = text.split(/(?<=[.!?])\s+|\n+/).map((sentence) => sentence.trim()).filter(Boolean);
-  const kept = sentences.filter((sentence) => amounts(sentence).every((amount) => given.has(amount)));
+  const kept = sentences.filter((sentence) => [...amounts(sentence), ...namedProducts(sentence, products)].every((item) => given.has(item)));
   return kept.length === sentences.length ? { text: text.trim(), removed: false } : { text: kept.join(" "), removed: true };
 }
 
@@ -129,7 +162,7 @@ function dayChecks(draft: FilledJob, date: string, farm: DraftFarm): string[] {
   }).map((warning) => warning.text);
   const holiday = publicHoliday(date);
   if (holiday) found.push(holiday);
-  for (const id of draft.assigneeIds) if (farm.leave[id]?.includes(date)) found.push(`${names[id]} is on leave`);
+  for (const id of draft.assigneeIds) if (farm.leave[id]?.includes(date)) found.push(farm.privateLeave ? `${names[id]} isn't available` : `${names[id]} is on leave`);
   return found;
 }
 
@@ -140,19 +173,27 @@ function dayChecks(draft: FilledJob, date: string, farm: DraftFarm): string[] {
  */
 export function finishJobDraft(raw: RawJobDraft, said: string, farm: DraftFarm, options: { asked?: boolean; findDay?: boolean } = {}): JobDraftResult {
   const checks: string[] = [];
+  let leftOut = false;
+  const clean = (text: string) => {
+    const result = withoutNewRates(text, said, farm.products);
+    leftOut ||= result.removed;
+    return result;
+  };
   const places = [...new Set(raw.placeIds)].flatMap((id) => farm.places.find((place) => place.id === id && !place.hidden) ?? []).slice(0, 10);
-  const location = places.length ? places.map((place) => place.name).join(", ") : raw.where.trim().slice(0, 200);
+  const location = places.length ? places.map((place) => place.name).join(", ") : clean(raw.where).text.slice(0, 200);
   const pin = places.find((place) => place.latitude !== null && place.longitude !== null);
   const people = farm.people.filter((person) => farm.self ? person.id === farm.self : raw.personIds.includes(person.id));
 
-  const title = raw.title.trim().slice(0, 180) || said.trim().split("\n")[0]!.slice(0, 180);
+  const asTitle = clean(raw.title);
+  const title = (asTitle.removed ? "" : asTitle.text.slice(0, 180)) || said.trim().split("\n")[0]!.slice(0, 180);
   const picked = currentCategory(raw.category);
   const words = suggestWork({ title, location, category: farm.categories.includes(picked) ? picked : undefined }, farm);
   const group = words.category || farm.defaultCategory;
   const workType = workTypesFor(group, farm.workTypes).includes(raw.workType) ? raw.workType : words.workType;
 
-  const notes = withoutNewRates(raw.notes, said);
-  const steps = raw.steps.map((step) => withoutNewRates(step, said));
+  const notes = clean(raw.notes).text;
+  const steps = raw.steps.map((step) => clean(step).text).filter(Boolean);
+  const question = options.asked ? { text: "", removed: false } : clean(raw.question);
   const doBy = isRealDay(raw.doBy) && raw.doBy >= farm.today ? raw.doBy : "";
   const hours = raw.hoursPerDay && raw.hoursPerDay > 0 ? Math.min(DAY_HOURS, Math.max(0.25, Math.round(raw.hoursPerDay * 4) / 4)) : null;
   const draft: FilledJob = {
@@ -160,7 +201,7 @@ export function finishJobDraft(raw: RawJobDraft, said: string, farm: DraftFarm, 
     placeIds: places.map((place) => place.id), location, latitude: pin?.latitude ?? null, longitude: pin?.longitude ?? null,
     assigneeIds: people.map((person) => person.id), assigneeNames: people.map((person) => person.name),
     scheduledDates: [], calendarStart: "", estimatedHours: hours, urgency: raw.urgency, recurrence: raw.recurrence,
-    steps: steps.map((step) => step.text).filter(Boolean).slice(0, 20), notes: notes.text, weatherNeed: raw.weatherNeed, doBy,
+    steps: steps.slice(0, 20), notes, weatherNeed: raw.weatherNeed, doBy,
   };
 
   const repeats = raw.recurrence !== "none";
@@ -186,8 +227,8 @@ export function finishJobDraft(raw: RawJobDraft, said: string, farm: DraftFarm, 
     if (fixed.length) checks.push(`Also on ${dayName(date)}: ${fixed.slice(0, 3).join(", ")}${fixed.length > 3 ? ` and ${fixed.length - 3} more` : ""}.`);
   }
 
-  if (notes.removed || steps.some((step) => step.removed)) checks.push("An amount you did not give was left out. Take rates from the label or the job's mix.");
+  if (leftOut) checks.push("An amount or product you did not give was left out. Take rates from the label or the job's mix.");
   if (workType === "Spraying") checks.push(farm.self ? "Harnold sets the mix for spray jobs." : "Set the mix for this spray job. The bot never fills in rates.");
   if (farm.self) checks.push("Harnold checks it before it goes on the plan.");
-  return { draft, checks, question: options.asked ? "" : raw.question.trim().slice(0, 200) };
+  return { draft, checks, question: question.removed ? "" : question.text.slice(0, 200) };
 }

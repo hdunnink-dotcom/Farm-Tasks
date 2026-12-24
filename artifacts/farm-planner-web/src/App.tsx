@@ -21,6 +21,7 @@ import {
   isRouteModuleLoadError,
   refreshApp,
 } from '@/lib/route-load-recovery';
+import { forgetMapLayers } from '@/hooks/use-map-layers';
 import { AUTH_DISABLED, normalizePublishableKey } from '@/lib/auth-config';
 import { notifyAuthRecovery } from '@/lib/offline-fieldbook';
 
@@ -141,6 +142,9 @@ function navigateClerk(to: string, replace: boolean, setLocation: ReturnType<typ
 
 function ProtectedPage({ component: Page }: { component: ComponentType }) {
   const { isLoaded, isSignedIn } = useAuth();
+  useEffect(() => {
+    if (isLoaded && !isSignedIn && !AUTH_DISABLED && navigator.onLine) forgetMapLayers();
+  }, [isLoaded, isSignedIn]);
   const returnUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   const member = useMe(Boolean(isLoaded && isSignedIn));
 

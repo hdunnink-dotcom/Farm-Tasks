@@ -22,6 +22,7 @@ describe("peopleToRemind", () => {
     expect(peopleToRemind({ date: TUESDAY, members, tasks: [], handled: new Set() })).toEqual([]);
     expect(peopleToRemind({ date: TUESDAY, members, tasks: [job("sam", TUESDAY, { skippedReason: "Rain" })], handled: new Set() })).toEqual([]);
     expect(names(peopleToRemind({ date: FRIDAY, members, tasks: [job("sam", FRIDAY)], handled: new Set() }))).toEqual(["sam"]);
+    for (const reviewStatus of ["pending", "rejected"]) expect(peopleToRemind({ date: FRIDAY, members, tasks: [job("sam", FRIDAY, { reviewStatus })], handled: new Set() })).toEqual([]);
   });
   it("leaves out who submitted or was reminded, and who has no email", () => {
     const members = [person("kit"), person("lou"), person("sam", { email: "" })];

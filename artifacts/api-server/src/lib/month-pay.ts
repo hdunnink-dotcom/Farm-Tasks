@@ -44,6 +44,8 @@ async function loadMonth(month: string): Promise<Loaded> {
   };
 }
 
+const sharedLine = (name: string) => `Two people use the line ${name} in the Assumptions tab, so their pay and email can't be told apart. Give each their full name there.`;
+const sharedNames = (report: MonthReport) => [...new Set(report.people.map((person) => person.name).filter((name, index, all) => all.indexOf(name) !== index))];
 const names = (people: Array<{ name: string }>) => people.map((person) => person.name).join(" and ");
 const recipients = (staff: StaffRow[]) => staff.filter((row) => row.email).map(({ name, email }) => ({ name, email }));
 
@@ -72,6 +74,7 @@ export async function monthPay(month: string): Promise<MonthPayValue> {
     return staffFor(name, sheet.staff)?.name ?? name;
   };
   const warnings = [
+    ...sharedNames(report).map(sharedLine),
     ...people.flatMap((person) => person.rate === null
       ? [`${person.name} has no rate in the Assumptions tab, so there is no pay for ${person.hours} h.`]
       : person.email ? [] : [noEmail(person.name)]),
@@ -137,7 +140,8 @@ export async function monthFile(month: string, file: string, preparedOn: string)
   return buildFile(await loadMonth(month), month, file, preparedOn);
 }
 
-export type SendChoice = { timesheets: string[]; summary: boolean; smartly: boolean };
+/** `sentBefore` is how many emails the screen knew of, so a second tap after a lost connection sends nothing twice. */
+export type SendChoice = { timesheets: string[]; summary: boolean; smartly: boolean; sentBefore: number };
 
 /** Emails the chosen files. Each is sent on its own, so one that fails doesn't stop the rest. */
 export async function sendMonth(month: string, choice: SendChoice, preparedOn: string): Promise<{ sent: string[]; problems: string[] }> {
@@ -151,9 +155,12 @@ export async function sendMonth(month: string, choice: SendChoice, preparedOn: s
   const sent: string[] = [];
   const problems: string[] = [];
   try {
+    // Read again now nobody else can be sending.
+    if (((await getMonth(month))?.sent.length ?? 0) !== choice.sentBefore) throw new MonthProblem("Some of these already went out. Look at what was sent, then tick what is still needed.");
     const loaded = await loadMonth(month);
     const { report, sheet, smartly } = loaded;
     const { label, reference } = report;
+    const shared = sharedNames(report);
     const send = async (kind: MonthSent["kind"], name: string, what: string, mail: Omit<FarmMail, "files">, file: string, extra: MailFile[] = []) => {
       try {
         const main = await buildFile(loaded, month, file, preparedOn);
@@ -164,12 +171,18 @@ export async function sendMonth(month: string, choice: SendChoice, preparedOn: s
         return;
       }
       sent.push(what);
-      await recordSent(month, { kind, name, at: new Date().toISOString() });
+      try {
+        await recordSent(month, { kind, name, at: new Date().toISOString() });
+      } catch (err) {
+        logger.error({ err, month, kind }, "Could not note a sent month file");
+        problems.push(`${what} went out, but the app could not note that. Don't send it again.`);
+      }
     };
 
     for (const memberId of choice.timesheets) {
       const person = report.people.find((item) => item.memberId === memberId);
       if (!person) continue;
+      if (shared.includes(person.name)) { problems.push(sharedLine(person.name)); continue; }
       if (!person.email) { problems.push(noEmail(person.name)); continue; }
       await send("timesheet", person.name, `${person.name}'s timesheet`, {
         to: [person.email], subject: `Mahakaruna Farm: your timesheet for ${label}`,

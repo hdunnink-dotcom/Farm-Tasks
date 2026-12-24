@@ -4,6 +4,15 @@ import { getGetMapLayersQueryKey, getMapLayers, listPlaces, type FarmMapLayers }
 /** Last shapes the phone loaded, so the map still draws in a gully with no signal. */
 export const MAP_STORE_KEY = 'farm-map-layers';
 
+/** The shapes are for members only, so they go when someone signs out on this phone. */
+export function forgetMapLayers(): void {
+  try {
+    localStorage.removeItem(MAP_STORE_KEY);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+
 function keptLayers(): FarmMapLayers | undefined {
   try {
     const kept = JSON.parse(localStorage.getItem(MAP_STORE_KEY) ?? 'null');

@@ -47,9 +47,9 @@ export function useCrewNotes(scope: string | null) {
     return () => { window.clearInterval(timer); window.removeEventListener('online', send); };
   }, [send]);
 
-  const add = useCallback((taskId: string, text: string) => {
+  const add = useCallback((taskId: string, text: string, title?: string) => {
     if (!scope) return;
-    queueNote(scope, { id: crypto.randomUUID(), taskId, text });
+    queueNote(scope, { id: crypto.randomUUID(), taskId, text, title });
     redraw((count) => count + 1);
     void send();
   }, [scope, send]);

@@ -2,6 +2,7 @@ import { Link, useLocation } from 'wouter';
 import { JobCrewNotes } from '@/components/crew-notes';
 import { JobMap } from '@/components/farm-map';
 import { useAuth, UserButton } from '@clerk/react';
+import { NotSaved } from '@/components/not-saved';
 import { useMe } from '@/hooks/use-me';
 import { useNeedsYouCount } from '@/hooks/use-moves';
 import { JobMix } from '@/components/spray/job-mix';
@@ -144,6 +145,7 @@ export function PlannerShell({
   syncStatus?: PlannerSyncStatus;
 }) {
   const { isSignedIn, isLoaded } = useAuth();
+  const { data: shellMe } = useMe(Boolean(isLoaded && isSignedIn));
   const [browserOnline, setBrowserOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   useEffect(() => {
     const handleOnline = () => setBrowserOnline(true);
@@ -221,6 +223,7 @@ export function PlannerShell({
             )}
           </div>
         </header>
+        {shellMe && <NotSaved scope={shellMe.clerkId} />}
         {children}
         <Navigation mobile />
       </main>

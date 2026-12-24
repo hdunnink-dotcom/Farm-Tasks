@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock("@workspace/db", () => ({ db: {}, farmLeaveDays: {}, farmMembers: {} }));
 vi.mock("@workspace/integrations-anthropic-ai", () => ({ anthropic: { messages: { create: state.create } }, claudeModel: () => "test-model" }));
 vi.mock("./farm-sheet", () => ({ listSheetTasks: vi.fn() }));
+vi.mock("./spray-store", () => ({ getProducts: vi.fn() }));
 vi.mock("./places", () => ({ listPlaces: vi.fn() }));
 vi.mock("./farm-settings", () => ({ getFarmSettings: vi.fn() }));
 vi.mock("./weather-forecast", () => ({ getCrewPlanWeather: vi.fn() }));

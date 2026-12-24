@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { DraftFarmJobBody, DraftFarmJobResponse } from "@workspace/api-zod";
-import { isMaster, requireMember } from "../lib/farm-access";
+import { isHarnold, isMaster, requireMember } from "../lib/farm-access";
 import { draftFarm, draftJob } from "../lib/job-draft";
 
 const router: IRouter = Router();
@@ -13,7 +13,7 @@ router.post("/tasks/draft", async (req, res): Promise<void> => {
   const text = body.success ? body.data.text.trim() : "";
   if (!body.success || !text) { res.status(400).json({ error: "Say what needs doing first, up to 1000 letters." }); return; }
   try {
-    const farm = await draftFarm(isMaster(member) ? undefined : member.clerkId);
+    const farm = await draftFarm(isMaster(member) ? undefined : member.clerkId, isMaster(member) && !isHarnold(member));
     const earlier = body.data.question ? { question: body.data.question, answer: body.data.answer?.trim() ?? "" } : undefined;
     const { draft: { steps, ...job }, ...rest } = await draftJob(text, farm, earlier);
     res.json(DraftFarmJobResponse.parse({

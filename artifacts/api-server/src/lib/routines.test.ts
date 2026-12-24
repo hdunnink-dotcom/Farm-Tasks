@@ -41,6 +41,15 @@ describe("routines", () => {
     ]);
   });
 
+  it("keeps notes apart when the hours and the work log have the same routine", () => {
+    const both = buildRoutines(HOURS, [["2026-10-05", "Home block", "Mowing", "", "Done"], ["2026-11-02", "Home block", "Mowing", "", "Done"]]);
+    const first = routineRows(both, []).map((row, index) => row.map((cell, column) => column === 9 ? `note ${index}` : String(cell)));
+    expect(routineRows(both, first).map((row) => row[9])).toEqual(["note 0", "note 1"]);
+    // Gone from the list and back again later, a note still finds its own line.
+    const gone = routineRows([], first).map((row) => row.map(String));
+    expect(routineRows(both, gone).map((row) => row[9])).toEqual(["note 0", "note 1"]);
+  });
+
   it("reads as short lines for the bot", () => {
     expect(routineLines(buildRoutines(HOURS, LOG))).toEqual(["Mowing, Home block (Property & Grounds): about 5 h each time, about every 14 days, last on 2026-11-02", "Codling moth traps weekly read, Home block: about every 7 days, last on 2026-11-16"]);
   });

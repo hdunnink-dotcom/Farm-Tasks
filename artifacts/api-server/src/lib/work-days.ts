@@ -57,11 +57,11 @@ type Person = { clerkId: string; displayName: string; email: string; workDays: n
 export function peopleToRemind(input: {
   date: string;
   members: Person[];
-  tasks: Array<{ assigneeId?: string; assigneeIds?: string[]; scheduledDates?: string[]; calendarStart: string; skippedReason?: string }>;
+  tasks: Array<{ assigneeId?: string; assigneeIds?: string[]; scheduledDates?: string[]; calendarStart: string; skippedReason?: string; reviewStatus?: string }>;
   handled: Set<string>;
 }): Person[] {
   const withJob = new Set(input.tasks
-    .filter((task) => !task.skippedReason && taskDays(task).includes(input.date))
+    .filter((task) => !task.skippedReason && (task.reviewStatus ?? "approved") === "approved" && taskDays(task).includes(input.date))
     .flatMap((task) => task.assigneeIds?.length ? task.assigneeIds : task.assigneeId ? [task.assigneeId] : []));
   return input.members.filter((member) => member.email && !input.handled.has(member.clerkId) && isCheckDay(member, input.date, withJob.has(member.clerkId)));
 }

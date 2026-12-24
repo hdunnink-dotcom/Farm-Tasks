@@ -7,6 +7,7 @@ import { getFarmSettings } from "./farm-settings";
 import { listSheetTasks } from "./farm-sheet";
 import { logger } from "./logger";
 import { listPlaces } from "./places";
+import { getProducts } from "./spray-store";
 import { taskAssignedTo } from "./task-access";
 import { getCrewPlanWeather } from "./weather-forecast";
 
@@ -79,7 +80,7 @@ async function askClaude(said: string, farm: DraftFarm, earlier?: EarlierQuestio
     system: SYSTEM,
     output_config: { effort: "low", format: answerFormat },
     messages: [{ role: "user", content: `${lists}\n\nThe line:\n${said}${earlier ? `\n\nYou asked: ${earlier.question}\nAnswer: ${earlier.answer || "No answer, carry on without it."}` : ""}` }],
-  }, { timeout: 30_000, maxRetries: 1 });
+  }, { timeout: 20_000, maxRetries: 0 });
   if (response.stop_reason !== "end_turn") throw new Error(`No usable answer: ${response.stop_reason}`);
   const { people, ...rest } = answerSchema.parse(JSON.parse(response.content.flatMap((block) => block.type === "text" ? [block.text] : []).at(-1) ?? ""));
   return { ...rest, personIds: people.flatMap((key) => farm.people[Number(/^p(\d+)$/.exec(key)?.[1]) - 1]?.id ?? []) };
@@ -108,12 +109,13 @@ export async function draftJob(said: string, farm: DraftFarm, earlier?: EarlierQ
   }
 }
 
-/** What the rules need to know about the farm. Crew only get their own jobs in it. */
-export async function draftFarm(self?: string, now = new Date()): Promise<DraftFarm> {
+/** What the rules need to know about the farm. Crew only get their own jobs in it; only Harnold reads who is on leave. */
+export async function draftFarm(self?: string, privateLeave = false, now = new Date()): Promise<DraftFarm> {
   const today = aucklandDate(now);
-  const [settings, places, members, tasks, leave, forecast] = await Promise.all([
+  const [settings, places, members, tasks, leave, products, forecast] = await Promise.all([
     getFarmSettings(), listPlaces(), db.select().from(farmMembers), listSheetTasks(),
     db.select({ memberId: farmLeaveDays.memberId, date: farmLeaveDays.workDate }).from(farmLeaveDays).where(gte(farmLeaveDays.workDate, today)),
+    getProducts(),
     // The job can still be filled in without the forecast.
     getCrewPlanWeather({}).catch(() => null),
   ]);
@@ -126,6 +128,6 @@ export async function draftFarm(self?: string, now = new Date()): Promise<DraftF
     tasks: tasks.filter((task) => !task.done && !task.skippedReason && (!self || taskAssignedTo(task, self)))
       .map((task) => ({ ...task, scheduledDates: task.scheduledDates ?? [], assigneeIds: task.assigneeIds?.length ? task.assigneeIds : task.assigneeId ? [task.assigneeId] : [] })),
     rainyDays: (forecast?.days ?? []).filter((day) => day.totalRainMm >= RAIN_DAY_MM).map((day) => day.date),
-    leave: away, ...(self ? { self } : {}),
+    leave: away, privateLeave, products: products.map((product) => product.name), ...(self ? { self } : {}),
   };
 }

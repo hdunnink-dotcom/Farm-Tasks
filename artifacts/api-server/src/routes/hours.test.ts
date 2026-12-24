@@ -169,6 +169,13 @@ describe("PUT /hours/:memberId/:taskId", () => {
     expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ memberId: "sam", memberName: "Sam" }));
   });
 
+  it("still corrects hours on a job that is deleted", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.findWorkEntry.mockResolvedValue({ memberId: "sam", memberName: "Sam", taskId: "zz", taskTitle: "Old job", category: "Orchards", date: TODAY, hours: 1, note: "", savedOn: TODAY, changed: false, changedByName: "" });
+    expect((await request("PUT", "/hours/sam/zz", { date: TODAY, hours: 1.5 })).status).toBe(200);
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ taskId: "zz", taskTitle: "Old job", category: "Orchards", memberName: "Sam" }));
+  });
+
   it("refuses a day still to come and a missing job", async () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     expect((await request("PUT", "/hours/lou/a", { date: "2999-01-01", hours: 2 })).status).toBe(400);

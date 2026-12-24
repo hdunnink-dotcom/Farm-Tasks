@@ -3,9 +3,11 @@ import { AddCrewNoteBody, AddCrewNoteResponse, ListNewCrewNotesResponse } from "
 import { markCrewNoteSeen, newCrewNotes, noteTime, saveCrewNote } from "../lib/crew-notes";
 import { isMaster, requireMember } from "../lib/farm-access";
 import { findSheetTask } from "../lib/farm-sheet";
+import { resolveTaskId } from "../lib/task-id-param";
 import { workerSees } from "../lib/task-access";
 
 const router: IRouter = Router();
+router.param("taskId", resolveTaskId);
 
 /** Anyone can leave a note on a job they can see; spray jobs are on everyone's Sprays page. */
 router.post("/tasks/:taskId/notes", async (req, res): Promise<void> => {

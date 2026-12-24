@@ -4,7 +4,7 @@ const state = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock("@workspace/integrations-anthropic-ai", () => ({ anthropic: { messages: { create: state.create } }, claudeModel: () => "claude-test" }));
 vi.mock("@workspace/db", async (importOriginal) => ({ ...(await importOriginal<typeof import("@workspace/db")>()), db: {} }));
 
-import { knownNumbersOnly, monthFacts, reviewLines, writeReview, type ReviewInput } from "./month-review";
+import { knownNumbersOnly, monthFacts, reviewLines, writeReview, type ReviewInput, plannedHours } from "./month-review";
 
 const entry = (over: Record<string, unknown> = {}) => ({
   memberId: "kit", memberName: "Kit Example", taskId: "release", taskTitle: "Hand release Fern gully", location: "Fern gully", date: "2026-12-02", hours: 4,
@@ -100,4 +100,11 @@ describe("the written summary", () => {
     expect(await writeReview(input({ now: [] }))).toMatchObject({ lines: ["No hours in December 2026 yet."], summary: [] });
     expect(state.create).not.toHaveBeenCalled();
   });
+});
+
+it("counts the days already worked in what was planned", () => {
+  const task = { scheduledDates: ["2026-12-16"], calendarStart: "2026-12-16", estimatedHours: 8, assigneeIds: ["kit"] };
+  const day = (date: string) => ({ date, hours: 8 });
+  expect(plannedHours(task, [day("2026-12-14"), day("2026-12-15"), day("2026-12-16")])).toBe(24);
+  expect(plannedHours({ ...task, assigneeIds: [] }, [])).toBe(8);
 });

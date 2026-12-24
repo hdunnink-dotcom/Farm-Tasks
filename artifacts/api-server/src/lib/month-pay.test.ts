@@ -95,7 +95,7 @@ describe("writeMonthToSheet", () => {
 });
 
 describe("sendMonth", () => {
-  const all = { timesheets: ["kit", "sam"], summary: true, smartly: true };
+  const all = { timesheets: ["kit", "sam"], summary: true, smartly: true, sentBefore: 0 };
   it("sends each person only their own, and the summary with the invoices", async () => {
     const result = await sendMonth("2026-12", all, "2027-01-03");
     const mails = mock.send.mock.calls.map(([mail]) => ({ to: mail.to, files: mail.files.map((file: { name: string }) => file.name) }));
@@ -116,6 +116,25 @@ describe("sendMonth", () => {
     expect(result.sent).toEqual(["Summary to Ari and Noa", "Smartly file to Ari"]);
     expect(result.problems.join(" ")).toMatch(/Kit's timesheet.*lou\.pdf/);
     expect(mock.record).toHaveBeenCalledTimes(2);
+  });
+  it("sends nothing when more went out than the screen shows, such as after a lost connection", async () => {
+    mock.getMonth.mockResolvedValueOnce(APPROVED).mockResolvedValue({ ...APPROVED, sent: [{ kind: "timesheet", name: "Kit", at: "" }] });
+    await expect(sendMonth("2026-12", all, "2027-01-03")).rejects.toThrow(/already went out/);
+    expect(mock.send).not.toHaveBeenCalled();
+    expect(mock.release).toHaveBeenCalled();
+  });
+  it("says so when an email went but could not be noted, and carries on", async () => {
+    mock.record.mockRejectedValueOnce(new Error("db"));
+    const result = await sendMonth("2026-12", all, "2027-01-03");
+    expect(result.sent).toHaveLength(3);
+    expect(result.problems.join(" ")).toMatch(/Kit's timesheet went out, but/);
+  });
+  it("keeps a timesheet back when two people share a line in the sheet", async () => {
+    mock.entries.mockResolvedValue({ entries: [entry("kit", "Kit One", "2026-12-01", 6), entry("kit2", "Kit Two", "2026-12-02", 2)], history: [] });
+    expect((await monthPay("2026-12")).warnings.join(" ")).toMatch(/Two people use the line Kit/);
+    const result = await sendMonth("2026-12", { ...all, timesheets: ["kit", "kit2"], summary: false, smartly: false }, "2027-01-03");
+    expect(mock.send).not.toHaveBeenCalled();
+    expect(result.problems[0]).toMatch(/Two people use the line Kit/);
   });
   it("sends nothing unless approved, written, allowed and not already sending", async () => {
     const refused = async (reason: RegExp) => { await expect(sendMonth("2026-12", all, "2027-01-03")).rejects.toThrow(reason); expect(mock.send).not.toHaveBeenCalled(); };

@@ -190,6 +190,12 @@ export async function writeReview(input: ReviewInput): Promise<MonthReview> {
   }
 }
 
+/** Hours a job was planned for. Partly done takes past days off a job, so days already worked count too. */
+export function plannedHours(task: { scheduledDates?: string[]; calendarStart?: string; estimatedHours?: number | null; assigneeIds?: string[] }, worked: Array<{ date: string }>): number {
+  const days = new Set([...taskDays({ scheduledDates: task.scheduledDates, calendarStart: task.calendarStart ?? "" }), ...worked.map((entry) => entry.date)]);
+  return (task.estimatedHours ?? 0) * Math.max(1, days.size) * Math.max(1, task.assigneeIds?.length ?? 0);
+}
+
 /** Reads the month, last month and the same month last year, and writes it up. */
 export async function monthReview(month: string, now = new Date()): Promise<MonthReview> {
   const read = async (of: string) => { const { from, to } = monthDates(of)!; return (await monthEntries(from, to)).entries; };
@@ -205,7 +211,7 @@ export async function monthReview(month: string, now = new Date()): Promise<Mont
     month, today: aucklandDate(now), now: current, lastMonth, lastYear,
     jobs: planned.map((task) => ({
       id: task.id, title: task.task,
-      planned: task.estimatedHours! * Math.max(1, taskDays({ scheduledDates: task.scheduledDates, calendarStart: task.calendarStart ?? "" }).length) * Math.max(1, task.assigneeIds?.length ?? 0),
+      planned: plannedHours(task, worked.get(task.id) ?? []),
       worked: (worked.get(task.id) ?? []).reduce((sum, entry) => sum + entry.hours, 0),
     })),
     staff: sheet?.staff ?? null, budget: sheet ? budgetTotals(sheet.top, month) : null,

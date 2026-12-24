@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { listCrewNotes, saveCrewNote, type CrewNoteRecord } from "../lib/crew-notes";
 import { taskAssignedTo, workerSees } from "../lib/task-access";
+import { resolveTaskId } from "../lib/task-id-param";
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
   ListSprayPlanResponse,
@@ -412,39 +413,7 @@ async function authorizedAssignments(input: {
   };
 }
 
-/**
- * Some imported calendar task IDs contain percent codes themselves (for
- * example "ics-https%3A%2F%2F..."). The web client puts IDs into the URL
- * without escaping, so Express decodes them into a different string. When the
- * decoded ID does not exist but the raw path segment does, use the raw one.
- */
-function rawTaskIdSegment(originalUrl: string): string | undefined {
-  return /\/tasks\/([^/?#]+)/.exec(originalUrl)?.[1];
-}
-
-function safeDecode(value: string): string {
-  try { return decodeURIComponent(value); } catch { return value; }
-}
-
-router.param("taskId", async (req, _res, next, value: string) => {
-  try {
-    const raw = rawTaskIdSegment(req.originalUrl);
-    // Only IDs that arrived with escape codes need resolving.
-    if (raw && raw !== value && !(await findSheetTask(value))) {
-      if (await findSheetTask(raw)) {
-        req.params.taskId = raw;
-      } else {
-        // Proxies may normalise parts of the escaping (Google's front end turns
-        // %40 into @), so compare fully decoded forms as a last resort.
-        const match = (await listSheetTasks()).find((task) => task.id !== value && safeDecode(task.id) === value);
-        if (match) req.params.taskId = match.id;
-      }
-    }
-    next();
-  } catch (error) {
-    next(error);
-  }
-});
+router.param("taskId", resolveTaskId);
 
 /**
  * Every approved spray job, so the whole crew can read and print the spray
@@ -812,6 +781,14 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         }
       }
     }
+    if (partlyMove?.note) {
+      // Before the job itself: if this fails nothing has changed, and the phone sends it all again.
+      // Kept with the crew notes, so the job's own notes and its calendar event stay as Harnold wrote them.
+      await saveCrewNote({
+        id: body.data.clientOperationId ?? randomUUID(), taskId: existing.id, taskTitle: existing.task, memberId: member.clerkId, memberName: member.displayName ?? "",
+        text: `Partly done ${shortDayLabel(partlyMove.workedDay)}. What's left: ${partlyMove.note}`, writtenAt: new Date(), seen: true,
+      });
+    }
     const task = await updateSheetTask(
       params.data.taskId,
       input,
@@ -844,17 +821,6 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
       } catch (error) {
         // The move itself is saved; only Harnold's note of it failed.
         req.log.error({ err: error }, "Could not record task move");
-      }
-    }
-    if (partlyMove?.note) {
-      try {
-        // Kept with the crew notes, so the job's own notes and its calendar event stay as Harnold wrote them.
-        await saveCrewNote({
-          id: randomUUID(), taskId: task.id, taskTitle: task.task, memberId: member.clerkId, memberName: member.displayName ?? "",
-          text: `Partly done ${shortDayLabel(partlyMove.workedDay)}. What's left: ${partlyMove.note}`, writtenAt: new Date(), seen: true,
-        });
-      } catch (error) {
-        req.log.error({ err: error }, "Could not keep what's left of a partly done job");
       }
     }
     if (partlyMove && !isMaster(member)) {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MonthPay, MonthSent, SendMonthInput } from '@workspace/api-client-react';
+import { aucklandDate } from '@workspace/planner-rules';
 import { dayLabel } from '@/lib/month-check';
 
 type Item = { key: string; label: string; to: string; sentAt?: string; disabled: boolean };
@@ -36,7 +37,7 @@ export function MonthSend({ pay, sent, onSend }: {
     setSending(true);
     setProblem('');
     setResult(null);
-    onSend({ timesheets: pay.people.map((person) => person.memberId).filter((id) => chosen.has(id)), summary: chosen.has(':summary'), smartly: chosen.has(':smartly') })
+    onSend({ timesheets: pay.people.map((person) => person.memberId).filter((id) => chosen.has(id)), summary: chosen.has(':summary'), smartly: chosen.has(':smartly'), sentBefore: sent.length })
       .then(setResult, (cause: unknown) => setProblem(cause instanceof Error ? cause.message : 'Could not send.'))
       .finally(() => setSending(false));
   };
@@ -53,7 +54,7 @@ export function MonthSend({ pay, sent, onSend }: {
               <input type="checkbox" checked={chosen.has(item.key)} disabled={item.disabled || sending} onChange={() => toggle(item.key)} />
               <span className="font-semibold">{item.label}</span>
               <span className="text-[hsl(var(--muted-foreground))]">{item.to}</span>
-              {item.sentAt && <span className="text-[hsl(var(--primary))]">Sent {dayLabel(item.sentAt.slice(0, 10))}</span>}
+              {item.sentAt && <span className="text-[hsl(var(--primary))]">Sent {dayLabel(aucklandDate(new Date(item.sentAt)))}</span>}
             </label>
           </li>
         ))}

@@ -82,7 +82,7 @@ describe('the job bot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fill it in for me' }));
     await waitFor(() => expect(onContinue).toHaveBeenCalledWith(filled, ['Day picked for you: Tue 5 Jan.']));
     // Today is only the day shown first, not a day that was picked.
-    expect(state.draft).toHaveBeenCalledWith({ text: 'release the plants' });
+    expect(state.draft).toHaveBeenCalledWith({ text: 'release the plants' }, expect.anything());
   });
 
   it('plans around what was picked by hand', async () => {
@@ -90,7 +90,7 @@ describe('the job bot', () => {
     const onContinue = open({ initialDate: '2027-01-07', initialAssigneeIds: ['kit'] });
     fireEvent.click(screen.getByRole('button', { name: 'Fill it in for me' }));
     await waitFor(() => expect(onContinue).toHaveBeenCalled());
-    expect(state.draft).toHaveBeenCalledWith({ text: 'release the plants\nDay: 2027-01-07\nFor: Kit' });
+    expect(state.draft).toHaveBeenCalledWith({ text: 'release the plants\nDay: 2027-01-07\nFor: Kit' }, expect.anything());
     expect(onContinue.mock.calls[0]![0]).toMatchObject({ calendarStart: '2027-01-07', scheduledDates: ['2027-01-07'], assigneeIds: ['kit'], assigneeNames: ['Kit'], placeIds: ['g1'] });
   });
 
@@ -102,7 +102,7 @@ describe('the job bot', () => {
     expect(onContinue).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     await waitFor(() => expect(onContinue).toHaveBeenCalledWith(filled, ['ok']));
-    expect(state.draft).toHaveBeenLastCalledWith({ text: 'release the plants', question: 'Which gully?', answer: 'Fern gully' });
+    expect(state.draft).toHaveBeenLastCalledWith({ text: 'release the plants', question: 'Which gully?', answer: 'Fern gully' }, expect.anything());
   });
 
   it('lets the question be skipped', async () => {
@@ -111,6 +111,29 @@ describe('the job bot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fill it in for me' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
     expect(onContinue).toHaveBeenCalledWith(filled, ['look']);
+  });
+
+  it('leaves saving by hand open while the bot is thinking, and drops its late answer', async () => {
+    let answer: (value: unknown) => void = () => {};
+    state.draft.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onContinue = open({ onSave });
+    fireEvent.click(screen.getByRole('button', { name: 'Fill it in for me' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ task: 'release the plants' })));
+    await act(async () => answer({ draft: filled, checks: [], question: '', filledBy: 'claude' }));
+    expect(onContinue).not.toHaveBeenCalled();
+  });
+
+  it('can be stopped, and gives the line back', async () => {
+    state.draft.mockReturnValue(new Promise(() => {}));
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Fill it in for me' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop, I will fill it in' }));
+    const box = screen.getByLabelText('What needs doing?') as HTMLTextAreaElement;
+    expect([box.value, box.disabled]).toEqual(['release the plants', false]);
+    expect((state.draft.mock.calls[0]![1] as { signal: AbortSignal }).signal.aborted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Fill it in for me' })).toBeTruthy();
   });
 
   it('keeps the words when there is no signal', async () => {
