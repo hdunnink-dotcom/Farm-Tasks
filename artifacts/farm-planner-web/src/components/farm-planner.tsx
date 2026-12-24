@@ -307,7 +307,8 @@ const conflictFields: Array<{
 }> = [
   { label: 'Task name', value: (task) => task.task },
   { label: 'Completed', value: (task) => task.done },
-  { label: 'Work group', value: (task) => task.group },
+  { label: 'Main category', value: (task) => task.group },
+  { label: 'Type of work', value: (task) => task.workType ?? '' },
   { label: 'Priority', value: (task) => task.urgency },
   { label: 'Schedule', value: (task) => formatTaskScheduledDates(task) ?? task.calendarStart },
   { label: 'Repeat', value: (task) => task.recurrence ?? (task.repeatWeekly ? 'weekly' : 'none') },

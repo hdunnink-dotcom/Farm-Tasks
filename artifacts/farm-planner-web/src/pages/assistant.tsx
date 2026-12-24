@@ -1,3 +1,4 @@
+import { currentCategory, MAIN_CATEGORIES } from '@workspace/planner-rules';
 import { useState } from 'react';
 import { Bot, CalendarDays, Check, Clipboard, ExternalLink, Mail, Pause, Play, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -194,17 +195,9 @@ export default function AssistantPage() {
             {editingTask.task.proposedCategory && <p className="mt-2 text-xs leading-5 text-[hsl(var(--muted-foreground))]">Claude suggested “{editingTask.task.proposedCategory}”. Select the closest approved category below.</p>}
             <form onSubmit={handleEditAndApproveSubmit} className="mt-5 space-y-4">
               <label className="block text-xs font-semibold">Title<input name="title" defaultValue={editingTask.task.title} required className="field-input mt-1.5 w-full" /></label>
-              <label className="block text-xs font-semibold">Group
-                <select name="groupName" defaultValue={editingTask.task.groupName} required className="field-input mt-1.5 w-full">
-                  <option value="Orchards">Orchards</option>
-                  <option value="Planting">Planting</option>
-                  <option value="Gullies">Gullies</option>
-                  <option value="Repair">Repair</option>
-                  <option value="Trapping">Trapping</option>
-                  <option value="Admin">Admin</option>
-                  <option value="Yurts">Yurts</option>
-                  <option value="Meat">Meat</option>
-                  <option value="Pommeu">Pommeu</option>
+              <label className="block text-xs font-semibold">Main category
+                <select name="groupName" defaultValue={currentCategory(editingTask.task.groupName)} required className="field-input mt-1.5 w-full">
+                  {MAIN_CATEGORIES.map((name) => <option key={name} value={name}>{name}</option>)}
                 </select>
               </label>
               <label className="block text-xs font-semibold">Due Date (YYYY-MM-DD)<input name="dueDate" defaultValue={editingTask.task.dueDate ? editingTask.task.dueDate.slice(0,10) : ''} className="field-input mt-1.5 w-full" placeholder="e.g. 2024-11-20" /></label>

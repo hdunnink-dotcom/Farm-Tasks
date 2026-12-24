@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 const entry = (extra: Partial<HoursEntry>): HoursEntry => ({
   memberId: 'kit', memberName: 'Kit', taskId: 'a', taskTitle: 'Mow orchard rows', date: '2026-12-14', hours: 2,
-  note: '', savedOn: '2026-12-14', changed: false, changedByName: '', category: '', location: '', activity: '', ...extra,
+  note: '', savedOn: '2026-12-14', changed: false, changedByName: '', category: 'Orchards', location: '', activity: '', ...extra,
 });
 const entries = [
   entry({}),
@@ -56,10 +56,22 @@ describe('HoursView for Harnold', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kit' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change Mow orchard rows, Mon 14 Dec' }));
     fireEvent.change(screen.getByLabelText('Hours'), { target: { value: '2.5' } });
-    fireEvent.change(screen.getByLabelText('Activity'), { target: { value: 'Mowing' } });
+    fireEvent.change(screen.getByLabelText('Type of work'), { target: { value: 'Pruning' } });
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Top rows' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(props.onEdit).toHaveBeenCalledWith(entries[0], { hours: 2.5, activity: 'Mowing', note: 'Top rows' });
+    expect(props.onEdit).toHaveBeenCalledWith(entries[0], { hours: 2.5, activity: 'Pruning', note: 'Top rows' });
+  });
+
+  it('can move hours that are not on a job to another category', () => {
+    const other = entry({ taskId: 'other-others-other', taskTitle: 'Others: Other', category: 'Others', activity: 'Other' });
+    const props = renderView({ entries: [other] });
+    fireEvent.click(screen.getByRole('button', { name: 'Kit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Change Others: Other/ }));
+    fireEvent.change(screen.getByLabelText('Main category'), { target: { value: 'Orchards' } });
+    expect((screen.getByLabelText('Type of work') as HTMLSelectElement).value).toBe('');
+    fireEvent.change(screen.getByLabelText('Type of work'), { target: { value: 'Pruning' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(props.onEdit).toHaveBeenCalledWith(other, { hours: other.hours, activity: 'Pruning', note: other.note, category: 'Orchards' });
   });
 
   it('shows the activity and note under the job', () => {

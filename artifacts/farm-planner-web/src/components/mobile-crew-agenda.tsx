@@ -87,6 +87,7 @@ function isAssignedTo(task: FarmTask, userId: string): boolean {
 function taskInputForSave(task: FarmTask, done: boolean): TaskInput {
   return {
     group: task.group,
+    workType: task.workType,
     task: task.task,
     done,
     urgency: task.urgency,

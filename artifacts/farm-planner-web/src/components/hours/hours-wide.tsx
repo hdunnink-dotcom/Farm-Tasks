@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { HoursEntry, HoursEvent } from '@workspace/api-client-react';
+import type { HoursEntry, HoursEvent, WorkTypes } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { canEditHours, historyLine, hoursText, teamWeek } from '@/lib/hours-week';
 import { dayTotals, periodLabel, periodRange, personSummaries, workBreakdown, type HoursMode } from '@/lib/hours-summary';
@@ -21,7 +21,7 @@ function cell(hours: number | undefined): string {
 }
 
 /** Harnold's Hours page on a PC: a week or a month by person, day, work type and job. */
-export function HoursWide({ meId, today, mode, start, entries, history, onMode, onPeriod, onEdit, onPrint }: {
+export function HoursWide({ meId, today, mode, start, entries, history, onMode, onPeriod, onEdit, onPrint, workTypes }: {
   meId: string;
   today: string;
   mode: HoursMode;
@@ -31,6 +31,7 @@ export function HoursWide({ meId, today, mode, start, entries, history, onMode, 
   onMode: (mode: HoursMode) => void;
   onPeriod: (by: -1 | 1) => void;
   onEdit: EditHours;
+  workTypes?: WorkTypes;
   onPrint: (memberId: string | null) => void;
 }) {
   const [person, setPerson] = useState<string | null>(null);
@@ -194,6 +195,7 @@ export function HoursWide({ meId, today, mode, start, entries, history, onMode, 
                 days={days}
                 editable={(entry) => canEditHours(entry, { meId, isHarnold: true, today })}
                 onEdit={onEdit}
+                workTypes={workTypes}
                 totalLabel={mode === 'week' ? 'Week total' : 'Month total'}
                 emptyText={`No hours this ${unit}.`}
               />

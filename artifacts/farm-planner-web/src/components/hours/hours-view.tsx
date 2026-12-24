@@ -1,20 +1,24 @@
 import { useState } from 'react';
-import type { HoursEntry, HoursEvent } from '@workspace/api-client-react';
+import type { HoursEntry, HoursEvent, WorkTypes } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { canEditHours, dayName, historyLine, hoursText, teamWeek, weekDays, weekStart } from '@/lib/hours-week';
 import { hoursMarker, shortDay } from '@/lib/my-hours';
-import { HOURS_ACTIVITIES } from '@/lib/hours-activities';
+import { STANDARD_WORK_TYPES } from '@/hooks/use-work-types';
+import { withCurrent } from '@/lib/work-draft';
 
-/** What a Change saves: the hours, the kind of work and the note. */
-export type HoursChange = { hours: number; activity: string; note: string };
+/** What a Change saves. A category is only for hours not on a job; job hours follow the job. */
+export type HoursChange = { hours: number; activity: string; note: string; category?: string };
 export type EditHours = (entry: HoursEntry, change: HoursChange) => Promise<unknown>;
 
 const button = 'min-h-11 rounded-lg px-3 text-sm font-semibold';
 const muted = 'text-[hsl(var(--muted-foreground))]';
+const select = 'min-h-11 max-w-56 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 text-base';
 
-function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: boolean; onEdit: EditHours }) {
+export function EntryRow({ entry, editable, onEdit, workTypes = STANDARD_WORK_TYPES }: { entry: HoursEntry; editable: boolean; onEdit: EditHours; workTypes?: WorkTypes }) {
+  const other = entry.taskId.startsWith('other-');
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(hoursText(entry.hours));
+  const [category, setCategory] = useState(entry.category);
   const [activity, setActivity] = useState(entry.activity);
   const [note, setNote] = useState(entry.note);
   const [problem, setProblem] = useState('');
@@ -25,7 +29,7 @@ function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: bo
       setProblem('Hours must be 0 to 16 in quarter hours. Put 0 to remove them.');
       return;
     }
-    onEdit(entry, { hours, activity: activity.trim(), note: note.trim() }).then(() => setEditing(false), (cause: unknown) => setProblem(cause instanceof Error ? cause.message : 'Could not save the hours.'));
+    onEdit(entry, { hours, activity, note: note.trim(), ...(other ? { category } : {}) }).then(() => setEditing(false), (cause: unknown) => setProblem(cause instanceof Error ? cause.message : 'Could not save the hours.'));
   };
   return (
     <li className="py-2">
@@ -53,15 +57,19 @@ function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: bo
             onChange={(event) => { setText(event.target.value); setProblem(''); }}
             className="min-h-11 w-20 rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 text-center text-base"
           />
-          <label htmlFor={`activity-${entry.memberId}-${entry.taskId}-${entry.date}`} className="text-sm">Activity</label>
-          <input
-            id={`activity-${entry.memberId}-${entry.taskId}-${entry.date}`}
-            list="hours-activities" maxLength={60}
-            value={activity}
-            onChange={(event) => setActivity(event.target.value)}
-            className="min-h-11 w-48 rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 text-base"
-          />
-          <datalist id="hours-activities">{HOURS_ACTIVITIES.map((name) => <option key={name} value={name} />)}</datalist>
+          {other && (
+            <label className="text-sm">Main category{' '}
+              <select value={category} onChange={(event) => { setCategory(event.target.value); setActivity(''); }} className={select}>
+                {withCurrent(workTypes.categories, category).map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="text-sm">Type of work{' '}
+            <select value={activity} onChange={(event) => setActivity(event.target.value)} className={select}>
+              <option value="">Not set</option>
+              {withCurrent(workTypes.workTypes[category] ?? [], activity).map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
           <label htmlFor={`note-${entry.memberId}-${entry.taskId}-${entry.date}`} className="w-full text-sm">Note</label>
           <textarea
             id={`note-${entry.memberId}-${entry.taskId}-${entry.date}`}
@@ -71,7 +79,7 @@ function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: bo
             className="w-full rounded-lg border border-[hsl(var(--border))] bg-transparent p-2 text-base"
           />
           <button type="button" onClick={save} className={`${button} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>Save</button>
-          <button type="button" onClick={() => { setEditing(false); setText(hoursText(entry.hours)); setActivity(entry.activity); setNote(entry.note); setProblem(''); }} className={`${button} border border-[hsl(var(--border))]`}>Cancel</button>
+          <button type="button" onClick={() => { setEditing(false); setText(hoursText(entry.hours)); setCategory(entry.category); setActivity(entry.activity); setNote(entry.note); setProblem(''); }} className={`${button} border border-[hsl(var(--border))]`}>Cancel</button>
           {problem && <p role="alert" className="w-full rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">{problem}</p>}
         </div>
       )}
@@ -79,8 +87,8 @@ function EntryRow({ entry, editable, onEdit }: { entry: HoursEntry; editable: bo
   );
 }
 
-export function PersonDays({ entries, days, editable, onEdit, totalLabel = 'Week total', emptyText = 'No hours this week.' }: {
-  entries: HoursEntry[]; days: string[]; editable: (entry: HoursEntry) => boolean; onEdit: EditHours; totalLabel?: string; emptyText?: string;
+export function PersonDays({ entries, days, editable, onEdit, workTypes, totalLabel = 'Week total', emptyText = 'No hours this week.' }: {
+  entries: HoursEntry[]; days: string[]; editable: (entry: HoursEntry) => boolean; onEdit: EditHours; workTypes?: WorkTypes; totalLabel?: string; emptyText?: string;
 }) {
   const worked = days.filter((day) => entries.some((entry) => entry.date === day));
   const total = entries.reduce((sum, entry) => sum + entry.hours, 0);
@@ -98,7 +106,7 @@ export function PersonDays({ entries, days, editable, onEdit, totalLabel = 'Week
                 <span>{hoursText(onDay.reduce((sum, entry) => sum + entry.hours, 0))} h</span>
               </h3>
               <ul className="divide-y divide-[hsl(var(--border))]">
-                {onDay.map((entry) => <EntryRow key={`${entry.memberId}|${entry.taskId}|${entry.date}|${entry.hours}|${entry.activity}|${entry.note}`} entry={entry} editable={editable(entry)} onEdit={onEdit} />)}
+                {onDay.map((entry) => <EntryRow key={`${entry.memberId}|${entry.taskId}|${entry.date}|${entry.hours}|${entry.activity}|${entry.note}`} entry={entry} editable={editable(entry)} onEdit={onEdit} workTypes={workTypes} />)}
               </ul>
             </section>
           );
@@ -109,7 +117,7 @@ export function PersonDays({ entries, days, editable, onEdit, totalLabel = 'Week
 }
 
 /** The hours week, Monday first. Harnold sees the team; crew see their own. */
-export function HoursView({ isHarnold, meId, today, monday, entries, history, onWeek, onEdit }: {
+export function HoursView({ isHarnold, meId, today, monday, entries, history, onWeek, onEdit, workTypes }: {
   isHarnold: boolean;
   meId: string;
   today: string;
@@ -118,6 +126,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
   history: HoursEvent[];
   onWeek: (by: -1 | 1) => void;
   onEdit: EditHours;
+  workTypes?: WorkTypes;
 }) {
   const [person, setPerson] = useState<string | null>(null);
   const days = weekDays(monday);
@@ -170,7 +179,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
       {(!isHarnold || person) && (
         <section>
           {personName && <h2 className="detail-label mb-2">{personName}</h2>}
-          <PersonDays entries={shown} days={days} editable={editable} onEdit={onEdit} />
+          <PersonDays entries={shown} days={days} editable={editable} onEdit={onEdit} workTypes={workTypes} />
         </section>
       )}
 

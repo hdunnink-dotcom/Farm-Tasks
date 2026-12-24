@@ -1,13 +1,12 @@
 import type { TaskCategory } from '@workspace/api-client-react';
 
 export const TASK_CATEGORIES = [
+  'Farm management',
+  'Gullies & Natives',
   'Orchards',
-  'Planting',
-  'Gullies',
-  'Repair',
-  'Trapping',
-  'Admin',
+  'Property & Grounds',
+  'Firewood',
+  'Projects',
+  'Others',
   'Yurts',
-  'Meat',
-  'Pommeu',
 ] as const satisfies readonly TaskCategory[];

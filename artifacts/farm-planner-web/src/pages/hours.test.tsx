@@ -27,16 +27,16 @@ vi.mock('@workspace/api-client-react', () => ({
   setMyOtherHours: state.setMyOtherHours,
   setMyTaskHours: state.setMyTaskHours,
   setMemberTaskHours: state.setMemberTaskHours,
-  getGetFarmSettingsQueryKey: () => ['/api/settings'],
-  useGetFarmSettings: () => ({ data: { groups: ['Admin', 'Orchard'] } }),
+  getGetWorkTypesQueryKey: () => ['/api/work-types'],
+  useGetWorkTypes: () => ({ data: undefined }),
 }));
 
 import HoursPage from './hours';
 
 const today = aucklandDate(new Date());
 const entry = (extra: Partial<HoursEntry>): HoursEntry => ({
-  memberId: 'kit', memberName: 'Kit', taskId: 'other-admin-general-admin', taskTitle: 'Admin: General admin', date: today, hours: 2,
-  note: 'Reply emails', savedOn: today, changed: false, changedByName: '', category: 'Admin', location: '', activity: 'General admin', ...extra,
+  memberId: 'kit', memberName: 'Kit', taskId: 'other-farm-management-general-admin', taskTitle: 'Farm management: General admin', date: today, hours: 2,
+  note: 'Reply emails', savedOn: today, changed: false, changedByName: '', category: 'Farm management', location: '', activity: 'General admin', ...extra,
 });
 
 function renderPage() {
@@ -97,11 +97,12 @@ describe('HoursPage', () => {
     state.me = { clerkId: 'kit', role: 'worker', isManager: false, isHarnold: false };
     state.wide = false;
     renderPage();
-    fireEvent.change(await screen.findByLabelText('Work type'), { target: { value: 'Orchard' } });
+    fireEvent.change(await screen.findByLabelText('Main category'), { target: { value: 'Gullies & Natives' } });
+    fireEvent.change(screen.getAllByLabelText('Type of work').at(-1)!, { target: { value: 'Trapping and pest control' } });
     fireEvent.change(screen.getAllByLabelText('Hours').at(-1)!, { target: { value: '1.5' } });
     fireEvent.change(screen.getAllByLabelText('Note').at(-1)!, { target: { value: 'Checked the traps' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add hours' }));
-    await waitFor(() => expect(state.setMyOtherHours).toHaveBeenCalledWith({ date: today, hours: 1.5, category: 'Orchard', activity: '', note: 'Checked the traps' }));
+    await waitFor(() => expect(state.setMyOtherHours).toHaveBeenCalledWith({ date: today, hours: 1.5, category: 'Gullies & Natives', activity: 'Trapping and pest control', note: 'Checked the traps' }));
   });
 
   it('changing the activity on other hours moves them to the new activity', async () => {
@@ -109,13 +110,13 @@ describe('HoursPage', () => {
     state.wide = false;
     state.listHours.mockImplementation(async (params: { from: string; to: string }) => ({ ...params, entries: [entry({})], history: [] }));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /^Change Admin: General admin/ }));
-    fireEvent.change(screen.getAllByLabelText('Activity')[0], { target: { value: 'Planning and research' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^Change Farm management: General admin/ }));
+    fireEvent.change(screen.getAllByLabelText('Type of work')[0], { target: { value: 'Budget and reporting' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     // One call naming the entry it changes: the server moves it in one go, so no hours are lost or doubled.
     await waitFor(() => expect(state.setMyOtherHours).toHaveBeenCalledTimes(1));
     expect(state.setMyOtherHours.mock.calls[0][0]).toEqual({
-      date: today, hours: 2, category: 'Admin', activity: 'Planning and research', note: 'Reply emails', replacesTaskId: entry({}).taskId,
+      date: today, hours: 2, category: 'Farm management', activity: 'Budget and reporting', note: 'Reply emails', replacesTaskId: entry({}).taskId,
     });
     expect(state.setMyTaskHours).not.toHaveBeenCalled();
   });

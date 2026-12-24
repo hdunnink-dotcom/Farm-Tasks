@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getGetFarmSettingsQueryKey, getListHoursQueryKey, listHours, setMemberTaskHours, setMyOtherHours, setMyTaskHours, useGetFarmSettings, type HoursEntry,
+  getListHoursQueryKey, listHours, setMemberTaskHours, setMyOtherHours, setMyTaskHours, type HoursEntry,
 } from '@workspace/api-client-react';
 import { aucklandDate } from '@workspace/planner-rules';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
@@ -15,7 +15,7 @@ import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 import { AUTH_DISABLED } from '@/lib/auth-config';
-import { DEFAULT_FARM_GROUPS } from '@/lib/farm-settings-options';
+import { useWorkTypes } from '@/hooks/use-work-types';
 import { monthStart, periodRange, shiftPeriod, type HoursMode } from '@/lib/hours-summary';
 import { weekStart } from '@/lib/hours-week';
 import { HOURS_DAYS_BACK, shiftDay } from '@/lib/my-hours';
@@ -39,8 +39,7 @@ export default function HoursPage() {
   const { from, to } = periodRange(mode, start);
   const params = { from, to };
   const period = useQuery({ queryKey: getListHoursQueryKey(params), queryFn: () => listHours(params), enabled: Boolean(me) });
-  const settings = useGetFarmSettings({ query: { queryKey: getGetFarmSettingsQueryKey(), enabled: Boolean(me) } });
-  const workTypes = settings.data?.groups?.length ? settings.data.groups : DEFAULT_FARM_GROUPS;
+  const workTypes = useWorkTypes(Boolean(me));
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -73,13 +72,13 @@ export default function HoursPage() {
     void queryClient.invalidateQueries({ queryKey: ['/api/tasks'] });
   };
 
-  const edit = async (entry: HoursEntry, { hours, activity, note }: HoursChange) => {
+  const edit = async (entry: HoursEntry, { hours, activity, note, category }: HoursChange) => {
     try {
       if (isHarnold) {
-        await setMemberTaskHours(entry.memberId, entry.taskId, { date: entry.date, hours, activity, note });
+        await setMemberTaskHours(entry.memberId, entry.taskId, { date: entry.date, hours, activity, note, ...(category ? { category } : {}) });
       } else if (isOther(entry)) {
         // Names the entry it changes; the server moves it when the activity is new.
-        await setMyOtherHours({ date: entry.date, hours, category: entry.category, activity, note, replacesTaskId: entry.taskId });
+        await setMyOtherHours({ date: entry.date, hours, category: category ?? entry.category, activity, note, replacesTaskId: entry.taskId });
       } else {
         await setMyTaskHours(entry.taskId, { date: entry.date, hours, activity, note });
       }
@@ -129,6 +128,7 @@ export default function HoursPage() {
               onMode={switchMode}
               onPeriod={(by) => setStart((current) => shiftPeriod(mode, current, by))}
               onEdit={edit}
+              workTypes={workTypes}
               onPrint={(memberId) => setPrinting(memberId ?? 'all')}
             />
             <div className="xl:ml-auto xl:w-1/3">{otherHours}</div>
@@ -144,6 +144,7 @@ export default function HoursPage() {
               history={period.data?.history ?? []}
               onWeek={(by) => setStart((current) => shiftPeriod('week', current, by))}
               onEdit={edit}
+              workTypes={workTypes}
             />
             {otherHours}
           </div>

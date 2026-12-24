@@ -30,7 +30,7 @@ export function moveInput(task: { task: string }, dates: string[]) {
 /** A fresh copy of a job on one day: steps undone, no repeat, files stay on the original. */
 export function copyInput(task: FarmTask, date: string): TaskInput {
   return {
-    task: task.task, group: task.group, urgency: task.urgency, month: task.month, location: task.location,
+    task: task.task, group: task.group, workType: task.workType, urgency: task.urgency, month: task.month, location: task.location,
     latitude: task.latitude, longitude: task.longitude, atlasLink: task.atlasLink, notes: task.notes, link: task.link,
     subtasks: task.subtasks.map((step) => ({ ...step, done: false })),
     assigneeId: task.assigneeId, assigneeName: task.assigneeName, assigneeIds: task.assigneeIds, assigneeNames: task.assigneeNames,

@@ -12,7 +12,8 @@ import { AUTH_DISABLED } from '@/lib/auth-config';
 import { FARM_MAP_START_URL } from '@/lib/task-map-links';
 import { FarmMap } from '@/components/farm-map';
 import { formatCoordinatePair, parseCoordinatePair } from '@/lib/coordinates';
-import { DEFAULT_FARM_GROUPS } from '@/lib/farm-settings-options';
+import { useWorkTypes } from '@/hooks/use-work-types';
+import { suggestDraftWork, withCurrent, type WorkPicked } from '@/lib/work-draft';
 import { ScheduledDatePicker } from './scheduled-date-picker';
 import { PlacesField } from './where-section';
 import { readRecentPlaces } from '@/lib/recent-places';
@@ -47,7 +48,8 @@ type TaskFormDialogProps = {
 };
 
 const blankDraft: TaskDraft = {
-  group: 'Orchards',
+  group: '',
+  workType: '',
   task: '',
   done: false,
   urgency: 'Medium',
@@ -121,6 +123,8 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [validationError, setValidationError] = useState('');
+  /** Whether the category and type of work were chosen by hand; until then they follow the job's words. */
+  const [workPicked, setWorkPicked] = useState<WorkPicked>({ category: false, workType: false });
   const fieldRefs = useRef<Record<'name' | 'schedule' | 'coordinates' | 'atlasLink' | 'link', HTMLElement | null>>({
     name: null, schedule: null, coordinates: null, atlasLink: null, link: null,
   });
@@ -142,14 +146,13 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
     await queryClient.invalidateQueries({ queryKey: ['/api/spray/mixes'] });
     return mix;
   };
-  const groups = settingsQuery.data?.groups?.length ? settingsQuery.data.groups : DEFAULT_FARM_GROUPS;
+  const farmWork = useWorkTypes(open);
   const locations = settingsQuery.data?.locations ?? [];
 
   useEffect(() => {
     if (open) {
       const next = {
         ...blankDraft,
-        group: settingsQuery.data?.defaultGroup ?? blankDraft.group,
         urgency: settingsQuery.data?.defaultUrgency ?? blankDraft.urgency,
         location: settingsQuery.data?.defaultLocation ?? blankDraft.location,
         ...initialDraft,
@@ -164,6 +167,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
       next.assigneeId = assignees.ids[0] ?? '';
       next.assigneeName = assignees.names[0] ?? '';
       setDraft(next);
+      setWorkPicked({ category: Boolean(task?.id || next.group), workType: Boolean(task?.id || next.workType) });
       setSubtasksText((next.subtasks || []).map((subtask) => subtask.title).join('\n'));
       setUploadingFiles({});
       setStagedFiles([]);
@@ -183,6 +187,15 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
       setValidationError('');
     }
   }, [open, task, initialDraft, settingsQuery.data]);
+
+  // While a new job is typed, its category and type of work follow the words.
+  useEffect(() => {
+    if (!open || (workPicked.category && workPicked.workType)) return;
+    setDraft((current) => {
+      const work = suggestDraftWork(current, workPicked, farmWork);
+      return work.group === current.group && work.workType === current.workType ? current : { ...current, ...work };
+    });
+  }, [open, workPicked, farmWork, draft.task, draft.location, draft.group]);
 
   if (!open) return null;
 
@@ -391,9 +404,15 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
             <input ref={(element) => { fieldRefs.current.name = element; }} required autoFocus value={draft.task} onChange={(event) => { set('task', event.target.value); setValidationError(''); }} data-testid="input-task-name" placeholder="e.g. Mulch the young pear row" className="field-input text-base" />
           </FormField>
           <div className="grid gap-5 sm:grid-cols-2">
-            <FormField label="Work group">
-                <select value={draft.group} onChange={(event) => set('group', event.target.value)} data-testid="select-task-group" className="field-input">
-                  {groups.map(g => <option key={g} value={g}>{g}</option>)}
+            <FormField label="Main category" hint={workPicked.category ? undefined : 'Suggested'}>
+                <select value={draft.group} onChange={(event) => { const group = event.target.value; setWorkPicked({ category: true, workType: false }); setDraft((current) => ({ ...current, group, workType: '' })); }} data-testid="select-task-group" className="field-input">
+                  {withCurrent(farmWork.categories, draft.group).map(g => <option key={g} value={g}>{g}</option>)}
+                </select>
+            </FormField>
+            <FormField label="Type of work" hint={workPicked.workType || !draft.workType ? undefined : 'Suggested'}>
+                <select value={draft.workType ?? ''} onChange={(event) => { setWorkPicked({ category: true, workType: true }); set('workType', event.target.value); }} data-testid="select-task-work-type" className="field-input">
+                  <option value="">Not set</option>
+                  {withCurrent(farmWork.workTypes[draft.group ?? ''] ?? [], draft.workType).map((name) => <option key={name} value={name}>{name}</option>)}
                 </select>
             </FormField>
             <FormField label="Priority">

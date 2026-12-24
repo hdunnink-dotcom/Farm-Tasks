@@ -3,6 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CompactTaskCreate } from './compact-task-create';
 import { TEST_PLACES } from './place-test-data';
 
+vi.mock('@/hooks/use-work-types', async () => {
+  const { MAIN_CATEGORIES, DEFAULT_WORK_TYPES } = await import('@workspace/planner-rules');
+  const lists = { categories: MAIN_CATEGORIES, workTypes: DEFAULT_WORK_TYPES, defaultCategory: 'Farm management' };
+  return { useWorkTypes: () => lists };
+});
+
 afterEach(cleanup);
 
 describe('CompactTaskCreate', () => {

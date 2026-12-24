@@ -31,6 +31,10 @@ export default function SettingsPage() {
   const [groups, setGroups] = useState<string[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
   const [newGroup, setNewGroup] = useState('');
+  const [workTypes, setWorkTypes] = useState<Record<string, string[]>>({});
+  /** The category whose types of work are shown. */
+  const [typesFor, setTypesFor] = useState('');
+  const [newType, setNewType] = useState('');
   const [newLocation, setNewLocation] = useState('');
   const [defaultGroup, setDefaultGroup] = useState('');
   const [defaultUrgency, setDefaultUrgency] = useState<'Urgent' | 'High' | 'Medium' | 'Low'>('Medium');
@@ -58,6 +62,8 @@ export default function SettingsPage() {
   const farmSettingsQuery = useGetFarmSettings({ query: { queryKey: ['/api/farm-settings'], enabled: member?.isManager === true } });
   const applyFarmSettings = (settings: FarmSettings) => {
     setGroups(settings.groups);
+    setWorkTypes(settings.workTypes ?? {});
+    setTypesFor((current) => settings.groups.includes(current) ? current : settings.groups[0] ?? '');
     setLocations(settings.locations);
     setDefaultGroup(settings.groups.includes(settings.defaultGroup) ? settings.defaultGroup : settings.groups[0] ?? '');
     setDefaultUrgency(settings.defaultUrgency);
@@ -93,11 +99,21 @@ export default function SettingsPage() {
   }, [farmSettingsQuery.data]);
   const addGroup = () => {
     const value = newGroup.trim();
-    if (!value) return setFarmSettingsMessage('Enter a group name before adding it.');
-    if (groups.some((group) => group.toLocaleLowerCase() === value.toLocaleLowerCase())) return setFarmSettingsMessage('That work group is already listed.');
+    if (!value) return setFarmSettingsMessage('Enter a category name before adding it.');
+    if (groups.some((group) => group.toLocaleLowerCase() === value.toLocaleLowerCase())) return setFarmSettingsMessage('That main category is already listed.');
     setGroups((current) => [...current, value]);
     if (!defaultGroup) setDefaultGroup(value);
     setNewGroup('');
+    setFarmSettingsMessage('');
+  };
+  const typesShown = workTypes[typesFor] ?? [];
+  const setTypes = (update: (current: string[]) => string[]) => setWorkTypes((current) => ({ ...current, [typesFor]: update(current[typesFor] ?? []) }));
+  const addType = () => {
+    const value = newType.trim();
+    if (!value) return setFarmSettingsMessage('Enter a type of work before adding it.');
+    if (typesShown.some((type) => type.toLocaleLowerCase() === value.toLocaleLowerCase())) return setFarmSettingsMessage('That type of work is already listed.');
+    setTypes((current) => [...current, value]);
+    setNewType('');
     setFarmSettingsMessage('');
   };
   const addLocation = () => {
@@ -110,7 +126,7 @@ export default function SettingsPage() {
     setFarmSettingsMessage('');
   };
   const removeGroup = (index: number) => {
-    if (groups.length === 1) return setFarmSettingsMessage('Keep at least one work group.');
+    if (groups.length === 1) return setFarmSettingsMessage('Keep at least one main category.');
     const next = groups.filter((_, itemIndex) => itemIndex !== index);
     setGroups(next);
     setDefaultGroup((current) => next.includes(current) ? current : next[0] ?? '');
@@ -126,7 +142,7 @@ export default function SettingsPage() {
     const nextGroups = Array.from(new Set(groups.map((item) => item.trim()).filter(Boolean)));
     const nextLocations = Array.from(new Set(locations.map((item) => item.trim()).filter(Boolean)));
     if (!nextGroups.length) {
-      setFarmSettingsMessage('Keep at least one work group.');
+      setFarmSettingsMessage('Keep at least one main category.');
       return;
     }
     const nextDefaultGroup = nextGroups.includes(defaultGroup.trim()) ? defaultGroup.trim() : nextGroups[0]!;
@@ -135,7 +151,8 @@ export default function SettingsPage() {
     setLocations(nextLocations);
     setDefaultGroup(nextDefaultGroup);
     setDefaultLocation(nextDefaultLocation);
-    saveFarmSettings.mutate({ data: { groups: nextGroups, locations: nextLocations, defaultGroup: nextDefaultGroup, defaultUrgency, defaultLocation: nextDefaultLocation } });
+    const nextWorkTypes = Object.fromEntries(nextGroups.map((group) => [group, Array.from(new Set((workTypes[group] ?? []).map((item) => item.trim()).filter(Boolean)))]));
+    saveFarmSettings.mutate({ data: { groups: nextGroups, workTypes: nextWorkTypes, locations: nextLocations, defaultGroup: nextDefaultGroup, defaultUrgency, defaultLocation: nextDefaultLocation } });
   };
   const inviteWorker = async () => {
     setInviteSending(true);
@@ -247,11 +264,11 @@ export default function SettingsPage() {
           {member && <Link href="/sprays" className="mb-6 flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 text-sm font-semibold text-[hsl(var(--primary))] hover:underline md:p-7" data-testid="link-sprays"><SprayCan size={18} />Spray list</Link>}
           {member?.role === 'master' && <Link href="/spray-setup" className="mb-6 flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 text-sm font-semibold text-[hsl(var(--primary))] hover:underline md:p-7" data-testid="link-spray-setup"><FlaskConical size={18} />Spray stock and rules</Link>}
           {member?.isManager && <section className="mb-6 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-7" data-testid="panel-farm-settings">
-           <div><p className="font-mono text-[10px] uppercase tracking-[.15em] text-[hsl(var(--primary))]">Shared task options</p><h2 className="mt-2 font-serif text-3xl text-[hsl(var(--foreground))]">Farm defaults</h2><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">These groups, locations, and defaults are used by every planner and phone.</p></div>
+           <div><p className="font-mono text-[10px] uppercase tracking-[.15em] text-[hsl(var(--primary))]">Shared task options</p><h2 className="mt-2 font-serif text-3xl text-[hsl(var(--foreground))]">Farm defaults</h2><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">These categories, types of work, locations, and defaults are used by every planner and phone.</p></div>
             <div className="mt-5 grid gap-5 md:grid-cols-2">
               <OptionListEditor
-                label="Work groups"
-                singularLabel="group"
+                label="Main categories"
+                singularLabel="category"
                 items={groups}
                 newValue={newGroup}
                 onNewValueChange={setNewGroup}
@@ -259,6 +276,9 @@ export default function SettingsPage() {
                 onChange={(index, value) => {
                   const previous = groups[index];
                   setGroups((current) => current.map((item, itemIndex) => itemIndex === index ? value : item));
+                  // A renamed category keeps its types of work.
+                  setWorkTypes(({ [previous]: types, ...rest }) => ({ ...rest, [value]: types ?? [] }));
+                  if (typesFor === previous) setTypesFor(value);
                   if (defaultGroup === previous) setDefaultGroup(value);
                 }}
                  onReorder={(fromIndex, toIndex) => setGroups((current) => moveItem(current, fromIndex, toIndex))}
@@ -280,7 +300,21 @@ export default function SettingsPage() {
                  onReorder={(fromIndex, toIndex) => setLocations((current) => moveItem(current, fromIndex, toIndex))}
                 onRemove={removeLocation}
               />
-              <label className="text-xs font-semibold">Default group<select value={defaultGroup} onChange={(event) => setDefaultGroup(event.target.value)} className="field-input mt-2" data-testid="select-default-group">{groups.map((item) => item.trim()).filter(Boolean).map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+              <div className="md:col-span-2">
+                <label className="text-xs font-semibold">Types of work for<select value={typesFor} onChange={(event) => { setTypesFor(event.target.value); setNewType(''); }} className="field-input mb-3 mt-2" data-testid="select-types-for">{groups.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+                <OptionListEditor
+                  label="Types of work"
+                  singularLabel="type of work"
+                  items={typesShown}
+                  newValue={newType}
+                  onNewValueChange={setNewType}
+                  onAdd={addType}
+                  onChange={(index, value) => setTypes((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))}
+                  onReorder={(fromIndex, toIndex) => setTypes((current) => moveItem(current, fromIndex, toIndex))}
+                  onRemove={(index) => setTypes((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                />
+              </div>
+              <label className="text-xs font-semibold">Default category<select value={defaultGroup} onChange={(event) => setDefaultGroup(event.target.value)} className="field-input mt-2" data-testid="select-default-group">{groups.map((item) => item.trim()).filter(Boolean).map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
               <label className="text-xs font-semibold">Default priority<select value={defaultUrgency} onChange={(event) => setDefaultUrgency(event.target.value as typeof defaultUrgency)} className="field-input mt-2"><option>Urgent</option><option>High</option><option>Medium</option><option>Low</option></select></label>
               <label className="text-xs font-semibold md:col-span-2">Default location<select value={defaultLocation} onChange={(event) => setDefaultLocation(event.target.value)} className="field-input mt-2" data-testid="select-default-location"><option value="">No default location</option>{locations.map((item) => item.trim()).filter(Boolean).map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
             </div>

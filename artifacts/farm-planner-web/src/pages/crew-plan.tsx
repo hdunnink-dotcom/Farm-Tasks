@@ -201,6 +201,7 @@ export function BoardTask({ task, workers, saveTask, onEdit, onOpen, onDelete, v
       const data: TaskInput = {
         task: task.task,
         group: task.group,
+        workType: task.workType,
         done: task.done,
         urgency: task.urgency,
         month: task.month,
@@ -632,6 +633,7 @@ export default function CrewPlanPage() {
       await saveTask(task, {
         task: task.task,
         group: task.group,
+        workType: task.workType,
         done: task.done,
         urgency: task.urgency,
         month: task.month,

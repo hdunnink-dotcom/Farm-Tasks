@@ -12,6 +12,7 @@ import {
   type TaskInput,
   type TaskSummary,
 } from '@workspace/api-client-react';
+import { currentCategory, DEFAULT_CATEGORY } from '@workspace/planner-rules';
 import { CURRENT_MONTH } from './task-month';
 import { type CalendarScope, calendarStartDayKey, localWeekStart } from './task-calendar';
 import { type TaskSort } from './task-sort';
@@ -208,7 +209,7 @@ function normalizeCachedTask(value: unknown): FarmTask | null {
   return {
     ...task,
     id,
-    group: typeof task.group === 'string' ? task.group : 'Orchards',
+    group: typeof task.group === 'string' ? currentCategory(task.group) : DEFAULT_CATEGORY,
     task: typeof task.task === 'string' && task.task.trim() ? task.task : 'Untitled task',
     done: task.done === true,
     urgency,
@@ -473,7 +474,7 @@ function taskFromInput(id: string, input: TaskInput): FarmTask {
   const assigneeIds = input.assigneeIds?.length ? input.assigneeIds : input.assigneeId ? [input.assigneeId] : [];
   const assigneeNames = input.assigneeNames?.length ? input.assigneeNames : input.assigneeName ? [input.assigneeName] : [];
   return {
-    id, task: input.task, group: input.group ?? 'Orchards', done: input.done ?? false,
+    id, task: input.task, group: input.group || DEFAULT_CATEGORY, workType: input.workType ?? '', done: input.done ?? false,
     urgency: input.urgency ?? 'Medium', month: input.month ?? '', location: input.location ?? '',
     latitude: input.latitude ?? null, longitude: input.longitude ?? null,
     locationCapturedAt: input.locationCapturedAt ?? null, atlasLink: input.atlasLink ?? '',

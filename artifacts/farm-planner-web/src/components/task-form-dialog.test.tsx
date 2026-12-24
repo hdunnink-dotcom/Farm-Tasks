@@ -15,6 +15,8 @@ const saveSavedMix = vi.hoisted(() => vi.fn());
 vi.mock('@clerk/react', () => ({ useAuth: () => ({ isSignedIn: true }) }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => queryClient }));
 vi.mock('@workspace/api-client-react', () => ({
+  getGetWorkTypesQueryKey: () => ['/api/work-types'],
+  useGetWorkTypes: () => ({ data: farmSettingsState.data ? { categories: farmSettingsState.data.groups, workTypes: {}, defaultCategory: farmSettingsState.data.defaultGroup } : undefined }),
   getGetFarmSettingsQueryKey: () => ['/api/farm-settings'],
   getListFarmTasksQueryKey: () => ['/api/tasks'],
   useGetFarmSettings: () => ({ data: farmSettingsState.data }),
@@ -329,6 +331,21 @@ describe('TaskFormDialog schedule', () => {
 });
 
 describe('TaskFormDialog farm option order', () => {
+  it('fills in the category and type of work from the words of a new job, until one is picked', async () => {
+    const onSave = vi.fn();
+    render(<TaskFormDialog open onClose={vi.fn()} onSave={onSave} />);
+    const category = screen.getByTestId('select-task-group') as HTMLSelectElement;
+    const type = screen.getByTestId('select-task-work-type') as HTMLSelectElement;
+    const name = screen.getByTestId('input-task-name');
+    fireEvent.change(name, { target: { value: 'Prune the grapes' } });
+    expect([category.value, type.value]).toEqual(['Orchards', 'Pruning']);
+    fireEvent.change(name, { target: { value: 'Repair the fence' } });
+    expect([category.value, type.value]).toEqual(['Property & Grounds', 'Fence repair']);
+    fireEvent.change(category, { target: { value: 'Projects' } });
+    fireEvent.change(name, { target: { value: 'Prune the grapes' } });
+    expect([category.value, type.value]).toEqual(['Projects', '']);
+  });
+
   it('uses the configured group order and location suggestion order', () => {
     farmSettingsState.data = {
       groups: ['Planting', 'Orchards', 'Repair'],

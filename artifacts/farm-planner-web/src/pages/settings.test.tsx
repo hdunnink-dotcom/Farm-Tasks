@@ -5,6 +5,7 @@ const pageState = vi.hoisted(() => ({
   settings: {
     id: 1,
     groups: ['Orchards', 'Planting', 'Repair'],
+    workTypes: { Orchards: ['Pruning', 'Harvest'], Planting: [], Repair: [] },
     locations: ['North block', 'South block'],
     defaultGroup: 'Orchards',
     defaultUrgency: 'Medium' as const,
@@ -122,7 +123,7 @@ describe('Farm Defaults ordering', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move Planting up' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move South block up' }));
 
-    expect(Array.from(screen.getAllByTestId(/^input-group-/), (input) => (input as HTMLInputElement).value))
+    expect(Array.from(screen.getAllByTestId(/^input-category-/), (input) => (input as HTMLInputElement).value))
       .toEqual(['Planting', 'Orchards', 'Repair']);
     expect(Array.from(screen.getAllByTestId(/^input-location-/), (input) => (input as HTMLInputElement).value))
       .toEqual(['South block', 'North block']);
@@ -131,12 +132,23 @@ describe('Farm Defaults ordering', () => {
     expect(pageState.save).toHaveBeenCalledWith({
       data: {
         groups: ['Planting', 'Orchards', 'Repair'],
+        workTypes: { Orchards: ['Pruning', 'Harvest'], Planting: [], Repair: [] },
         locations: ['South block', 'North block'],
         defaultGroup: 'Orchards',
         defaultUrgency: 'Medium',
         defaultLocation: 'North block',
       },
     });
+  });
+
+  it('edits the types of work of the picked category', async () => {
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByTestId('panel-farm-settings')).toBeTruthy());
+    fireEvent.change(screen.getByTestId('select-types-for'), { target: { value: 'Planting' } });
+    fireEvent.change(screen.getByLabelText('New type of work'), { target: { value: 'Natives' } });
+    fireEvent.keyDown(screen.getByLabelText('New type of work'), { key: 'Enter' });
+    fireEvent.click(screen.getByTestId('button-save-farm-settings'));
+    expect(pageState.save).toHaveBeenLastCalledWith({ data: expect.objectContaining({ workTypes: { Orchards: ['Pruning', 'Harvest'], Planting: ['Natives'], Repair: [] } }) });
   });
 
   it('gives Harnold a link to the spray stock and rules', async () => {

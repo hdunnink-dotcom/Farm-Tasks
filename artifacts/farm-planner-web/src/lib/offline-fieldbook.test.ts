@@ -128,7 +128,7 @@ describe('useOfflineFieldbook', () => {
       expect.objectContaining({
         id: 'legacy-task',
         task: 'Untitled task',
-        group: 'Orchards',
+        group: 'Farm management',
         urgency: 'Medium',
         month: '',
         calendarStart: '',

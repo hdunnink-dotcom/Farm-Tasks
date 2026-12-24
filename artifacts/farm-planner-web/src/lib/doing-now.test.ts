@@ -11,7 +11,7 @@ const WHERE = { location: 'Top gully', latitude: -41.1, longitude: 172.9, locati
 describe('doingNowInput', () => {
   it('makes an urgent job for today, assigned to me, at the picked place', () => {
     expect(doingNowInput('  Fix the trough leak ', WHERE, '2026-12-17', ME)).toEqual({
-      task: 'Fix the trough leak', group: 'Repair', urgency: 'Urgent', month: 'December',
+      task: 'Fix the trough leak', group: 'Property & Grounds', urgency: 'Urgent', month: 'December',
       calendarStart: '2026-12-17', scheduledDates: ['2026-12-17'],
       assigneeIds: ['kit'], assigneeNames: ['Kit'], assigneeId: 'kit', assigneeName: 'Kit',
       location: 'Top gully', latitude: -41.1, longitude: 172.9, locationCapturedAt: null, placeIds: ['p2'],

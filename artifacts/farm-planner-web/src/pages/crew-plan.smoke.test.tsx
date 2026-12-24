@@ -82,6 +82,8 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('@workspace/api-client-react', () => ({
+  getGetWorkTypesQueryKey: () => ['/api/work-types'],
+  useGetWorkTypes: () => ({ data: undefined }),
   customFetch: vi.fn(),
 }));
 

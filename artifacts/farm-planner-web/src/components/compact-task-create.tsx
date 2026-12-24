@@ -6,12 +6,14 @@ import { localAucklandDateKey } from '@/lib/task-calendar';
 import { EMPTY_WHERE, WhereSection, type WhereValue } from '@/components/where-section';
 import { readRecentPlaces } from '@/lib/recent-places';
 import { pickerWorkers, workerLabel } from '@/lib/odd-jobs';
+import { useWorkTypes } from '@/hooks/use-work-types';
+import { suggestDraftWork } from '@/lib/work-draft';
 
 export type TaskWorker = { clerkId: string; displayName: string; status: string };
 
 export function compactTaskDraft(title: string, date: string, assigneeIds: string[], workers: TaskWorker[], where: WhereValue = EMPTY_WHERE): TaskInput {
   const assigneeNames = assigneeIds.map((id) => workers.find((worker) => worker.clerkId === id)?.displayName ?? '').filter(Boolean);
-  const draft: TaskInput = { task: title.trim(), calendarStart: date, assigneeIds, assigneeNames, assigneeId: assigneeIds[0] ?? '', assigneeName: assigneeNames[0] ?? '', group: 'Orchards', urgency: 'Medium' };
+  const draft: TaskInput = { task: title.trim(), calendarStart: date, assigneeIds, assigneeNames, assigneeId: assigneeIds[0] ?? '', assigneeName: assigneeNames[0] ?? '', urgency: 'Medium' };
   const location = where.location.trim();
   if (location) draft.location = location;
   if (where.placeIds.length) draft.placeIds = where.placeIds;
@@ -52,6 +54,8 @@ export function CompactTaskCreate({ open, onOpenChange, workers, places = [], in
     setSaving(false);
     setError('');
   }, [open, initialDate, initialTeamKey]);
+  const farmWork = useWorkTypes(open);
+  const work = suggestDraftWork({ task: title, location: where.location }, { category: false, workType: false }, farmWork);
   const draft = () => compactTaskDraft(title, date, assigneeIds, activeWorkers, where);
   const continueToEditor = () => {
     if (!title.trim()) { setError('Enter a task title.'); return; }
@@ -62,7 +66,7 @@ export function CompactTaskCreate({ open, onOpenChange, workers, places = [], in
     setSaving(true);
     setError('');
     try {
-      await onSave(draft());
+      await onSave({ ...draft(), ...work });
       onOpenChange(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save the task.');
@@ -80,6 +84,7 @@ export function CompactTaskCreate({ open, onOpenChange, workers, places = [], in
           <label className="block text-xs font-semibold text-[hsl(var(--muted-foreground))]">Task title<input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 w-full rounded-lg border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))]" /></label>
           <label className="block text-xs font-semibold text-[hsl(var(--muted-foreground))]">Auckland date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full rounded-lg border border-[hsl(var(--input))] bg-[hsl(var(--background))] p-2 text-sm text-[hsl(var(--foreground))]" /></label>
           <WhereSection value={where} places={places} recentIds={recentIds} onChange={setWhere} disabled={saving} />
+          {title.trim() && <p data-testid="suggested-work" className="text-xs text-[hsl(var(--muted-foreground))]">Goes under <strong>{work.group}{work.workType ? `, ${work.workType}` : ''}</strong>. Change it in the full editor.</p>}
           <fieldset><legend className="mb-2 text-xs font-semibold text-[hsl(var(--muted-foreground))]">Team</legend><div className="max-h-[150px] space-y-2 overflow-y-auto">{activeWorkers.map((worker) => <label key={worker.clerkId} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={assigneeIds.includes(worker.clerkId)} onChange={() => setAssigneeIds((current) => current.includes(worker.clerkId) ? current.filter((id) => id !== worker.clerkId) : [...current, worker.clerkId])} />{workerLabel(worker)}{worker.status === 'invited' ? ' (Invited)' : ''}</label>)}</div></fieldset>
           {error && <p role="alert" className="rounded-lg bg-[hsl(var(--destructive)/.1)] p-2 text-sm text-[hsl(var(--destructive))]">{error}</p>}
         </div>

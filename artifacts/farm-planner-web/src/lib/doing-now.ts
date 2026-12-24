@@ -8,7 +8,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 export function doingNowInput(what: string, where: WhereValue, today: string, me: { clerkId: string; displayName: string }): TaskInput {
   return {
     task: what.trim(),
-    group: 'Repair',
+    group: 'Property & Grounds',
     urgency: 'Urgent',
     month: MONTHS[Number(today.slice(5, 7)) - 1],
     calendarStart: today,
