@@ -167,3 +167,56 @@ describe('Full job card', () => {
     expect(screen.getByTestId('job-card-skipped').textContent).toBe('Skipped by Lou: Trees already done by hand');
   });
 });
+
+describe('Changes straight from the card', () => {
+  const team = [{ clerkId: 'w1', displayName: 'Sam' }, { clerkId: 'w2', displayName: 'Lou' }];
+
+  it('puts a done job back on the list, for Harnold only', () => {
+    const onReopen = vi.fn();
+    const { rerender } = render(<TaskDetailsDialog task={job({ done: true })} isHarnold onReopen={onReopen} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Not done yet' }));
+    expect(onReopen).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
+    rerender(<TaskDetailsDialog task={job({ done: true })} isHarnold={false} onReopen={onReopen} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Not done yet' })).toBeNull();
+    rerender(<TaskDetailsDialog task={job({ done: true, skippedReason: 'Too wet' })} isHarnold onReopen={onReopen} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Put back on the list' })).toBeTruthy();
+  });
+
+  it('changes who does the job', () => {
+    const onAssign = vi.fn();
+    render(<TaskDetailsDialog task={job()} isHarnold workers={team} onAssign={onAssign} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change people' }));
+    expect((screen.getByRole('checkbox', { name: 'Sam' }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Lou' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save people' }));
+    expect(onAssign).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }), ['w1', 'w2'], ['Sam', 'Lou']);
+  });
+
+  it('keeps someone on the job who is not on the crew list any more, until unticked', () => {
+    const onAssign = vi.fn();
+    render(<TaskDetailsDialog task={job({ assigneeIds: ['w9'], assigneeId: 'w9', assigneeNames: ['Ari'] })} isHarnold workers={team} onAssign={onAssign} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change people' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ari' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save people' }));
+    expect(onAssign).toHaveBeenCalledWith(expect.anything(), [], []);
+  });
+
+  it('lets Harnold change the priority, and the crew only see it', () => {
+    const { rerender } = render(<TaskDetailsDialog task={job()} isHarnold onUrgency={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /Change urgency/ })).toBeTruthy();
+    rerender(<TaskDetailsDialog task={job()} isHarnold={false} onUrgency={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /Change urgency/ })).toBeNull();
+  });
+
+  it('lets the crew fix a job of their own while it waits for Harnold', () => {
+    const onEdit = vi.fn();
+    const mine = job({ reviewStatus: 'pending', submittedById: 'w1' } as Partial<FarmTask>);
+    const { rerender } = render(<TaskDetailsDialog task={mine} myId="w1" isHarnold={false} onEdit={onEdit} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
+    rerender(<TaskDetailsDialog task={mine} myId="w2" isHarnold={false} onEdit={onEdit} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    rerender(<TaskDetailsDialog task={job({ reviewStatus: 'approved', submittedById: 'w1' } as Partial<FarmTask>)} myId="w1" isHarnold={false} onEdit={onEdit} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+});

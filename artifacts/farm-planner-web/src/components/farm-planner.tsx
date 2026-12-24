@@ -46,7 +46,8 @@ import { googleMapsUrl, hasTaskCoordinates, isSafeExternalUrl } from '@/lib/task
 import { formatTaskScheduledDates } from '@/lib/task-calendar';
 import { formatCoordinatePair } from '@/lib/coordinates';
 import { goToStartPage, refreshApp } from '@/lib/route-load-recovery';
-import { urgencyStyles } from './urgency-select';
+import { UrgencySelect, urgencyStyles } from './urgency-select';
+import { JobCardPeople, type CardWorker } from './job-card-people';
 
 export function FieldMark({ compact = false }: { compact?: boolean }) {
   return (
@@ -503,7 +504,7 @@ export function TaskCard({ task, onToggle, onEdit, onDelete, onOpen, onToggleSub
   );
 }
 
-export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, onToggleStep, noteScope = null, ...actions }: {
+export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, onToggleStep, noteScope = null, workers, onAssign, onUrgency, myId, ...actions }: {
   task?: FarmTask;
   /** Whose notes the phone keeps while there is no signal; without it notes can only be read. */
   noteScope?: string | null;
@@ -515,10 +516,18 @@ export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, on
   places?: PlaceName[];
   /** Makes the steps tick boxes. */
   onToggleStep?: (task: FarmTask, stepId: string, done: boolean) => void;
+  /** Lets a worker edit a job they added while it still waits for Harnold. */
+  myId?: string;
+  /** With onAssign: Harnold can change who does the job on the card. */
+  workers?: CardWorker[];
+  onAssign?: (task: FarmTask, ids: string[], names: string[]) => void;
+  /** Makes the priority a picker, for Harnold only. */
+  onUrgency?: (task: FarmTask, urgency: FarmTask['urgency']) => void;
 } & JobCardActions) {
   const [fullScreenPhoto, setFullScreenPhoto] = useState<string | null>(null);
   const photoTriggerRef = useRef<HTMLButtonElement | null>(null);
   if (!task) return null;
+  const ownWaiting = Boolean(myId) && task.reviewStatus === 'pending' && task.submittedById === myId;
   const photos = task.attachments.filter((file) => file.contentType.startsWith('image/'));
   const files = task.attachments.filter((file) => !file.contentType.startsWith('image/'));
   const mapsUrl = googleMapsUrl(task);
@@ -531,13 +540,14 @@ export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, on
         <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl outline-none lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:max-w-2xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[1.75rem]">
         <div className="sticky top-0 z-10 flex items-start justify-between border-b border-[hsl(var(--border))] bg-[hsl(42_45%_97%/.95)] px-5 py-4 backdrop-blur-md lg:px-7">
           <div><p className="font-mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--muted-foreground))]">Task details</p><Dialog.Title className="mt-1 font-serif text-3xl leading-tight text-[hsl(var(--foreground))]">{task.task}</Dialog.Title></div>
-          <div className="flex shrink-0 items-center gap-1">{onEdit && isHarnold !== false && <button type="button" onClick={() => onEdit(task)} data-testid="button-edit-task-details" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] px-3 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Pencil size={14} aria-hidden="true" /> Edit</button>}
+          <div className="flex shrink-0 items-center gap-1">{onEdit && (isHarnold !== false || ownWaiting) && <button type="button" onClick={() => onEdit(task)} data-testid="button-edit-task-details" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] px-3 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Pencil size={14} aria-hidden="true" /> Edit</button>}
           <Dialog.Close asChild><button type="button" aria-label="Close task details" data-testid="button-close-task-details" className="flex size-11 shrink-0 items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><X size={19} /></button></Dialog.Close></div>
         </div>
         <Dialog.Description className="sr-only">Task information, attachments, location, and schedule.</Dialog.Description>
         <div className="space-y-6 px-5 py-6 lg:px-7">
-          <div className="flex flex-wrap gap-2"><UrgencyPill urgency={task.urgency} /><span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 text-xs font-semibold">{task.group}</span>{assigneeNames.map((name, index) => <span key={`${name}-${index}`} className="rounded-full bg-[hsl(76_35%_92%/.7)] px-3 py-1.5 text-xs font-semibold">Assigned to {name}</span>)}<JobCardBadges task={task} /></div>
+          <div className="flex flex-wrap items-center gap-2">{isHarnold && onUrgency && !task.done ? <UrgencySelect urgency={task.urgency} taskTitle={task.task} onChange={(urgency) => onUrgency(task, urgency)} /> : <UrgencyPill urgency={task.urgency} />}<span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 text-xs font-semibold">{task.group}</span>{assigneeNames.map((name, index) => <span key={`${name}-${index}`} className="rounded-full bg-[hsl(76_35%_92%/.7)] px-3 py-1.5 text-xs font-semibold">Assigned to {name}</span>)}<JobCardBadges task={task} /></div>
           <JobCardActionBar task={task} isHarnold={isHarnold === true} actions={actions} />
+          {isHarnold && onAssign && !task.done && <JobCardPeople key={`people-${task.id}`} task={task} workers={workers ?? []} onAssign={onAssign} />}
           <JobCardFacts task={task} places={places} />
           {(task.mix?.length ?? 0) > 0 && <JobMix task={task} />}
           <JobCardSkipped task={task} />

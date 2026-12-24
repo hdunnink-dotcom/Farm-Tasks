@@ -52,9 +52,9 @@ Built on `claude/admiring-pasteur-n2vo2t`, one step at a time. Nothing goes to m
 
 ## Added 24 Dec (evening)
 
-Built on 25 Dec, on the branch. On a phone the small map no longer shows the details card; it shows in full screen and on the map page.
+Steps 1 to 4 and 6 to 10, the map from anywhere, the Jibble comparison and the tick lists are all live. On a phone the small map doesn't show the details card; it shows in full screen and on the map page.
 
-Steps 1 to 4 and 6 to 9 are live. Still to build:
+Only step 5 is left: use the app beside Jibble in January and February, compare each month, and turn Jibble off before 1 March.
 
 ### Map from anywhere
 
@@ -73,3 +73,15 @@ Steps 1 to 4 and 6 to 9 are live. Still to build:
 - They show on Today. A tick is shared: it says who ticked it and when. Ticks wait on the phone when there is no signal.
 - A weekly list starts again on Monday, a monthly list on the 1st. Harnold sees what was left open last time.
 - Ticks are not hours.
+
+### Last things from the old pages
+
+On the branch. The Plan page and the job card can now do these too:
+
+- Not done yet: puts a done or skipped job back on the list (Harnold).
+- Change people and priority on the card, without opening the whole form (Harnold).
+- Print week and Print month, for everyone or the person picked. Late work is printed on this week's sheet only.
+- Weather with hourly rain and wind above the week and the day. The crew sees the saved forecast; only a manager can ask for a new one.
+- Crew can edit a job they added while it waits for Harnold. After that they have Change date, notes, steps and Skip.
+
+Staying on the Today page: the daily plan and the month figures.

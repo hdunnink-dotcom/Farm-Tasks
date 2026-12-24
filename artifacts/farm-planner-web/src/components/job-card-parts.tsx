@@ -1,5 +1,5 @@
 import type { FarmTask } from '@workspace/api-client-react';
-import { Ban, CalendarRange, ClipboardCheck, Clock, Copy, CheckCircle2, Pin, PinOff, Trash2 } from 'lucide-react';
+import { Ban, CalendarRange, ClipboardCheck, Clock, Copy, CheckCircle2, Pin, PinOff, RotateCcw, Trash2 } from 'lucide-react';
 import { dayLabel } from '@/lib/plan-layout';
 import { biogroLine } from '@/lib/biogro-line';
 import { hoursMarker } from '@/lib/my-hours';
@@ -15,6 +15,8 @@ export interface JobCardActions {
   onCopy?: (task: FarmTask) => void;
   onDelete?: (task: FarmTask) => void;
   onSkip?: (task: FarmTask) => void;
+  /** Puts a done or skipped job back on the list. */
+  onReopen?: (task: FarmTask) => void;
   /** Only passed when I may still add my hours to this job. */
   onAddHours?: (task: FarmTask) => void;
   /** Only passed when a done spray job still needs its BioGro record. */
@@ -123,6 +125,7 @@ export function JobCardActionBar({ task, isHarnold, actions }: { task: FarmTask;
     !task.done && actions.onSkip && <button key="skip" type="button" className={actionClass} onClick={() => actions.onSkip?.(task)}><Ban size={15} aria-hidden="true" />Skip job</button>,
     task.done && actions.onRecordInput && <button key="record" type="button" className={actionClass} onClick={() => actions.onRecordInput?.(task)}><ClipboardCheck size={15} aria-hidden="true" />Record input</button>,
     task.done && actions.onAddHours && <button key="hours" type="button" className={actionClass} onClick={() => actions.onAddHours?.(task)}><Clock size={15} aria-hidden="true" />Add my hours</button>,
+    task.done && isHarnold && actions.onReopen && <button key="reopen" type="button" className={actionClass} onClick={() => actions.onReopen?.(task)}><RotateCcw size={15} aria-hidden="true" />{task.skippedReason ? 'Put back on the list' : 'Not done yet'}</button>,
     actions.onCopy && <button key="copy" type="button" className={actionClass} onClick={() => actions.onCopy?.(task)}><Copy size={15} aria-hidden="true" />Copy to another day</button>,
     isHarnold && actions.onDelete && <button key="delete" type="button" className={`${actionClass} text-[hsl(var(--destructive))]`} onClick={() => actions.onDelete?.(task)}><Trash2 size={15} aria-hidden="true" />Delete</button>,
   ].filter(Boolean);

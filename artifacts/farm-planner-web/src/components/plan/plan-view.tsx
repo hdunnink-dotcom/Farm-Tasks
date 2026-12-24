@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FarmTask } from '@workspace/api-client-react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { moveWarnings, sortDay, taskDays } from '@workspace/planner-rules';
 import { addDays, asPlanTask, assigneesOf, filterByPerson, planColumns, weekStartOf, workDaysLookup } from '@/lib/plan-layout';
 import { usePlanDrag } from '@/hooks/use-plan-drag';
@@ -9,6 +9,7 @@ import { WeekGrid } from './week-grid';
 import { ToPlanList } from './to-plan-list';
 import { DayView } from './day-view';
 import { MonthGrid } from './month-grid';
+import { PlanPrint } from './plan-print';
 
 export type PlanViewMode = 'week' | 'day' | 'month';
 const MODES: Array<[PlanViewMode, string]> = [['week', 'Week'], ['day', 'Day'], ['month', 'Month']];
@@ -52,6 +53,8 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
   const people = useMemo(() => peopleFrom(tasks), [tasks]);
   const shown = useMemo(() => filterByPerson(tasks, person), [tasks, person]);
   const columns = planColumns(width, showWeekend);
+  const [printing, setPrinting] = useState(false);
+  const printDate = view === 'week' ? weekStart : view === 'day' ? day : `${month}-01`;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const planTasks = useMemo(() => tasks.map(asPlanTask), [tasks]);
   const dayIds = useCallback(
@@ -98,14 +101,15 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
             </select>
           </label>
         )}
+        <button type="button" onClick={() => setPrinting(true)} className="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[hsl(var(--border))] px-3 text-sm"><Printer size={15} aria-hidden="true" />{view === 'month' ? 'Print month' : 'Print week'}</button>
         {view === 'week' && (
-          <label className="ml-auto flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" aria-label="Show weekend" checked={showWeekend} onChange={(event) => setShowWeekend(event.target.checked)} />
             Weekend
           </label>
         )}
       </div>
-      {aboveGrid}
+      {view !== 'month' && aboveGrid}
       {view === 'day' && <DayView date={day} tasks={shown} pinnedTaskId={pinnedTaskId} today={today} onOpen={onOpen} onDate={setDay} />}
       {view === 'month' && <MonthGrid month={month} tasks={shown} today={today} onMonth={setMonth} onPickDay={(date) => { setDay(date); setView('day'); }} />}
       {/* Stays mounted in Day and Month so the drag listeners stay on it. */}
@@ -113,6 +117,16 @@ export function PlanView({ tasks, isHarnold, myId, today, width, onOpen, aboveGr
         <WeekGrid weekStart={weekStart} columns={columns} tasks={shown} people={people} today={today} onOpen={onOpen} liftedId={drag?.taskId} spot={drag?.spot} />
         <ToPlanList tasks={shown} onOpen={(task) => onOpen(task)} />
       </div>
+      {printing && (
+        <PlanPrint
+          tasks={shown}
+          period={view === 'month' ? 'month' : 'week'}
+          date={printDate}
+          late={view === 'month' ? month === today.slice(0, 7) : weekStartOf(printDate) === thisWeek}
+          who={person === 'all' ? '' : people[person] ?? ''}
+          onDone={() => setPrinting(false)}
+        />
+      )}
       {drag && <DragLabel drag={drag} labelRef={labelRef} />}
     </div>
   );

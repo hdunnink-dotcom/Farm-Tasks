@@ -104,16 +104,11 @@ On the new Plan page now:
 - Offline queue, retry, conflict notice and failed changes.
 - Phone: workers open on My week; Plan has Week, Day and Month.
 
-Still only on the old pages, so Week, Crew plan and the agenda stay for now:
-- Reopen a done job and change priority from the card.
-- Assign people straight from the board (on the Plan page only through Edit).
-- Crew editing their own jobs (Crew plan editor).
-- Daily plan (auto generate) and suggestions to review (Home).
-- Tasks list search and filters (All tasks).
-- Printing: week or month print, route sheet, print to-do.
-- Monthly overview figures (Home). Month view shows job counts per day only.
-- Weather panel with hourly rain and wind. The plan only flags rain days.
+Still only on the old pages:
+- Daily plan (auto generate), suggestions to review and the monthly figures (Home). Month view shows job counts per day only.
 - Settings and the Assistant page are unchanged and stay where they are.
+
+The rest moved over by the end of December: reopening, priority, people, printing and the hourly weather are on Plan and the job card. Search is on the Find page.
 
 #### Asked for after the test page (17 Dec)
 

@@ -6,6 +6,7 @@ import { ConflictNotice, ErrorState, PageHeader, PlannerShell, RetryPendingChang
 import { PlanView, peopleFrom, type PlanViewMode } from '@/components/plan/plan-view';
 import { MoveSheet } from '@/components/plan/move-sheet';
 import { FailedChanges, RefusedMoves } from '@/components/plan/failed-changes';
+import { CrewWeatherForecast } from '@/components/crew-weather-forecast';
 import { PinPanel } from '@/components/plan/pin-panel';
 import { HoursReminder } from '@/components/hours/hours-reminder';
 import { DoingNow } from '@/components/doing-now';
@@ -129,6 +130,7 @@ export default function PlanPage() {
               width={width}
               onOpen={(task, date) => setDetail({ taskId: task.id, date: date ?? cardFromDate(task, today) })}
               initialView={initialView}
+              aboveGrid={<PlanWeather />}
               pinnedTaskId={myPin?.taskId}
               rainyDays={rainyDays}
               workDaysById={workDaysById}
@@ -182,6 +184,11 @@ export default function PlanPage() {
         onDone={(task) => { setDetail(null); finish.done(task); }}
         onAddHours={detailTask && member && canAddMyHours(detailTask, member.clerkId) ? (task) => { setDetail(null); finish.addHours(task); } : undefined}
         onRecordInput={detailTask && accountScope && needsSprayRecord(detailTask, accountScope) ? (task) => { setDetail(null); finish.recordInput(task); } : undefined}
+        onReopen={(task) => void offline.saveTask(task, { task: task.task, done: false }).then(() => toast({ title: 'Back on the list.' }), failed('Could not reopen the job.'))}
+        myId={member?.clerkId}
+        workers={workers}
+        onAssign={(task, assigneeIds, assigneeNames) => void offline.saveTask(task, { task: task.task, assigneeIds, assigneeNames }).then(() => toast({ title: 'People saved.' }), failed('Could not save the people.'))}
+        onUrgency={(task, urgency) => void offline.saveTask(task, { task: task.task, urgency }).catch(failed('Could not change the priority.'))}
         onSkip={(task) => { setDetail(null); finish.skip(task); }}
         onMove={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? cardFromDate(task, today) }); setDetail(null); }}
         onCopy={(task) => { setMoving({ taskId: task.id, fromDate: detail?.date ?? null, mode: 'copy' }); setDetail(null); }}
@@ -193,18 +200,35 @@ export default function PlanPage() {
         }}
       />
       {finish.sheets}
-      {isHarnold && (
+      {member && (
         <TaskFormDialog
           open={Boolean(editingTask)}
           task={editingTask}
           onClose={() => setEditingId(null)}
           onSave={async (draft) => { if (editingTask) await offline.saveTask(editingTask, draft); setEditingId(null); }}
           workers={workers}
-          canAssign
+          canAssign={isHarnold}
           places={places}
           sprayProducts={sprayProducts} savedMixes={savedMixes}
         />
       )}
     </PlannerShell>
+  );
+}
+
+/** Rain and wind by day; tap a day for the hours. Remembers whether you had it open. */
+function PlanWeather() {
+  const [open, setOpen] = useState(() => {
+    try { return window.localStorage.getItem('plan-weather') === 'open'; } catch { return false; }
+  });
+  return (
+    <details open={open} onToggle={(event) => {
+      const now = event.currentTarget.open;
+      setOpen(now);
+      try { window.localStorage.setItem('plan-weather', now ? 'open' : 'closed'); } catch { /* private window */ }
+    }} className="min-w-0 rounded-xl border border-[hsl(var(--border))] px-3">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Weather: rain and wind</summary>
+      {open && <div className="pb-3"><CrewWeatherForecast enabled /></div>}
+    </details>
   );
 }
