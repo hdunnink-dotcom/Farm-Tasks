@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CrewNote } from './crewNote';
 import type { FarmAttachment } from './farmAttachment';
 import type { FarmTaskDayOrder } from './farmTaskDayOrder';
 import type { FarmTaskReviewStatus } from './farmTaskReviewStatus';
@@ -86,6 +87,8 @@ export interface FarmTask {
   skipCheckedAt?: string | null;
   /** Hours each person recorded on this job. */
   workedHours?: WorkedHours[];
+  /** Notes people left on this job, oldest first. They never change the job's own notes. */
+  crewNotes?: CrewNote[];
   /** Spray mix per 100 L, in mixing order. Empty when the job is not a spray. */
   mix?: MixItem[];
   /** The saved mix this job's mix came from, or empty. */

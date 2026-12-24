@@ -118,6 +118,15 @@ export const ListFarmTasksResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -295,6 +304,15 @@ export const CreateFarmTaskResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -558,6 +576,15 @@ export const UpdateFarmTaskResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -695,6 +722,15 @@ export const ListPendingFarmTasksResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -806,6 +842,15 @@ export const ListSkippedFarmTasksResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -920,6 +965,15 @@ export const MarkSkipCheckedResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -1381,6 +1435,63 @@ export const SetTaskDayOrderResponse = zod.object({
 
 
 /**
+ * @summary Leave a note on a job you can see
+ */
+export const AddCrewNoteParams = zod.object({
+  "taskId": zod.coerce.string()
+})
+
+export const addCrewNoteBodyIdMin = 8;
+export const addCrewNoteBodyIdMax = 80;
+
+export const addCrewNoteBodyTextMax = 2000;
+
+
+
+export const AddCrewNoteBody = zod.object({
+  "id": zod.string().min(addCrewNoteBodyIdMin).max(addCrewNoteBodyIdMax).describe('Made on the phone'),
+  "text": zod.string().min(1).max(addCrewNoteBodyTextMax),
+  "writtenAt": zod.string().optional().describe('When it was written')
+})
+
+export const AddCrewNoteResponse = zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Crew notes Harnold has not seen yet
+ */
+export const ListNewCrewNotesResponse = zod.object({
+  "notes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+}))
+})
+
+
+/**
+ * @summary Mark a crew note as seen
+ */
+export const MarkCrewNoteSeenParams = zod.object({
+  "noteId": zod.coerce.string()
+})
+
+export const MarkCrewNoteSeenResponse = zod.void()
+
+
+/**
  * @summary Mark a worker move as seen
  */
 export const MarkTaskMoveSeenParams = zod.object({
@@ -1504,6 +1615,15 @@ export const UndoTaskMoveResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -1704,6 +1824,15 @@ export const ListSprayPlanResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -2929,6 +3058,15 @@ export const ApproveFarmTaskResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -3049,6 +3187,15 @@ export const RejectFarmTaskResponse = zod.object({
   "changed": zod.boolean().optional().describe('True when saved again after it was first added.'),
   "changedByName": zod.string().optional().describe('Who saved it last')
 })).optional().describe('Hours each person recorded on this job.'),
+  "crewNotes": zod.array(zod.object({
+  "id": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "text": zod.string(),
+  "createdAt": zod.string()
+})).optional().describe('Notes people left on this job, oldest first. They never change the job\'s own notes.'),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),

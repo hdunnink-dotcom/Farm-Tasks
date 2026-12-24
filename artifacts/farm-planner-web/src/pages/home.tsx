@@ -515,7 +515,8 @@ export default function HomePage() {
 
       <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); }} onSave={handleSave} workers={workers} canAssign={isOwner} places={places} sprayProducts={sprayProducts} savedMixes={savedMixes} />
       <TaskDetailsDialog
-        task={accountScope ? detailTask : undefined}
+        task={accountScope && detailTask ? offline.tasks.find((task) => task.id === detailTask.id) ?? detailTask : undefined}
+        noteScope={accountScope}
         places={places}
         onClose={() => setDetailTask(undefined)}
         onDone={(task) => { setDetailTask(undefined); finish.done(task); }}

@@ -35,12 +35,13 @@ function hours(value: number): string {
 /** Badges for moves and Harnold's check. */
 export function JobCardBadges({ task }: { task: FarmTask }) {
   const movedBy = task.pendingMove?.movedByName;
+  const partly = task.pendingMove?.kind === 'partly';
   const waiting = task.reviewStatus === 'pending';
   const checked = task.reviewStatus === 'approved' && Boolean(task.submittedById);
   return (
     <>
       {task.fixedDate && <span data-testid="job-card-fixed" className="rounded-full bg-[hsl(var(--secondary))] px-3 py-1.5 text-xs font-semibold">Fixed date</span>}
-      {movedBy && <span className="rounded-full bg-[hsl(42_74%_88%)] px-3 py-1.5 text-xs font-semibold text-[hsl(30_50%_30%)]">Moved by {movedBy}</span>}
+      {movedBy && <span className="rounded-full bg-[hsl(42_74%_88%)] px-3 py-1.5 text-xs font-semibold text-[hsl(30_50%_30%)]">{partly ? 'Partly done by' : 'Moved by'} {movedBy}</span>}
       {waiting && <span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 text-xs font-semibold">Waiting for Harnold</span>}
       {checked && <span className="rounded-full bg-[hsl(140_35%_90%)] px-3 py-1.5 text-xs font-semibold text-[hsl(140_40%_25%)]">Checked by Harnold</span>}
     </>

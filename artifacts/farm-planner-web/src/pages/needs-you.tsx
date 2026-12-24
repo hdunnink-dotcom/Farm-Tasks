@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { approveFarmTask, markSkipChecked, markSprayRecordNotApplied, markTaskMoveSeen, rejectFarmTask, sendSprayRecord, undoTaskMove, updateFarmTask, type FarmTask, type SprayBlockInfo, type SprayRecord, type SprayRecordSendInput, type StockFlag, type TaskMove, closeStockFlag, markStockOrdered } from '@workspace/api-client-react';
+import { approveFarmTask, markSkipChecked, markSprayRecordNotApplied, markCrewNoteSeen, markTaskMoveSeen, rejectFarmTask, sendSprayRecord, undoTaskMove, updateFarmTask, type CrewNote, type FarmTask, type SprayBlockInfo, type SprayRecord, type SprayRecordSendInput, type StockFlag, type TaskMove, closeStockFlag, markStockOrdered } from '@workspace/api-client-react';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
+import { noteWhen } from '@/components/crew-notes';
 import { BiogroCheck } from '@/components/spray/biogro-check';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { SPRAY_SETUP_QUERY_KEY, useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
 import { STOCK_QUERY_KEY, useStock } from '@/hooks/use-stock';
-import { SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, WAITING_RECORDS_QUERY_KEY, useSkippedJobs, useUnseenMoves, useWaitingJobs, useWaitingSprayRecords } from '@/hooks/use-moves';
+import { NEW_NOTES_QUERY_KEY, SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, WAITING_RECORDS_QUERY_KEY, useNewCrewNotes, useSkippedJobs, useUnseenMoves, useWaitingJobs, useWaitingSprayRecords } from '@/hooks/use-moves';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
 import { useWorkers } from '@/hooks/use-workers';
@@ -42,8 +43,10 @@ function MoveRow({ move, onSeen, onUndo }: { move: TaskMove; onSeen: (move: Task
 }
 
 /** Crew moves to check and crew jobs waiting for Harnold. */
-export function NeedsYouView({ moves, waiting, skipped = [], records = [], blocksInfo = [], toOrder = [], onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied }: {
+export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped = [], records = [], blocksInfo = [], toOrder = [], onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied }: {
   moves: TaskMove[];
+  notes?: CrewNote[];
+  onNoteSeen?: (note: CrewNote) => void;
   records?: SprayRecord[];
   toOrder?: StockFlag[];
   onOrdered?: (flag: StockFlag) => void;
@@ -61,13 +64,28 @@ export function NeedsYouView({ moves, waiting, skipped = [], records = [], block
   onChange: (task: FarmTask) => void;
   onReject: (task: FarmTask) => void;
 }) {
-  if (!moves.length && !waiting.length && !skipped.length && !records.length && !toOrder.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
+  if (!moves.length && !notes.length && !waiting.length && !skipped.length && !records.length && !toOrder.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
   return (
     <div className="space-y-6">
       {moves.length > 0 && (
         <section>
           <h2 className="detail-label mb-2">Moved by the crew</h2>
           <ul className="space-y-2">{moves.map((move) => <MoveRow key={move.id} move={move} onSeen={onSeen} onUndo={onUndo} />)}</ul>
+        </section>
+      )}
+      {notes.length > 0 && (
+        <section>
+          <h2 className="detail-label mb-2">New notes from the crew</h2>
+          <ul className="space-y-2">
+            {notes.map((note) => (
+              <li key={note.id} data-testid={`needs-note-${note.id}`} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
+                <p className="font-semibold">{note.taskTitle}</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm">{note.text}</p>
+                <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{note.memberName}, {noteWhen(note.createdAt)}</p>
+                <button type="button" className={`${buttonClass} mt-2`} onClick={() => onNoteSeen?.(note)}>Seen</button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       {waiting.length > 0 && (
@@ -150,6 +168,7 @@ export default function NeedsYouPage() {
   const me = useMe(AUTH_DISABLED || Boolean(isLoaded && isSignedIn)).data;
   const isHarnold = Boolean(me?.isHarnold);
   const moves = useUnseenMoves(isHarnold);
+  const notes = useNewCrewNotes(isHarnold);
   const waiting = useWaitingJobs(isHarnold);
   const skipped = useSkippedJobs(isHarnold);
   const workers = useWorkers(isHarnold).data ?? [];
@@ -192,6 +211,8 @@ export default function NeedsYouPage() {
         {!me ? null : !isHarnold ? <p className="text-sm">Only Harnold sees this page.</p> : (
           <NeedsYouView
             moves={moves.data?.moves ?? []}
+            notes={notes.data?.notes ?? []}
+            onNoteSeen={(note) => { markCrewNoteSeen(note.id).then(() => queryClient.invalidateQueries({ queryKey: NEW_NOTES_QUERY_KEY }), failed('Could not mark it seen.')); }}
             waiting={waiting.data?.tasks ?? []}
             onSeen={(move) => { markTaskMoveSeen(move.id).then(refresh, failed('Could not mark it seen.')); }}
             onUndo={async (move) => { await undoTaskMove(move.id); toast({ title: 'Moved back.' }); refresh(); }}

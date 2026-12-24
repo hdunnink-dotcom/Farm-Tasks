@@ -69,6 +69,9 @@ describe('Full job card', () => {
     const { unmount } = render(<TaskDetailsDialog task={job({ pendingMove: move } as Partial<FarmTask>)} onClose={vi.fn()} />);
     expect(screen.getByText('Moved by Kit')).toBeTruthy();
     unmount();
+    const partly = render(<TaskDetailsDialog task={job({ pendingMove: { ...move, kind: 'partly' } } as Partial<FarmTask>)} onClose={vi.fn()} />);
+    expect(screen.getByText('Partly done by Kit')).toBeTruthy();
+    partly.unmount();
     const second = render(<TaskDetailsDialog task={job({ reviewStatus: 'pending' } as Partial<FarmTask>)} onClose={vi.fn()} />);
     expect(screen.getByText('Waiting for Harnold')).toBeTruthy();
     second.unmount();

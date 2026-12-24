@@ -34,6 +34,8 @@ import type {
   AttachmentUploadInput,
   CalendarSyncResult,
   CalendarSyncStatus,
+  CrewNote,
+  CrewNoteInput,
   DailyPlan,
   DailyPlanSettings,
   DailyPlanSettingsUpdate,
@@ -56,6 +58,7 @@ import type {
   ListFarmTasksParams,
   ListHoursParams,
   ListLeaveParams,
+  ListNewCrewNotes200,
   ListPlacesParams,
   ListSprayRecordsParams,
   ListTaskMovesParams,
@@ -2250,6 +2253,226 @@ export const useSetTaskDayOrder = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSetTaskDayOrderMutationOptions(options));
+    }
+
+export const getAddCrewNoteUrl = (taskId: string,) => {
+
+
+
+
+  return `/api/tasks/${taskId}/notes`
+}
+
+/**
+ * @summary Leave a note on a job you can see
+ */
+export const addCrewNote = async (taskId: string,
+    crewNoteInput: CrewNoteInput, options?: Parameters<typeof customFetch>[1]): Promise<CrewNote> => {
+
+  return customFetch<CrewNote>(getAddCrewNoteUrl(taskId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(crewNoteInput)
+  }
+);}
+
+
+
+
+
+export const getAddCrewNoteMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCrewNote>>, TError,{taskId: string;data: BodyType<CrewNoteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCrewNote>>, TError,{taskId: string;data: BodyType<CrewNoteInput>}, TContext> => {
+
+const mutationKey = ['addCrewNote'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCrewNote>>, {taskId: string;data: BodyType<CrewNoteInput>}> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  addCrewNote(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCrewNoteMutationResult = NonNullable<Awaited<ReturnType<typeof addCrewNote>>>
+    export type AddCrewNoteMutationBody = BodyType<CrewNoteInput>
+    export type AddCrewNoteMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Leave a note on a job you can see
+ */
+export const useAddCrewNote = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCrewNote>>, TError,{taskId: string;data: BodyType<CrewNoteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCrewNote>>,
+        TError,
+        {taskId: string;data: BodyType<CrewNoteInput>},
+        TContext
+      > => {
+      return useMutation(getAddCrewNoteMutationOptions(options));
+    }
+
+export const getListNewCrewNotesUrl = () => {
+
+
+
+
+  return `/api/tasks/notes/new`
+}
+
+/**
+ * @summary Crew notes Harnold has not seen yet
+ */
+export const listNewCrewNotes = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListNewCrewNotes200> => {
+
+  return customFetch<ListNewCrewNotes200>(getListNewCrewNotesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNewCrewNotesQueryKey = () => {
+    return [
+    `/api/tasks/notes/new`
+    ] as const;
+    }
+
+
+export const getListNewCrewNotesQueryOptions = <TData = Awaited<ReturnType<typeof listNewCrewNotes>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNewCrewNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNewCrewNotesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNewCrewNotes>>> = ({ signal }) => listNewCrewNotes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNewCrewNotes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListNewCrewNotesQueryResult = NonNullable<Awaited<ReturnType<typeof listNewCrewNotes>>>
+export type ListNewCrewNotesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Crew notes Harnold has not seen yet
+ */
+
+export function useListNewCrewNotes<TData = Awaited<ReturnType<typeof listNewCrewNotes>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNewCrewNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListNewCrewNotesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMarkCrewNoteSeenUrl = (noteId: string,) => {
+
+
+
+
+  return `/api/tasks/notes/${noteId}/seen`
+}
+
+/**
+ * @summary Mark a crew note as seen
+ */
+export const markCrewNoteSeen = async (noteId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getMarkCrewNoteSeenUrl(noteId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkCrewNoteSeenMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markCrewNoteSeen>>, TError,{noteId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markCrewNoteSeen>>, TError,{noteId: string}, TContext> => {
+
+const mutationKey = ['markCrewNoteSeen'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markCrewNoteSeen>>, {noteId: string}> = (props) => {
+          const {noteId} = props ?? {};
+
+          return  markCrewNoteSeen(noteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkCrewNoteSeenMutationResult = NonNullable<Awaited<ReturnType<typeof markCrewNoteSeen>>>
+
+    export type MarkCrewNoteSeenMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark a crew note as seen
+ */
+export const useMarkCrewNoteSeen = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markCrewNoteSeen>>, TError,{noteId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markCrewNoteSeen>>,
+        TError,
+        {noteId: string},
+        TContext
+      > => {
+      return useMutation(getMarkCrewNoteSeenMutationOptions(options));
     }
 
 export const getMarkTaskMoveSeenUrl = (moveId: string,) => {

@@ -26,6 +26,12 @@ describe("partlyDoneDays", () => {
     expect(partlyDoneDays(["2026-12-15", TODAY, "2026-12-23"], TODAY, "2026-12-22")).toEqual(["2026-12-22", "2026-12-23"]);
     expect(partlyDoneDays([TODAY, "2026-12-23"], TODAY, "2026-12-23")).toEqual(["2026-12-23"]);
   });
+
+  it("moves the first day of a job that was started early", () => {
+    expect(partlyDoneDays(["2026-12-23"], TODAY, "2026-12-22")).toEqual(["2026-12-22"]);
+    expect(partlyDoneDays(["2026-12-29", "2026-12-23"], TODAY, "2026-12-24")).toEqual(["2026-12-24", "2026-12-29"]);
+    expect(partlyDoneDays([], TODAY, "2026-12-22")).toEqual(["2026-12-22"]);
+  });
 });
 
 describe("partlyDoneChoice", () => {

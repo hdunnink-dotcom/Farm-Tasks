@@ -128,6 +128,16 @@ export interface WorkedHours {
   changedByName?: string;
 }
 
+export interface CrewNote {
+  id: string;
+  taskId: string;
+  taskTitle: string;
+  memberId: string;
+  memberName: string;
+  text: string;
+  createdAt: string;
+}
+
 export type SprayUnit = typeof SprayUnit[keyof typeof SprayUnit];
 
 
@@ -220,6 +230,8 @@ export interface FarmTask {
   skipCheckedAt?: string | null;
   /** Hours each person recorded on this job. */
   workedHours?: WorkedHours[];
+  /** Notes people left on this job, oldest first. They never change the job's own notes. */
+  crewNotes?: CrewNote[];
   /** Spray mix per 100 L, in mixing order. Empty when the job is not a spray. */
   mix?: MixItem[];
   /** The saved mix this job's mix came from, or empty. */
@@ -288,6 +300,22 @@ export interface TaskInput {
   mix?: MixItem[];
   /** @maxLength 80 */
   mixId?: string;
+}
+
+export interface CrewNoteInput {
+  /**
+     * Made on the phone
+     * @minLength 8
+     * @maxLength 80
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  text: string;
+  /** When it was written */
+  writtenAt?: string;
 }
 
 export type PlaceGeometry = { [key: string]: unknown } | null;
@@ -1822,6 +1850,10 @@ to: string;
 
 export type ListTaskMovesParams = {
 unseen?: boolean;
+};
+
+export type ListNewCrewNotes200 = {
+  notes: CrewNote[];
 };
 
 export type ListSprayRecordsParams = {

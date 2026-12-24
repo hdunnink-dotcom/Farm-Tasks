@@ -36,9 +36,14 @@ export function partlyDoneBlock(task: PartlyDoneTask): string | null {
   return null;
 }
 
-/** The job's days after a carry-on: past days and today go, later days stay, the carry-on day is added. */
+/**
+ * The job's days after a carry-on: past days and today go, later days stay, the carry-on day is added.
+ * A job started before its first day has no day to give up, so the carry-on day takes its first day's place.
+ */
 export function partlyDoneDays(fromDates: string[], today: string, carryOn: string): string[] {
-  return [...new Set([...fromDates.filter((day) => day > today), carryOn])].sort();
+  const later = fromDates.filter((day) => day > today).sort();
+  const startedEarly = later.length === fromDates.length;
+  return [...new Set([...(startedEarly ? later.slice(1) : later), carryOn])].sort();
 }
 
 /** What the Done pop-up offers: a later day the job already has, else the next work day. */

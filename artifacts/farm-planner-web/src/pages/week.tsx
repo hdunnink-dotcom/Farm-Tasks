@@ -249,7 +249,8 @@ export default function WeekPage() {
         groups={weekTasksByGroup}
         workerLabel={selectedWorkerLabel}
       />
-      <TaskDetailsDialog task={accountScope ? detailTask : undefined} places={places} onClose={() => setDetailTask(undefined)} />
+      <TaskDetailsDialog task={accountScope && detailTask ? offline.tasks.find((task) => task.id === detailTask.id) ?? detailTask : undefined}
+        noteScope={accountScope} places={places} onClose={() => setDetailTask(undefined)} />
       {finish.sheets}
     </PlannerShell>
   );

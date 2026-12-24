@@ -19,6 +19,15 @@ function renderView(extra: Partial<Parameters<typeof NeedsYouView>[0]> = {}) {
 }
 
 describe('NeedsYouView', () => {
+  it('shows a new crew note until it is seen', () => {
+    const onNoteSeen = vi.fn();
+    const note = { id: 'n1', taskId: 't', taskTitle: 'Mow', memberId: 'kit', memberName: 'Kit', text: 'Gate is broken', createdAt: '2026-12-24T01:00:00Z' };
+    renderView({ moves: [], waiting: [], notes: [note], onNoteSeen });
+    expect(screen.getByTestId('needs-note-n1').textContent).toMatch(/Mow.*Gate is broken.*Kit/);
+    fireEvent.click(within(screen.getByTestId('needs-note-n1')).getByRole('button', { name: 'Seen' }));
+    expect(onNoteSeen).toHaveBeenCalledWith(note);
+  });
+
   afterEach(cleanup);
 
   it('lists unseen moves with Seen and Undo', () => {

@@ -858,6 +858,7 @@ export default function CrewPlanPage() {
       />}
 
       <TaskDetailsDialog
+        noteScope={me?.clerkId ?? null}
         task={detailTaskId ? tasks.find((task) => task.id === detailTaskId) : undefined}
         places={places}
         onClose={() => setDetailTaskId(null)}

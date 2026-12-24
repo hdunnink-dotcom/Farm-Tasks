@@ -154,6 +154,21 @@ export const farmTaskPins = pgTable("farm_task_pins", {
   pinnedAt: timestamp("pinned_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("farm_task_pins_task_idx").on(table.taskId)]);
 
+/** A note a person left on a job. It never changes Harnold's own instructions. */
+export const farmTaskNotes = pgTable("farm_task_notes", {
+  /** Made on the phone, so a note sent twice is saved once. */
+  id: text("id").primaryKey(),
+  taskId: text("task_id").notNull(),
+  taskTitle: text("task_title").notNull(),
+  memberId: text("member_id").notNull(),
+  memberName: text("member_name").notNull().default(""),
+  text: text("text").notNull(),
+  /** When it was written, which can be before the phone had signal. */
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** When Harnold saw it in Needs you. */
+  seenAt: timestamp("seen_at", { withTimezone: true }),
+}, (table) => [index("farm_task_notes_task_idx").on(table.taskId)]);
+
 /** Hours one person worked on one job on one day. Each person records their own. */
 export const farmWorkEntries = pgTable("farm_work_entries", {
   /** memberId|taskId|workDate, so a second save for the same day replaces the first. */

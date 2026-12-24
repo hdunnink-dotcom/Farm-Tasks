@@ -171,6 +171,7 @@ export default function PlanPage() {
       )}
       <TaskDetailsDialog
         task={detailTask}
+        noteScope={accountScope}
         places={places}
         onClose={() => setDetail(null)}
         isHarnold={isHarnold}

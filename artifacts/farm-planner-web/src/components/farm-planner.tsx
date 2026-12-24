@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'wouter';
+import { JobCrewNotes } from '@/components/crew-notes';
 import { JobMap } from '@/components/farm-map';
 import { useAuth, UserButton } from '@clerk/react';
 import { useMe } from '@/hooks/use-me';
@@ -489,8 +490,10 @@ export function TaskCard({ task, onToggle, onEdit, onDelete, onOpen, onToggleSub
   );
 }
 
-export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, onToggleStep, ...actions }: {
+export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, onToggleStep, noteScope = null, ...actions }: {
   task?: FarmTask;
+  /** Whose notes the phone keeps while there is no signal; without it notes can only be read. */
+  noteScope?: string | null;
   onClose: () => void;
   /** Shows an Edit button that hands over to the full task form (Harnold only when isHarnold is given). */
   onEdit?: (task: FarmTask) => void;
@@ -531,6 +534,7 @@ export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, on
           <JobMap key={task.id} job={task} />
           <JobCardBiogro task={task} />
           {task.notes && <div><p className="detail-label">Notes</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[hsl(var(--foreground))]">{task.notes}</p></div>}
+          <JobCrewNotes key={`notes-${task.id}`} task={task} scope={noteScope} />
           {task.subtasks.length > 0 && <div><p className="detail-label">Steps</p><ul className="mt-2 space-y-2">{task.subtasks.map((step) => <li key={step.id}><label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={step.done} disabled={!onToggleStep || task.done} onChange={(event) => onToggleStep?.(task, step.id, event.target.checked)} className="size-5 accent-[hsl(var(--primary))]" /><span className={step.done ? 'text-[hsl(var(--muted-foreground))] line-through' : ''}>{step.title}</span></label></li>)}</ul></div>}
           {task.link && <div><p className="detail-label">Reference link</p><a href={task.link} target="_blank" rel="noreferrer" className="mt-2 block break-all text-sm font-medium text-[hsl(var(--primary))] hover:underline">{task.link}</a></div>}
           {task.attachments.length > 0 && <div><p className="detail-label">Photos & files</p>{photos.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{photos.map((file) => <button type="button" key={file.id} aria-label={`Open full-screen photo: ${file.name}`} onClick={(event) => { photoTriggerRef.current = event.currentTarget; setFullScreenPhoto(file.downloadUrl); }} className="group relative aspect-square overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]" data-testid={`button-preview-photo-${file.id}`}><img src={`${file.downloadUrl}?size=thumb`} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform group-hover:scale-105" /><span className="absolute bottom-2 right-2 rounded-full bg-black/60 p-1.5 text-white"><Maximize2 size={13} /></span></button>)}</div>}{files.length > 0 && <ul className="mt-3 space-y-2">{files.map((file) => <li key={file.id}><a href={file.downloadUrl} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--background))] px-3 py-2 text-sm text-[hsl(var(--primary))] hover:underline"><Paperclip size={14} />{file.name}<span className="ml-auto text-xs text-[hsl(var(--muted-foreground))]">Open file</span></a></li>)}</ul>}</div>}

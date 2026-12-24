@@ -2,6 +2,7 @@ import express from "express";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
+  saveNote: vi.fn(),
   appendCompletion: vi.fn(),
   completions: [] as Array<Record<string, unknown>>,
   createTask: vi.fn(),
@@ -63,6 +64,8 @@ vi.mock("../lib/task-repository", () => ({
   readMutationReceipt: vi.fn(),
   writeMutationReceipt: vi.fn(),
 }));
+
+vi.mock("../lib/crew-notes", () => ({ listCrewNotes: async () => new Map(), saveCrewNote: state.saveNote }));
 
 import router from "./tasks";
 
@@ -314,9 +317,10 @@ describe("worker moves", () => {
       expect(state.updateTask).toHaveBeenCalledWith("hedge", expect.objectContaining({ scheduledDates: ["2026-12-22", "2026-12-23"] }), undefined);
     });
 
-    it("adds what's left to the job's notes", async () => {
+    it("keeps what's left as a crew note, and Harnold's own notes as they were", async () => {
       await partly("2026-12-22");
-      expect(state.updateTask).toHaveBeenCalledWith("hedge", expect.objectContaining({ notes: "Partly done Wed 16 Dec (Kit): east side" }), undefined);
+      expect(state.updateTask.mock.calls[0][1].notes).toBeUndefined();
+      expect(state.saveNote).toHaveBeenCalledWith(expect.objectContaining({ taskId: "hedge", memberName: "Kit", text: "Partly done Wed 16 Dec. What's left: east side", seen: true }));
     });
 
     it("works out the next working day itself, so a stale phone adds no extra day", async () => {

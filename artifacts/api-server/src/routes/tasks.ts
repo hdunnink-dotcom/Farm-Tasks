@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { listCrewNotes, saveCrewNote, type CrewNoteRecord } from "../lib/crew-notes";
+import { taskAssignedTo, workerSees } from "../lib/task-access";
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
   ListSprayPlanResponse,
@@ -268,8 +271,8 @@ async function pendingMovesFor(taskIds: string[]): Promise<Map<string, TaskMoveR
 
 async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTasks>>[number]>(tasks: T[]) {
   const ids = tasks.map((task) => task.id);
-  const [attachments, pendingMoves, workedHours, sprayCounts] = await Promise.all([
-    listReadyAttachments(ids), pendingMovesFor(ids), workedHoursFor(ids), sprayCountsFor(ids),
+  const [attachments, pendingMoves, workedHours, sprayCounts, crewNotes] = await Promise.all([
+    listReadyAttachments(ids), pendingMovesFor(ids), workedHoursFor(ids), sprayCountsFor(ids), crewNotesFor(ids),
   ]);
   return tasks.map((task) => ({
     ...task,
@@ -282,7 +285,18 @@ async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTask
     skipCheckedAt: task.skipCheckedAt ?? null,
     workedHours: workedHours.get(task.id) ?? [],
     sprayRecordCount: sprayCounts.get(task.id) ?? 0,
+    crewNotes: crewNotes.get(task.id) ?? [],
   }));
+}
+
+/** Crew notes are extra: if they can't be read, the jobs still load. */
+async function crewNotesFor(ids: string[]): Promise<Map<string, CrewNoteRecord[]>> {
+  try {
+    return await listCrewNotes(ids);
+  } catch (error) {
+    logger.warn({ err: error }, "Could not read crew notes");
+    return new Map();
+  }
 }
 
 /** Spray records are extra too: if they can't be read, the jobs still load. */
@@ -322,9 +336,6 @@ function shortDayLabel(date: string): string {
   return `${SHORT_DAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]} ${day} ${SHORT_MONTHS[month - 1]}`;
 }
 
-function taskAssignedTo(task: { assigneeIds?: string[]; assigneeId?: string }, memberId: string): boolean {
-  return task.assigneeIds?.includes(memberId) === true || task.assigneeId === memberId;
-}
 
 
 
@@ -687,7 +698,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     }
     // Partly done: the job stays open and carries on to another day. Crew carry-ons go to Harnold to check.
     let partlyMove: { fromDates: string[]; toDates: string[]; note: string; workedDay: string } | undefined;
-    let partlyFields: { scheduledDates?: string[]; calendarStart?: string; notes?: string } = {};
+    let partlyFields: { scheduledDates?: string[]; calendarStart?: string } = {};
     if (partlyDone) {
       const fromDates = currentTaskDates(existing);
       let toDates = fromDates;
@@ -706,11 +717,6 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         partlyFields = { scheduledDates: toDates, calendarStart: toDates[0] };
       }
       const note = partlyDone.note?.trim() ?? "";
-      if (note) {
-        const before = (body.data.notes ?? existing.notes ?? "").trimEnd();
-        const line = `Partly done ${shortDayLabel(partlyDone.day)} (${member.displayName}): ${note}`;
-        partlyFields.notes = before ? `${before}\n${line}` : line;
-      }
       partlyMove = { fromDates, toDates, note, workedDay: partlyDone.day };
     }
     const assignments = isMaster(member) ? await authorizedAssignments(body.data, existing) : undefined;
@@ -840,6 +846,17 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         req.log.error({ err: error }, "Could not record task move");
       }
     }
+    if (partlyMove?.note) {
+      try {
+        // Kept with the crew notes, so the job's own notes and its calendar event stay as Harnold wrote them.
+        await saveCrewNote({
+          id: randomUUID(), taskId: task.id, taskTitle: task.task, memberId: member.clerkId, memberName: member.displayName ?? "",
+          text: `Partly done ${shortDayLabel(partlyMove.workedDay)}. What's left: ${partlyMove.note}`, writtenAt: new Date(), seen: true,
+        });
+      } catch (error) {
+        req.log.error({ err: error }, "Could not keep what's left of a partly done job");
+      }
+    }
     if (partlyMove && !isMaster(member)) {
       try {
         await recordTaskMove({ taskId: task.id, taskTitle: task.task, movedById: member.clerkId, movedByName: member.displayName, kind: "partly", ...partlyMove });
@@ -888,10 +905,6 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
 const MOVES_MASTER_ONLY = "Only Harnold can see moves.";
 
 /** Jobs a worker sees: approved jobs given to them, and their own jobs still waiting for Harnold. */
-function workerSees(task: SheetTask, clerkId: string): boolean {
-  return (task.reviewStatus === "approved" && taskAssignedTo(task, clerkId))
-    || (task.reviewStatus !== "approved" && task.submittedById === clerkId);
-}
 
 /**
  * Sets the order jobs are done in on one day. The listed jobs take the spots

@@ -461,6 +461,56 @@ paths:
               schema: { $ref: "#/components/schemas/DayOrderResult" }
         "400":
           description: A bad day, or jobs that are not all on that day
+  /tasks/{taskId}/notes:
+    post:
+      operationId: addCrewNote
+      tags: [tasks]
+      summary: Leave a note on a job you can see
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CrewNoteInput" }
+      responses:
+        "200":
+          description: The note
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrewNote" }
+  /tasks/notes/new:
+    get:
+      operationId: listNewCrewNotes
+      tags: [tasks]
+      summary: Crew notes Harnold has not seen yet
+      responses:
+        "200":
+          description: The notes, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notes:
+                    type: array
+                    items: { $ref: "#/components/schemas/CrewNote" }
+                required: [notes]
+  /tasks/notes/{noteId}/seen:
+    post:
+      operationId: markCrewNoteSeen
+      tags: [tasks]
+      summary: Mark a crew note as seen
+      parameters:
+        - in: path
+          name: noteId
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Marked }
   /tasks/moves/{moveId}/seen:
     post:
       operationId: markTaskMoveSeen
@@ -1491,6 +1541,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/WorkedHours" }
           description: Hours each person recorded on this job.
+        crewNotes:
+          type: array
+          items: { $ref: "#/components/schemas/CrewNote" }
+          description: Notes people left on this job, oldest first. They never change the job's own notes.
         mix:
           type: array
           items: { $ref: "#/components/schemas/MixItem" }
@@ -1573,6 +1627,24 @@ components:
     TaskWeatherNeed:
       type: string
       enum: ["", dry, calm, evening]
+    CrewNote:
+      type: object
+      properties:
+        id: { type: string }
+        taskId: { type: string }
+        taskTitle: { type: string }
+        memberId: { type: string }
+        memberName: { type: string }
+        text: { type: string }
+        createdAt: { type: string }
+      required: [id, taskId, taskTitle, memberId, memberName, text, createdAt]
+    CrewNoteInput:
+      type: object
+      properties:
+        id: { type: string, minLength: 8, maxLength: 80, description: Made on the phone, so the same note is never saved twice. }
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        writtenAt: { type: string, description: When it was written, for a note that waited for signal. }
+      required: [id, text]
     TaskMove:
       type: object
       properties:
