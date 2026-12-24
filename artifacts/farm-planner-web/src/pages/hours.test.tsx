@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   setMyOtherHours: vi.fn(),
   setMyTaskHours: vi.fn(),
   setMemberTaskHours: vi.fn(),
+  submitMyDay: vi.fn(),
+  listFarmTasks: vi.fn(),
   wide: true,
   listeners: [] as Array<() => void>,
 }));
@@ -27,6 +29,9 @@ vi.mock('@workspace/api-client-react', () => ({
   setMyOtherHours: state.setMyOtherHours,
   setMyTaskHours: state.setMyTaskHours,
   setMemberTaskHours: state.setMemberTaskHours,
+  submitMyDay: state.submitMyDay,
+  listFarmTasks: state.listFarmTasks,
+  getListFarmTasksQueryKey: () => ['/api/tasks'],
   getGetWorkTypesQueryKey: () => ['/api/work-types'],
   useGetWorkTypes: () => ({ data: undefined }),
 }));
@@ -49,7 +54,9 @@ beforeEach(() => {
   state.me = { clerkId: 'harnold', role: 'master', isManager: true, isHarnold: true };
   state.wide = true;
   state.listeners = [];
-  state.listHours.mockImplementation(async (params: { from: string; to: string }) => ({ ...params, entries: [], history: [] }));
+  state.listHours.mockImplementation(async (params: { from: string; to: string }) => ({ ...params, entries: [], history: [], days: [] }));
+  state.submitMyDay.mockResolvedValue({});
+  state.listFarmTasks.mockResolvedValue({ tasks: [] });
   state.setMyOtherHours.mockResolvedValue({});
   state.setMyTaskHours.mockResolvedValue({});
   state.setMemberTaskHours.mockResolvedValue({});
@@ -66,7 +73,7 @@ describe('HoursPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Month' }));
     const month = periodRange('month', today);
-    await waitFor(() => expect(state.listHours).toHaveBeenLastCalledWith({ from: month.from, to: month.to }));
+    await waitFor(() => expect(state.listHours).toHaveBeenCalledWith({ from: month.from, to: month.to }));
   });
 
   it('a narrow screen keeps the normal week view', async () => {
@@ -82,7 +89,7 @@ describe('HoursPage', () => {
     state.wide = false;
     state.listeners.forEach((listener) => listener());
     const week = periodRange('week', today);
-    await waitFor(() => expect(state.listHours).toHaveBeenLastCalledWith({ from: week.from, to: week.to }));
+    await waitFor(() => expect(state.listHours).toHaveBeenCalledWith({ from: week.from, to: week.to }));
     expect(screen.queryByRole('button', { name: 'Month' })).toBeNull();
   });
 
@@ -93,10 +100,21 @@ describe('HoursPage', () => {
     expect(screen.queryByRole('button', { name: 'Month' })).toBeNull();
   });
 
+  it('shows my own day and submits it', async () => {
+    state.me = { clerkId: 'kit', role: 'worker', isManager: false, isHarnold: false };
+    state.wide = false;
+    state.listHours.mockImplementation(async (params: { from: string; to: string }) => ({ ...params, entries: [entry({}), entry({ memberId: 'lou' })], history: [], days: [] }));
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('my-day-total').textContent).toBe('Total2 h'));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit my hours' }));
+    await waitFor(() => expect(state.submitMyDay).toHaveBeenCalledWith({ date: today, hours: 2 }));
+  });
+
   it('anyone can add other hours', async () => {
     state.me = { clerkId: 'kit', role: 'worker', isManager: false, isHarnold: false };
     state.wide = false;
     renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add other hours' }));
     fireEvent.change(await screen.findByLabelText('Main category'), { target: { value: 'Gullies & Natives' } });
     fireEvent.change(screen.getAllByLabelText('Type of work').at(-1)!, { target: { value: 'Trapping and pest control' } });
     fireEvent.change(screen.getAllByLabelText('Hours').at(-1)!, { target: { value: '1.5' } });
@@ -110,7 +128,7 @@ describe('HoursPage', () => {
     state.wide = false;
     state.listHours.mockImplementation(async (params: { from: string; to: string }) => ({ ...params, entries: [entry({})], history: [] }));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /^Change Farm management: General admin/ }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Change Farm management: General admin/ }))[0]);
     fireEvent.change(screen.getAllByLabelText('Type of work')[0], { target: { value: 'Budget and reporting' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     // One call naming the entry it changes: the server moves it in one go, so no hours are lost or doubled.

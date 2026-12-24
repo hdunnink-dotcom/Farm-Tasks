@@ -6,3 +6,4 @@ export * from "./stock";
 export * from "./calendar-link";
 export * from "./partly-done";
 export * from "./work-types";
+export * from "./day-check";

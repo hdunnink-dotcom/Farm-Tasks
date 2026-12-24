@@ -932,11 +932,29 @@ export interface HoursEvent {
   at: string;
 }
 
+export interface SubmittedDay {
+  memberId: string;
+  memberName: string;
+  date: string;
+  /** The day's total when it was submitted. 0 means the person did not work. */
+  hours: number;
+  submittedAt: string;
+}
+
 export interface HoursPeriod {
   from: string;
   to: string;
   entries: HoursEntry[];
   history: HoursEvent[];
+  /** Days that were submitted. */
+  days: SubmittedDay[];
+}
+
+export interface SubmitDayInput {
+  /** Auckland date. */
+  date: string;
+  /** The total the person saw. Refused when the saved hours add up to something else. */
+  hours: number;
 }
 
 export interface OtherHoursInput {

@@ -6,14 +6,16 @@ const field = 'min-h-11 w-full rounded-lg border border-[hsl(var(--border))] bg-
 export type OtherHoursInput = { date: string; hours: number; category: string; activity: string; note: string };
 
 /** Hours that are not on a job: a main category, the type of work and a note. */
-export function OtherHoursForm({ today, earliest, workTypes, onSave }: {
+export function OtherHoursForm({ today, day, earliest, workTypes, onSave }: {
   today: string;
+  /** Saves on this day, without asking for one. */
+  day?: string;
   /** The first day that may be picked; blank for no limit. */
   earliest: string;
   workTypes: WorkTypes;
   onSave: (input: OtherHoursInput) => Promise<unknown>;
 }) {
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(day ?? today);
   const [category, setCategory] = useState('');
   const [activity, setActivity] = useState('');
   const [hours, setHours] = useState('');
@@ -39,9 +41,11 @@ export function OtherHoursForm({ today, earliest, workTypes, onSave }: {
   const clear = () => setProblem('');
   return (
     <div data-testid="other-hours-form" className="grid gap-3 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 sm:grid-cols-2">
-      <label className="text-sm">Day
-        <input type="date" value={date} min={earliest || undefined} max={today} onChange={(event) => { setDate(event.target.value); clear(); }} className={field} />
-      </label>
+      {!day && (
+        <label className="text-sm">Day
+          <input type="date" value={date} min={earliest || undefined} max={today} onChange={(event) => { setDate(event.target.value); clear(); }} className={field} />
+        </label>
+      )}
       <label className="text-sm">Main category
         <select value={category} onChange={(event) => { setCategory(event.target.value); setActivity(''); clear(); }} className={field}>
           <option value="">Pick one</option>

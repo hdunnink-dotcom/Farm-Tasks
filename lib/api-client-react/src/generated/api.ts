@@ -84,6 +84,8 @@ import type {
   StockList,
   StockLowInput,
   StockUseInput,
+  SubmitDayInput,
+  SubmittedDay,
   TaskInput,
   TaskList,
   TaskMove,
@@ -1040,6 +1042,77 @@ export function useListHours<TData = Awaited<ReturnType<typeof listHours>>, TErr
 
 
 
+
+export const getSubmitMyDayUrl = () => {
+
+
+
+
+  return `/api/hours/me/day`
+}
+
+/**
+ * @summary Submit my hours for a day, or that I did not work (0 hours)
+ */
+export const submitMyDay = async (submitDayInput: SubmitDayInput, options?: Parameters<typeof customFetch>[1]): Promise<SubmittedDay> => {
+
+  return customFetch<SubmittedDay>(getSubmitMyDayUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(submitDayInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitMyDayMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitMyDay>>, TError,{data: BodyType<SubmitDayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitMyDay>>, TError,{data: BodyType<SubmitDayInput>}, TContext> => {
+
+const mutationKey = ['submitMyDay'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitMyDay>>, {data: BodyType<SubmitDayInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  submitMyDay(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitMyDayMutationResult = NonNullable<Awaited<ReturnType<typeof submitMyDay>>>
+    export type SubmitMyDayMutationBody = BodyType<SubmitDayInput>
+    export type SubmitMyDayMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Submit my hours for a day, or that I did not work (0 hours)
+ */
+export const useSubmitMyDay = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitMyDay>>, TError,{data: BodyType<SubmitDayInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitMyDay>>,
+        TError,
+        {data: BodyType<SubmitDayInput>},
+        TContext
+      > => {
+      return useMutation(getSubmitMyDayMutationOptions(options));
+    }
 
 export const getSetMyOtherHoursUrl = () => {
 

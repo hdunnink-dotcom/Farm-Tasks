@@ -133,6 +133,8 @@ export * from './stockLowInput';
 export * from './stockUnit';
 export * from './stockUseInput';
 export * from './stockUseLine';
+export * from './submitDayInput';
+export * from './submittedDay';
 export * from './taskCategory';
 export * from './taskDoBy';
 export * from './taskInput';

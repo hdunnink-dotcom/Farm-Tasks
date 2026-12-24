@@ -6,6 +6,7 @@ import { runScheduledDailyPlanCheck } from "../lib/daily-plan";
 import { logger } from "../lib/logger";
 import { syncOrchardCalendar } from "../lib/orchard-calendar";
 import { processTaskOutbox } from "../lib/task-outbox";
+import { remindAboutHours } from "../lib/work-days";
 
 /**
  * Background work for hosts that scale to zero (Google Cloud Run). Cloud
@@ -45,7 +46,8 @@ router.post("/internal/tick", async (req, res) => {
   });
   const planner = await step("claude-scan", () => scanTaskSourcesIfDue());
   const dailyPlan = await step("daily-plan", () => runScheduledDailyPlanCheck());
-  const summary = { outbox, calendar, planner, dailyPlan };
+  const hoursReminder = await step("hours-reminder", () => remindAboutHours());
+  const summary = { outbox, calendar, planner, dailyPlan, hoursReminder };
   logger.info(summary, "Scheduled tick finished");
   res.json(summary);
 });

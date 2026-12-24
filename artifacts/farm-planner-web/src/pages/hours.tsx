@@ -2,21 +2,25 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getListHoursQueryKey, listHours, setMemberTaskHours, setMyOtherHours, setMyTaskHours, type HoursEntry,
+  getListFarmTasksQueryKey, getListHoursQueryKey, listFarmTasks, listHours, setMemberTaskHours, setMyOtherHours, setMyTaskHours, submitMyDay,
+  type FarmTask, type HoursEntry,
 } from '@workspace/api-client-react';
 import { aucklandDate } from '@workspace/planner-rules';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { HoursView, type HoursChange } from '@/components/hours/hours-view';
 import { HoursWide } from '@/components/hours/hours-wide';
-import { OtherHoursForm, type OtherHoursInput } from '@/components/hours/other-hours-form';
+import { MyDay } from '@/components/hours/my-day';
+import type { OtherHoursInput } from '@/components/hours/other-hours-form';
 import { TimesheetPrint } from '@/components/hours/timesheet-print';
 import { useMe } from '@/hooks/use-me';
+import { useHours } from '@/hooks/use-hours';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useWorkTypes } from '@/hooks/use-work-types';
 import { monthStart, periodRange, shiftPeriod, type HoursMode } from '@/lib/hours-summary';
+import { jobsWithoutHours } from '@/lib/day-check';
 import { weekStart } from '@/lib/hours-week';
 import { HOURS_DAYS_BACK, shiftDay } from '@/lib/my-hours';
 
@@ -36,10 +40,15 @@ export default function HoursPage() {
   const [start, setStart] = useState(() => weekStart(today));
   /** 'all' or a member id while the timesheets are printing. */
   const [printing, setPrinting] = useState<string | null>(null);
+  const [myDate, setMyDate] = useState(today);
   const { from, to } = periodRange(mode, start);
   const params = { from, to };
   const period = useQuery({ queryKey: getListHoursQueryKey(params), queryFn: () => listHours(params), enabled: Boolean(me) });
   const workTypes = useWorkTypes(Boolean(me));
+  const dayParams = { from: myDate, to: myDate, memberId: me?.clerkId };
+  const myDay = useQuery({ queryKey: getListHoursQueryKey(dayParams), queryFn: () => listHours(dayParams), enabled: Boolean(me) });
+  const taskParams = { includeDone: true };
+  const jobs = useQuery({ queryKey: getListFarmTasksQueryKey(taskParams), queryFn: () => listFarmTasks(taskParams), enabled: Boolean(me) });
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -72,6 +81,9 @@ export default function HoursPage() {
     void queryClient.invalidateQueries({ queryKey: ['/api/tasks'] });
   };
 
+  // Sends hours still waiting on this phone, so they are in the day before it is submitted.
+  useHours(me?.clerkId ?? null, true, refresh);
+
   const edit = async (entry: HoursEntry, { hours, activity, note, category }: HoursChange) => {
     try {
       if (isHarnold) {
@@ -99,12 +111,47 @@ export default function HoursPage() {
     void queryClient.invalidateQueries({ queryKey: ['/api/hours'] });
   };
 
-  const otherHours = (
-    <section>
-      <h2 className="detail-label mb-2">Hours not on a job</h2>
-      <OtherHoursForm today={today} earliest={isHarnold ? '' : shiftDay(today, -HOURS_DAYS_BACK)} workTypes={workTypes} onSave={addOther} />
-    </section>
-  );
+  const addJobHours = async (task: FarmTask, hours: number) => {
+    try {
+      await setMyTaskHours(task.id, { date: myDate, hours });
+    } catch (cause) {
+      throw new Error(serverMessage(cause, 'Could not save the hours.'));
+    }
+    toast({ title: 'Hours saved.' });
+    refresh();
+  };
+
+  const submit = async (hours: number) => {
+    try {
+      await submitMyDay({ date: myDate, hours });
+    } catch (cause) {
+      void queryClient.invalidateQueries({ queryKey: ['/api/hours'] });
+      throw new Error(serverMessage(cause, 'Could not submit your hours.'));
+    }
+    toast({ title: 'Submitted. Thank you.' });
+    await queryClient.invalidateQueries({ queryKey: ['/api/hours'] });
+  };
+
+  const mine = (myDay.data?.entries ?? []).filter((entry) => entry.memberId === me?.clerkId);
+  const checkDay = me && (myDay.isError ? (
+    <p role="alert" className="rounded-lg bg-[hsl(42_74%_88%)] p-3 text-sm">{serverMessage(myDay.error, 'Could not load your day.')}</p>
+  ) : (
+    <MyDay
+      date={myDate}
+      today={today}
+      earliest={isHarnold ? '' : shiftDay(today, -HOURS_DAYS_BACK)}
+      entries={mine}
+      jobs={jobsWithoutHours(jobs.data?.tasks ?? [], me.clerkId, myDate, mine)}
+      submittedHours={myDay.data?.days?.find((day) => day.memberId === me.clerkId)?.hours ?? null}
+      workTypes={workTypes}
+      loading={!myDay.data}
+      onDate={setMyDate}
+      onEdit={edit}
+      onAddJob={addJobHours}
+      onAddOther={addOther}
+      onSubmit={submit}
+    />
+  ));
 
   return (
     <PlannerShell>
@@ -114,6 +161,7 @@ export default function HoursPage() {
         )}
         <div className="print:hidden">
         <PageHeader eyebrow="Timesheet" title="Hours" />
+        {checkDay && <div className="mb-6 max-w-3xl">{checkDay}</div>}
         {!me ? null : period.isError ? (
           <p role="alert" className="rounded-lg bg-[hsl(42_74%_88%)] p-3 text-sm">{serverMessage(period.error, 'Could not load the hours.')}</p>
         ) : wide ? (
@@ -129,9 +177,9 @@ export default function HoursPage() {
               onPeriod={(by) => setStart((current) => shiftPeriod(mode, current, by))}
               onEdit={edit}
               workTypes={workTypes}
+              submitted={period.data?.days}
               onPrint={(memberId) => setPrinting(memberId ?? 'all')}
             />
-            <div className="xl:ml-auto xl:w-1/3">{otherHours}</div>
           </div>
         ) : (
           <div className="space-y-5">
@@ -145,8 +193,8 @@ export default function HoursPage() {
               onWeek={(by) => setStart((current) => shiftPeriod('week', current, by))}
               onEdit={edit}
               workTypes={workTypes}
+              submitted={period.data?.days}
             />
-            {otherHours}
           </div>
         )}
         </div>

@@ -225,6 +225,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HoursPeriod" }
+  /hours/me/day:
+    put:
+      operationId: submitMyDay
+      tags: [hours]
+      summary: Submit my hours for a day, or that I did not work (0 hours)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubmitDayInput" }
+      responses:
+        "200":
+          description: The submitted day
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubmittedDay" }
   /hours/me/other:
     put:
       operationId: setMyOtherHours
@@ -1877,7 +1893,26 @@ components:
         history:
           type: array
           items: { $ref: "#/components/schemas/HoursEvent" }
-      required: [from, to, entries, history]
+        days:
+          type: array
+          description: Days that were submitted.
+          items: { $ref: "#/components/schemas/SubmittedDay" }
+      required: [from, to, entries, history, days]
+    SubmittedDay:
+      type: object
+      properties:
+        memberId: { type: string }
+        memberName: { type: string }
+        date: { type: string }
+        hours: { type: number, description: The day's total when it was submitted. 0 means the person did not work. }
+        submittedAt: { type: string }
+      required: [memberId, memberName, date, hours, submittedAt]
+    SubmitDayInput:
+      type: object
+      properties:
+        date: { type: string, description: Auckland date. }
+        hours: { type: number, description: "The total the person saw. Refused when the saved hours add up to something else." }
+      required: [date, hours]
     OtherHoursInput:
       type: object
       properties:

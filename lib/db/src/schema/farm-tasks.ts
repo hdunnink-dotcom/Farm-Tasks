@@ -203,3 +203,22 @@ export const farmWorkEntryEvents = pgTable("farm_work_entry_events", {
 ]);
 
 export type FarmWorkEntryEvent = typeof farmWorkEntryEvents.$inferSelect;
+
+/** A person's check of one day: when they submitted their hours, and when they were reminded. */
+export const farmWorkDays = pgTable("farm_work_days", {
+  /** memberId|workDate */
+  id: text("id").primaryKey(),
+  memberId: text("member_id").notNull(),
+  memberName: text("member_name").notNull().default(""),
+  /** Auckland date. */
+  workDate: text("work_date").notNull(),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  /** The day's total when it was submitted; 0 means "I didn't work". */
+  submittedMinutes: integer("submitted_minutes"),
+  /** When the evening reminder was emailed. */
+  remindedAt: timestamp("reminded_at", { withTimezone: true }),
+}, (table) => [
+  index("farm_work_days_date_idx").on(table.workDate),
+]);
+
+export type FarmWorkDay = typeof farmWorkDays.$inferSelect;

@@ -116,3 +116,8 @@ describe('HoursView for crew', () => {
     expect(screen.queryByRole('button', { name: /^Change/ })).toBeNull();
   });
 });
+
+it('ticks submitted days in the team week', () => {
+  renderView({ submitted: [{ memberId: 'kit', memberName: 'Kit', date: '2026-12-14', hours: 2, submittedAt: '' }, { memberId: 'lou', memberName: 'Lou', date: '2026-12-14', hours: 99, submittedAt: '' }] });
+  expect(screen.getAllByRole('img').map((mark) => mark.getAttribute('aria-label')).sort()).toEqual(['Changed after submitting', 'Submitted']);
+});

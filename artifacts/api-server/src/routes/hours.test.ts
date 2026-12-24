@@ -11,10 +11,13 @@ const state = vi.hoisted(() => ({
   findWorkEntry: vi.fn(),
   listTasks: vi.fn(),
   saveOtherHours: vi.fn(),
+  listSubmittedDays: vi.fn(),
+  submitDay: vi.fn(),
 }));
 
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
 vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask, listSheetTasks: state.listTasks }));
+vi.mock("../lib/work-days", () => ({ listSubmittedDays: state.listSubmittedDays, submitDay: state.submitDay }));
 vi.mock("../lib/work-entries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/work-entries")>()),
   listHoursPeriod: state.listHoursPeriod,
@@ -64,6 +67,8 @@ beforeEach(() => {
   state.requireMember.mockResolvedValue(KIT);
   state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
   state.listHoursPeriod.mockResolvedValue({ entries: [], history: [] });
+  state.listSubmittedDays.mockResolvedValue([]);
+  state.submitDay.mockImplementation(async (input: Record<string, unknown>) => ({ ...input, submittedAt: "2026-12-24T05:00:00.000Z" }));
   state.findTask.mockImplementation(async (id: string) => id === "a"
     ? { id: "a", task: "Mow rows", assigneeIds: ["kit", "lou"], assigneeNames: ["Kit", "Lou"] } : undefined);
   state.findWorkEntry.mockResolvedValue(null);
@@ -79,7 +84,8 @@ describe("GET /hours", () => {
     const response = await request("GET", "/hours?from=2026-12-14&to=2026-12-20&memberId=lou");
     expect(response.status).toBe(200);
     expect(state.listHoursPeriod).toHaveBeenCalledWith("2026-12-14", "2026-12-20", "kit");
-    expect(response.body).toEqual({ from: "2026-12-14", to: "2026-12-20", entries: [], history: [] });
+    expect(response.body).toEqual({ from: "2026-12-14", to: "2026-12-20", entries: [], history: [], days: [] });
+    expect(state.listSubmittedDays).toHaveBeenCalledWith("2026-12-14", "2026-12-20", "kit");
   });
 
   it("gives Harnold everyone, or the person he picks", async () => {
@@ -296,5 +302,30 @@ describe("Harnold correcting hours not on a job", () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     await request("PUT", "/hours/lou/a", { date: daysAgo(1), hours: 2, activity: "Mowing" });
     expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ taskId: "a", activity: "Mowing" }));
+  });
+});
+
+describe("PUT /hours/me/day", () => {
+  it("submits my own day, also a day not worked", async () => {
+    const response = await request("PUT", "/hours/me/day", { date: TODAY, hours: 6.5 });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ memberId: "kit", date: TODAY, hours: 6.5 });
+    expect((await request("PUT", "/hours/me/day", { date: daysAgo(1), hours: 0 })).status).toBe(200);
+    expect(state.submitDay).toHaveBeenLastCalledWith({ memberId: "kit", memberName: "Kit", date: daysAgo(1), hours: 0 });
+  });
+
+  it("asks to check again when the hours changed", async () => {
+    state.submitDay.mockResolvedValue(null);
+    const response = await request("PUT", "/hours/me/day", { date: TODAY, hours: 6.5 });
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "Your hours for that day have changed. Check them and submit again." });
+  });
+
+  it("refuses a day to come, and a day too long ago for crew", async () => {
+    expect((await request("PUT", "/hours/me/day", { date: daysAgo(-1), hours: 0 })).status).toBe(400);
+    expect((await request("PUT", "/hours/me/day", { date: daysAgo(20), hours: 0 })).status).toBe(400);
+    expect(state.submitDay).not.toHaveBeenCalled();
+    state.requireMember.mockResolvedValue(HARNOLD);
+    expect((await request("PUT", "/hours/me/day", { date: daysAgo(20), hours: 0 })).status).toBe(200);
   });
 });

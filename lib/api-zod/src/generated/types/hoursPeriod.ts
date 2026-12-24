@@ -7,10 +7,13 @@
  */
 import type { HoursEntry } from './hoursEntry';
 import type { HoursEvent } from './hoursEvent';
+import type { SubmittedDay } from './submittedDay';
 
 export interface HoursPeriod {
   from: string;
   to: string;
   entries: HoursEntry[];
   history: HoursEvent[];
+  /** Days that were submitted. */
+  days: SubmittedDay[];
 }

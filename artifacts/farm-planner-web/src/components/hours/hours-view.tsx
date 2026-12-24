@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import type { HoursEntry, HoursEvent, WorkTypes } from '@workspace/api-client-react';
+import type { HoursEntry, HoursEvent, SubmittedDay, WorkTypes } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { canEditHours, dayName, historyLine, hoursText, teamWeek, weekDays, weekStart } from '@/lib/hours-week';
 import { hoursMarker, shortDay } from '@/lib/my-hours';
 import { STANDARD_WORK_TYPES } from '@/hooks/use-work-types';
 import { withCurrent } from '@/lib/work-draft';
+import { dayKey, submittedStates } from '@/lib/day-check';
+import type { DayState } from '@workspace/planner-rules';
 
 /** What a Change saves. A category is only for hours not on a job; job hours follow the job. */
 export type HoursChange = { hours: number; activity: string; note: string; category?: string };
@@ -13,6 +15,13 @@ export type EditHours = (entry: HoursEntry, change: HoursChange) => Promise<unkn
 const button = 'min-h-11 rounded-lg px-3 text-sm font-semibold';
 const muted = 'text-[hsl(var(--muted-foreground))]';
 const select = 'min-h-11 max-w-56 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 text-base';
+
+/** A tick on a submitted day, or a note that it changed after that. */
+export function SubmittedMark({ state }: { state: DayState | undefined }) {
+  if (state === 'submitted') return <span role="img" aria-label="Submitted" title="Submitted" className="ml-1 text-xs text-[hsl(var(--primary))]">✓</span>;
+  if (state === 'changed') return <span role="img" aria-label="Changed after submitting" title="Changed after submitting" className="ml-1 text-xs text-[hsl(5_61%_42%)]">✎</span>;
+  return null;
+}
 
 export function EntryRow({ entry, editable, onEdit, workTypes = STANDARD_WORK_TYPES }: { entry: HoursEntry; editable: boolean; onEdit: EditHours; workTypes?: WorkTypes }) {
   const other = entry.taskId.startsWith('other-');
@@ -117,7 +126,7 @@ export function PersonDays({ entries, days, editable, onEdit, workTypes, totalLa
 }
 
 /** The hours week, Monday first. Harnold sees the team; crew see their own. */
-export function HoursView({ isHarnold, meId, today, monday, entries, history, onWeek, onEdit, workTypes }: {
+export function HoursView({ isHarnold, meId, today, monday, entries, history, onWeek, onEdit, workTypes, submitted = [] }: {
   isHarnold: boolean;
   meId: string;
   today: string;
@@ -127,7 +136,9 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
   onWeek: (by: -1 | 1) => void;
   onEdit: EditHours;
   workTypes?: WorkTypes;
+  submitted?: SubmittedDay[];
 }) {
+  const states = submittedStates(entries, submitted);
   const [person, setPerson] = useState<string | null>(null);
   const days = weekDays(monday);
   const rows = teamWeek(entries, days);
@@ -165,6 +176,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
                     <td key={day} data-testid={`hours-cell-${day}`} className="whitespace-nowrap px-1 py-1 text-center">
                       {row.perDay[day] ? hoursText(row.perDay[day]) : ''}
                       {row.lateDays.has(day) && <span aria-label="Added or changed later" title="Added or changed later" className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))] align-super" />}
+                      <SubmittedMark state={states.get(dayKey(row.memberId, day))} />
                     </td>
                   ))}
                   <td data-testid="hours-total" className="px-2 py-1 text-right font-semibold">{hoursText(row.total)}</td>
@@ -174,7 +186,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
           </table>
         </div>
       )}
-      {isHarnold && !person && rows.length > 0 && <p className={`text-xs ${muted}`}>Tap a name to see their days. A dot marks hours added or changed later.</p>}
+      {isHarnold && !person && rows.length > 0 && <p className={`text-xs ${muted}`}>Tap a name to see their days. A tick marks a submitted day, a dot hours added or changed later.</p>}
 
       {(!isHarnold || person) && (
         <section>

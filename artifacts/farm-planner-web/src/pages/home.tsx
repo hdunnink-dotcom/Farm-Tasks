@@ -31,6 +31,7 @@ import { TaskFormDialog } from '@/components/task-form-dialog';
 import { uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
+import { HoursReminder } from '@/components/hours/hours-reminder';
 import { DoingNow } from '@/components/doing-now';
 import { useDoingNow } from '@/hooks/use-doing-now';
 import { useFinishJob } from '@/hooks/use-finish-job';
@@ -291,6 +292,7 @@ export default function HomePage() {
           action={canReadTasks ? <button type="button" onClick={() => openCreate()} data-testid="button-add-task-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)] transition-transform hover:-translate-y-0.5 active:translate-y-0 active:shadow-none"><Plus size={17} /> Add task</button> : <Link href="/sign-in" data-testid="link-sign-in-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)]">Sign in to view work</Link>}
         />
 
+        {accountScope && member && <HoursReminder me={member} today={homeToday} tasks={offline.tasks} />}
         {accountScope && (
           <div className="mb-6 max-w-md">
             <DoingNow places={places} onStart={async (what, where) => { setDetailTask(await doingNow(what, where)); }} />

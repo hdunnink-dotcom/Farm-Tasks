@@ -1006,7 +1006,31 @@ export const ListHoursResponse = zod.object({
   "byId": zod.string(),
   "byName": zod.string(),
   "at": zod.coerce.date()
-}))
+})),
+  "days": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string(),
+  "hours": zod.number().describe('The day\'s total when it was submitted. 0 means the person did not work.'),
+  "submittedAt": zod.string()
+})).describe('Days that were submitted.')
+})
+
+
+/**
+ * @summary Submit my hours for a day, or that I did not work (0 hours)
+ */
+export const SubmitMyDayBody = zod.object({
+  "date": zod.string().describe('Auckland date.'),
+  "hours": zod.number().describe('The total the person saw. Refused when the saved hours add up to something else.')
+})
+
+export const SubmitMyDayResponse = zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string(),
+  "hours": zod.number().describe('The day\'s total when it was submitted. 0 means the person did not work.'),
+  "submittedAt": zod.string()
 })
 
 

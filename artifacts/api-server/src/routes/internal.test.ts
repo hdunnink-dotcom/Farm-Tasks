@@ -6,11 +6,13 @@ const state = vi.hoisted(() => ({
   outbox: vi.fn(),
   scan: vi.fn(),
   dailyPlan: vi.fn(),
+  remind: vi.fn(),
 }));
 
 vi.mock("../lib/orchard-calendar", () => ({ syncOrchardCalendar: state.sync }));
 vi.mock("../lib/task-outbox", () => ({ processTaskOutbox: state.outbox }));
 vi.mock("../lib/claude-task-planner", () => ({ scanTaskSourcesIfDue: state.scan }));
+vi.mock("../lib/work-days", () => ({ remindAboutHours: state.remind }));
 vi.mock("../lib/daily-plan", () => ({ runScheduledDailyPlanCheck: state.dailyPlan }));
 
 import router from "./internal";

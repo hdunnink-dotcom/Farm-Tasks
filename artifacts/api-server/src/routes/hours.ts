@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
-import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMemberTaskHoursResponse, SetMyOtherHoursBody, SetMyOtherHoursResponse } from "@workspace/api-zod";
+import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMemberTaskHoursResponse, SetMyOtherHoursBody, SetMyOtherHoursResponse, SubmitMyDayBody, SubmitMyDayResponse } from "@workspace/api-zod";
 import { aucklandDate, currentCategory } from "@workspace/planner-rules";
 import { isMaster, requireMember } from "../lib/farm-access";
 import { findSheetTask, listSheetTasks } from "../lib/farm-sheet";
+import { listSubmittedDays, submitDay } from "../lib/work-days";
 import { checkHours, findWorkEntry, isOtherHoursId, listHoursPeriod, otherHoursId, recordHours, saveOtherHours, workedHoursReply } from "../lib/work-entries";
 
 const router: IRouter = Router();
@@ -47,7 +48,7 @@ router.get("/hours", async (req, res): Promise<void> => {
   const { from, to } = query.data;
   const memberId = isMaster(member) ? query.data.memberId || undefined : member.clerkId;
   try {
-    const [period, jobs] = await Promise.all([listHoursPeriod(from, to, memberId), jobDetails(req.log)]);
+    const [period, jobs, days] = await Promise.all([listHoursPeriod(from, to, memberId), jobDetails(req.log), listSubmittedDays(from, to, memberId)]);
     const entries = period.entries.map((entry) => {
       if (isOtherHoursId(entry.taskId)) return { ...entry, location: "" };
       const job = jobs.get(entry.taskId);
@@ -55,10 +56,29 @@ router.get("/hours", async (req, res): Promise<void> => {
       return { ...entry, category: job?.category || entry.category, activity: entry.activity || job?.workType || "", location: job?.location ?? "" };
     });
     res.set("Cache-Control", "no-store");
-    res.json(ListHoursResponse.parse({ from, to, entries, history: period.history }));
+    res.json(ListHoursResponse.parse({ from, to, entries, history: period.history, days }));
   } catch (error) {
     req.log.error({ err: error }, "Could not list hours");
     res.status(502).json({ error: "Could not load the hours." });
+  }
+});
+
+/** Submits my hours for a day. The total I saw must still be right, so nothing is submitted unseen. */
+router.put("/hours/me/day", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  const body = SubmitMyDayBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Send the day and its hours." }); return; }
+  // A day can add up to more than one entry may hold, so only the day itself is checked here.
+  const checked = checkHours({ date: body.data.date, hours: 0 }, aucklandDate(new Date()), { anyDay: isMaster(member) });
+  if ("error" in checked) { res.status(400).json({ error: checked.error }); return; }
+  try {
+    const day = await submitDay({ memberId: member.clerkId, memberName: member.displayName, date: body.data.date, hours: body.data.hours });
+    if (!day) { res.status(409).json({ error: "Your hours for that day have changed. Check them and submit again." }); return; }
+    res.json(SubmitMyDayResponse.parse(day));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not submit the day");
+    res.status(502).json({ error: "Could not submit your hours." });
   }
 });
 

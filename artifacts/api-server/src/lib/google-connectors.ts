@@ -11,6 +11,8 @@ import { db, googleConnection } from "@workspace/db";
 
 export type GoogleService = "google-sheet" | "google-calendar" | "google-drive" | "google-mail";
 
+export const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+
 export const GOOGLE_SCOPES = [
   "openid",
   "email",
@@ -20,6 +22,8 @@ export const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/drive",
   "https://www.googleapis.com/auth/gmail.readonly",
+  // Hours reminders, timesheets and the month summary.
+  GMAIL_SEND_SCOPE,
 ];
 
 const SERVICE_BASE_URLS: Record<GoogleService, string> = {
