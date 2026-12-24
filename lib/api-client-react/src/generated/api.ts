@@ -49,14 +49,22 @@ import type {
   HoursInput,
   HoursPeriod,
   ImportPlacesParams,
+  LeaveInput,
+  LeaveList,
   ListAssistantProposalsParams,
   ListFarmTasksParams,
   ListHoursParams,
+  ListLeaveParams,
   ListPlacesParams,
   ListSprayRecordsParams,
   ListTaskMovesParams,
+  MonthCheck,
+  MonthPay,
+  MonthResult,
   MonthlyTaskSummary,
   OtherHoursInput,
+  PaySettings,
+  PaySettingsInput,
   PendingTaskList,
   PinInput,
   Place,
@@ -68,6 +76,8 @@ import type {
   SavedMixInput,
   SavedMixList,
   SavedMixSaved,
+  SendMonthInput,
+  SendMonthResult,
   SkippedTaskList,
   SprayImportResult,
   SprayPlan,
@@ -1183,6 +1193,830 @@ export const useSetMyOtherHours = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getSetMyOtherHoursMutationOptions(options));
+    }
+
+export const getGetMonthCheckUrl = (month: string,) => {
+
+
+
+
+  return `/api/hours/months/${month}`
+}
+
+/**
+ * @summary What to check in a month of hours before it is approved
+ */
+export const getMonthCheck = async (month: string, options?: Parameters<typeof customFetch>[1]): Promise<MonthCheck> => {
+
+  return customFetch<MonthCheck>(getGetMonthCheckUrl(month),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMonthCheckQueryKey = (month: string,) => {
+    return [
+    `/api/hours/months/${month}`
+    ] as const;
+    }
+
+
+export const getGetMonthCheckQueryOptions = <TData = Awaited<ReturnType<typeof getMonthCheck>>, TError = ErrorType<unknown>>(month: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMonthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMonthCheckQueryKey(month);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMonthCheck>>> = ({ signal }) => getMonthCheck(month, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: month !== null && month !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMonthCheck>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMonthCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getMonthCheck>>>
+export type GetMonthCheckQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary What to check in a month of hours before it is approved
+ */
+
+export function useGetMonthCheck<TData = Awaited<ReturnType<typeof getMonthCheck>>, TError = ErrorType<unknown>>(
+ month: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMonthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMonthCheckQueryOptions(month,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMonthPayUrl = (month: string,) => {
+
+
+
+
+  return `/api/hours/months/${month}/pay`
+}
+
+/**
+ * @summary Pay, invoices and who gets what, read from the budget sheet now
+ */
+export const getMonthPay = async (month: string, options?: Parameters<typeof customFetch>[1]): Promise<MonthPay> => {
+
+  return customFetch<MonthPay>(getGetMonthPayUrl(month),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMonthPayQueryKey = (month: string,) => {
+    return [
+    `/api/hours/months/${month}/pay`
+    ] as const;
+    }
+
+
+export const getGetMonthPayQueryOptions = <TData = Awaited<ReturnType<typeof getMonthPay>>, TError = ErrorType<unknown>>(month: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMonthPay>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMonthPayQueryKey(month);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMonthPay>>> = ({ signal }) => getMonthPay(month, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: month !== null && month !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMonthPay>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMonthPayQueryResult = NonNullable<Awaited<ReturnType<typeof getMonthPay>>>
+export type GetMonthPayQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Pay, invoices and who gets what, read from the budget sheet now
+ */
+
+export function useGetMonthPay<TData = Awaited<ReturnType<typeof getMonthPay>>, TError = ErrorType<unknown>>(
+ month: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMonthPay>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMonthPayQueryOptions(month,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApproveMonthUrl = (month: string,) => {
+
+
+
+
+  return `/api/hours/months/${month}/approve`
+}
+
+/**
+ * @summary Fix the hours of a month and write them to the budget sheet
+ */
+export const approveMonth = async (month: string, options?: Parameters<typeof customFetch>[1]): Promise<MonthResult> => {
+
+  return customFetch<MonthResult>(getApproveMonthUrl(month),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getApproveMonthMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveMonth>>, TError,{month: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveMonth>>, TError,{month: string}, TContext> => {
+
+const mutationKey = ['approveMonth'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveMonth>>, {month: string}> = (props) => {
+          const {month} = props ?? {};
+
+          return  approveMonth(month,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveMonthMutationResult = NonNullable<Awaited<ReturnType<typeof approveMonth>>>
+
+    export type ApproveMonthMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Fix the hours of a month and write them to the budget sheet
+ */
+export const useApproveMonth = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveMonth>>, TError,{month: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveMonth>>,
+        TError,
+        {month: string},
+        TContext
+      > => {
+      return useMutation(getApproveMonthMutationOptions(options));
+    }
+
+export const getReopenMonthUrl = (month: string,) => {
+
+
+
+
+  return `/api/hours/months/${month}/approve`
+}
+
+/**
+ * @summary Open an approved month again
+ */
+export const reopenMonth = async (month: string, options?: Parameters<typeof customFetch>[1]): Promise<MonthResult> => {
+
+  return customFetch<MonthResult>(getReopenMonthUrl(month),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getReopenMonthMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenMonth>>, TError,{month: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reopenMonth>>, TError,{month: string}, TContext> => {
+
+const mutationKey = ['reopenMonth'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reopenMonth>>, {month: string}> = (props) => {
+          const {month} = props ?? {};
+
+          return  reopenMonth(month,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReopenMonthMutationResult = NonNullable<Awaited<ReturnType<typeof reopenMonth>>>
+
+    export type ReopenMonthMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Open an approved month again
+ */
+export const useReopenMonth = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenMonth>>, TError,{month: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reopenMonth>>,
+        TError,
+        {month: string},
+        TContext
+      > => {
+      return useMutation(getReopenMonthMutationOptions(options));
+    }
+
+export const getWriteMonthToSheetUrl = (month: string,) => {
+
+
+
+
+  return `/api/hours/months/${month}/sheet`
+}
+
+/**
+ * @summary Write an approved month to the budget sheet again
+ */
+export const writeMonthToSheet = async (month: string, options?: Parameters<typeof customFetch>[1]): Promise<MonthResult> => {
+
+  return customFetch<MonthResult>(getWriteMonthToSheetUrl(month),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getWriteMonthToSheetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeMonthToSheet>>, TError,{month: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof writeMonthToSheet>>, TError,{month: string}, TContext> => {
+
+const mutationKey = ['writeMonthToSheet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof writeMonthToSheet>>, {month: string}> = (props) => {
+          const {month} = props ?? {};
+
+          return  writeMonthToSheet(month,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WriteMonthToSheetMutationResult = NonNullable<Awaited<ReturnType<typeof writeMonthToSheet>>>
+
+    export type WriteMonthToSheetMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Write an approved month to the budget sheet again
+ */
+export const useWriteMonthToSheet = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeMonthToSheet>>, TError,{month: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof writeMonthToSheet>>,
+        TError,
+        {month: string},
+        TContext
+      > => {
+      return useMutation(getWriteMonthToSheetMutationOptions(options));
+    }
+
+export const getSendMonthUrl = (month: string,) => {
+
+
+
+
+  return `/api/hours/months/${month}/send`
+}
+
+/**
+ * @summary Email the timesheets, the summary and the payroll file
+ */
+export const sendMonth = async (month: string,
+    sendMonthInput: SendMonthInput, options?: Parameters<typeof customFetch>[1]): Promise<SendMonthResult> => {
+
+  return customFetch<SendMonthResult>(getSendMonthUrl(month),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(sendMonthInput)
+  }
+);}
+
+
+
+
+
+export const getSendMonthMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMonth>>, TError,{month: string;data: BodyType<SendMonthInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendMonth>>, TError,{month: string;data: BodyType<SendMonthInput>}, TContext> => {
+
+const mutationKey = ['sendMonth'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendMonth>>, {month: string;data: BodyType<SendMonthInput>}> = (props) => {
+          const {month,data} = props ?? {};
+
+          return  sendMonth(month,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendMonthMutationResult = NonNullable<Awaited<ReturnType<typeof sendMonth>>>
+    export type SendMonthMutationBody = BodyType<SendMonthInput>
+    export type SendMonthMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Email the timesheets, the summary and the payroll file
+ */
+export const useSendMonth = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendMonth>>, TError,{month: string;data: BodyType<SendMonthInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendMonth>>,
+        TError,
+        {month: string;data: BodyType<SendMonthInput>},
+        TContext
+      > => {
+      return useMutation(getSendMonthMutationOptions(options));
+    }
+
+export const getGetMonthFileUrl = (month: string,
+    file: string,) => {
+
+
+
+
+  return `/api/hours/months/${month}/files/${file}`
+}
+
+/**
+ * @summary Preview a timesheet, the summary or the payroll file. The file is summary, smartly or timesheet-(member id).
+ */
+export const getMonthFile = async (month: string,
+    file: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetMonthFileUrl(month,file),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMonthFileQueryKey = (month: string,
+    file: string,) => {
+    return [
+    `/api/hours/months/${month}/files/${file}`
+    ] as const;
+    }
+
+
+export const getGetMonthFileQueryOptions = <TData = Awaited<ReturnType<typeof getMonthFile>>, TError = ErrorType<unknown>>(month: string,
+    file: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMonthFile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMonthFileQueryKey(month,file);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMonthFile>>> = ({ signal }) => getMonthFile(month,file, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: month !== null && month !== undefined && file !== null && file !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMonthFile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMonthFileQueryResult = NonNullable<Awaited<ReturnType<typeof getMonthFile>>>
+export type GetMonthFileQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Preview a timesheet, the summary or the payroll file. The file is summary, smartly or timesheet-(member id).
+ */
+
+export function useGetMonthFile<TData = Awaited<ReturnType<typeof getMonthFile>>, TError = ErrorType<unknown>>(
+ month: string,
+    file: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMonthFile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMonthFileQueryOptions(month,file,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListLeaveUrl = (params: ListLeaveParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/hours/leave?${stringifiedParams}` : `/api/hours/leave`
+}
+
+/**
+ * @summary Leave days in a period. Crew get their own only.
+ */
+export const listLeave = async (params: ListLeaveParams, options?: Parameters<typeof customFetch>[1]): Promise<LeaveList> => {
+
+  return customFetch<LeaveList>(getListLeaveUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLeaveQueryKey = (params?: ListLeaveParams,) => {
+    return [
+    `/api/hours/leave`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListLeaveQueryOptions = <TData = Awaited<ReturnType<typeof listLeave>>, TError = ErrorType<unknown>>(params: ListLeaveParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLeave>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLeaveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLeave>>> = ({ signal }) => listLeave(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLeave>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLeaveQueryResult = NonNullable<Awaited<ReturnType<typeof listLeave>>>
+export type ListLeaveQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Leave days in a period. Crew get their own only.
+ */
+
+export function useListLeave<TData = Awaited<ReturnType<typeof listLeave>>, TError = ErrorType<unknown>>(
+ params: ListLeaveParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLeave>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLeaveQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetLeaveUrl = () => {
+
+
+
+
+  return `/api/hours/leave`
+}
+
+/**
+ * @summary Set or clear leave on the work days of a period
+ */
+export const setLeave = async (leaveInput: LeaveInput, options?: Parameters<typeof customFetch>[1]): Promise<LeaveList> => {
+
+  return customFetch<LeaveList>(getSetLeaveUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(leaveInput)
+  }
+);}
+
+
+
+
+
+export const getSetLeaveMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLeave>>, TError,{data: BodyType<LeaveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setLeave>>, TError,{data: BodyType<LeaveInput>}, TContext> => {
+
+const mutationKey = ['setLeave'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setLeave>>, {data: BodyType<LeaveInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setLeave(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetLeaveMutationResult = NonNullable<Awaited<ReturnType<typeof setLeave>>>
+    export type SetLeaveMutationBody = BodyType<LeaveInput>
+    export type SetLeaveMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Set or clear leave on the work days of a period
+ */
+export const useSetLeave = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLeave>>, TError,{data: BodyType<LeaveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setLeave>>,
+        TError,
+        {data: BodyType<LeaveInput>},
+        TContext
+      > => {
+      return useMutation(getSetLeaveMutationOptions(options));
+    }
+
+export const getGetPaySettingsUrl = () => {
+
+
+
+
+  return `/api/pay-settings`
+}
+
+/**
+ * @summary Where the hours go and the payroll codes
+ */
+export const getPaySettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<PaySettings> => {
+
+  return customFetch<PaySettings>(getGetPaySettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPaySettingsQueryKey = () => {
+    return [
+    `/api/pay-settings`
+    ] as const;
+    }
+
+
+export const getGetPaySettingsQueryOptions = <TData = Awaited<ReturnType<typeof getPaySettings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPaySettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPaySettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPaySettings>>> = ({ signal }) => getPaySettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPaySettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPaySettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getPaySettings>>>
+export type GetPaySettingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Where the hours go and the payroll codes
+ */
+
+export function useGetPaySettings<TData = Awaited<ReturnType<typeof getPaySettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPaySettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPaySettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdatePaySettingsUrl = () => {
+
+
+
+
+  return `/api/pay-settings`
+}
+
+/**
+ * @summary Change where the hours go and the payroll codes
+ */
+export const updatePaySettings = async (paySettingsInput: PaySettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<PaySettings> => {
+
+  return customFetch<PaySettings>(getUpdatePaySettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(paySettingsInput)
+  }
+);}
+
+
+
+
+
+export const getUpdatePaySettingsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaySettings>>, TError,{data: BodyType<PaySettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePaySettings>>, TError,{data: BodyType<PaySettingsInput>}, TContext> => {
+
+const mutationKey = ['updatePaySettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePaySettings>>, {data: BodyType<PaySettingsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updatePaySettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePaySettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updatePaySettings>>>
+    export type UpdatePaySettingsMutationBody = BodyType<PaySettingsInput>
+    export type UpdatePaySettingsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Change where the hours go and the payroll codes
+ */
+export const useUpdatePaySettings = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaySettings>>, TError,{data: BodyType<PaySettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePaySettings>>,
+        TError,
+        {data: BodyType<PaySettingsInput>},
+        TContext
+      > => {
+      return useMutation(getUpdatePaySettingsMutationOptions(options));
     }
 
 export const getSetMemberTaskHoursUrl = (memberId: string,

@@ -222,3 +222,50 @@ export const farmWorkDays = pgTable("farm_work_days", {
 ]);
 
 export type FarmWorkDay = typeof farmWorkDays.$inferSelect;
+
+export type MonthSent = { kind: "timesheet" | "summary" | "smartly"; name: string; at: string };
+
+/** A month of hours: when Harnold approved it (its hours are then fixed) and what was sent. */
+export const farmMonths = pgTable("farm_months", {
+  /** Such as "2026-12". */
+  month: text("month").primaryKey(),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  approvedByName: text("approved_by_name").notNull().default(""),
+  /** When the hours were last written to the budget sheet since the approval. */
+  sheetWrittenAt: timestamp("sheet_written_at", { withTimezone: true }),
+  sent: jsonb("sent").$type<MonthSent[]>().notNull().default([]),
+  /** Held while emails go out, so two taps can't send twice. */
+  sendingAt: timestamp("sending_at", { withTimezone: true }),
+});
+
+export type FarmMonth = typeof farmMonths.$inferSelect;
+
+/** A day of leave for an employee. */
+export const farmLeaveDays = pgTable("farm_leave_days", {
+  /** memberId|workDate */
+  id: text("id").primaryKey(),
+  memberId: text("member_id").notNull(),
+  memberName: text("member_name").notNull().default(""),
+  workDate: text("work_date").notNull(),
+  kind: text("kind").notNull(),
+  minutes: integer("minutes").notNull(),
+  addedByName: text("added_by_name").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("farm_leave_days_date_idx").on(table.workDate)]);
+
+export type FarmLeaveDay = typeof farmLeaveDays.$inferSelect;
+
+/** Where the hours go. Pay rates and addresses are never kept here; they are read from the budget sheet. */
+export const farmPaySettings = pgTable("farm_pay_settings", {
+  id: integer("id").primaryKey(),
+  budgetSheetId: text("budget_sheet_id").notNull().default(""),
+  /** False while Jibble still fills the sheet: the app then only compares. */
+  writesToSheet: boolean("writes_to_sheet").notNull().default(false),
+  /** Payroll employee code per member. Only employees have one. */
+  employeeCodes: jsonb("employee_codes").$type<Record<string, string>>().notNull().default({}),
+  /** Payroll department code per main category. */
+  departments: jsonb("departments").$type<Record<string, string>>().notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type FarmPaySettings = typeof farmPaySettings.$inferSelect;

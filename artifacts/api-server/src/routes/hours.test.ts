@@ -13,11 +13,13 @@ const state = vi.hoisted(() => ({
   saveOtherHours: vi.fn(),
   listSubmittedDays: vi.fn(),
   submitDay: vi.fn(),
+  approvedMonths: vi.fn(),
 }));
 
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
 vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask, listSheetTasks: state.listTasks }));
 vi.mock("../lib/work-days", () => ({ listSubmittedDays: state.listSubmittedDays, submitDay: state.submitDay }));
+vi.mock("../lib/month-lock", async (importOriginal) => ({ ...(await importOriginal<typeof import("../lib/month-lock")>()), approvedMonths: state.approvedMonths }));
 vi.mock("../lib/work-entries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/work-entries")>()),
   listHoursPeriod: state.listHoursPeriod,
@@ -26,6 +28,7 @@ vi.mock("../lib/work-entries", async (importOriginal) => ({
   saveOtherHours: state.saveOtherHours,
 }));
 
+import { MonthApprovedError } from "../lib/month-lock";
 import router from "./hours";
 
 async function request(method: "GET" | "PUT", path: string, body?: unknown) {
@@ -68,6 +71,7 @@ beforeEach(() => {
   state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
   state.listHoursPeriod.mockResolvedValue({ entries: [], history: [] });
   state.listSubmittedDays.mockResolvedValue([]);
+  state.approvedMonths.mockResolvedValue(new Set());
   state.submitDay.mockImplementation(async (input: Record<string, unknown>) => ({ ...input, submittedAt: "2026-12-24T05:00:00.000Z" }));
   state.findTask.mockImplementation(async (id: string) => id === "a"
     ? { id: "a", task: "Mow rows", assigneeIds: ["kit", "lou"], assigneeNames: ["Kit", "Lou"] } : undefined);
@@ -327,5 +331,22 @@ describe("PUT /hours/me/day", () => {
     expect(state.submitDay).not.toHaveBeenCalled();
     state.requireMember.mockResolvedValue(HARNOLD);
     expect((await request("PUT", "/hours/me/day", { date: daysAgo(20), hours: 0 })).status).toBe(200);
+  });
+});
+
+describe("an approved month", () => {
+  it("keeps the category it was approved with", async () => {
+    state.approvedMonths.mockResolvedValue(new Set(["2026-11"]));
+    state.listTasks.mockResolvedValue([{ id: "a", group: "Projects", workType: "Driveways", location: "Yard" }]);
+    const entry = { memberId: "kit", memberName: "Kit", taskId: "a", taskTitle: "Job", hours: 2, note: "", activity: "Pruning", category: "Orchards", savedOn: "2026-11-03", changed: false, changedByName: "" };
+    state.listHoursPeriod.mockResolvedValue({ entries: [{ ...entry, date: "2026-11-03" }, { ...entry, date: "2026-12-01" }], history: [] });
+    const { body } = await request("GET", "/hours?from=2026-11-01&to=2026-12-31");
+    expect(body.entries.map((item: { category: string }) => item.category)).toEqual(["Orchards", "Projects"]);
+  });
+  it("refuses changes with the reason", async () => {
+    state.saveOtherHours.mockRejectedValue(new MonthApprovedError("2026-11"));
+    const { status, body } = await request("PUT", "/hours/me/other", { date: TODAY, hours: 2, category: "Orchards" });
+    expect(status).toBe(409);
+    expect(body.error).toContain("November 2026 is approved");
   });
 });

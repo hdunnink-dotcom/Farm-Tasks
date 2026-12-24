@@ -950,6 +950,198 @@ export interface HoursPeriod {
   days: SubmittedDay[];
 }
 
+export type MonthFlagKind = typeof MonthFlagKind[keyof typeof MonthFlagKind];
+
+
+export const MonthFlagKind = {
+  missing: 'missing',
+  holiday: 'holiday',
+  open: 'open',
+  changed: 'changed',
+  long: 'long',
+  late: 'late',
+  category: 'category',
+  type: 'type',
+  filed: 'filed',
+  leave: 'leave',
+} as const;
+
+export type MonthFlagLevel = typeof MonthFlagLevel[keyof typeof MonthFlagLevel];
+
+
+export const MonthFlagLevel = {
+  fix: 'fix',
+  look: 'look',
+} as const;
+
+export interface MonthFlag {
+  kind: MonthFlagKind;
+  level: MonthFlagLevel;
+  memberId: string;
+  memberName: string;
+  date: string;
+  text: string;
+}
+
+export type MonthSentKind = typeof MonthSentKind[keyof typeof MonthSentKind];
+
+
+export const MonthSentKind = {
+  timesheet: 'timesheet',
+  summary: 'summary',
+  smartly: 'smartly',
+} as const;
+
+export interface MonthSent {
+  kind: MonthSentKind;
+  name: string;
+  at: string;
+}
+
+export interface LeaveDay {
+  memberId: string;
+  memberName: string;
+  date: string;
+  kind: string;
+  hours: number;
+  addedByName: string;
+}
+
+export interface MonthCheck {
+  month: string;
+  /** False until the last day of the month. */
+  canApprove: boolean;
+  approvedAt: string | null;
+  approvedByName: string;
+  sheetWrittenAt: string | null;
+  sent: MonthSent[];
+  flags: MonthFlag[];
+  /** Hours outside the farm budget. */
+  leftOutHours: number;
+  leave: LeaveDay[];
+  /** False while Jibble still fills the budget sheet. */
+  writesToSheet: boolean;
+  sheetLinked: boolean;
+}
+
+export type MonthInvoiceStatus = typeof MonthInvoiceStatus[keyof typeof MonthInvoiceStatus];
+
+
+export const MonthInvoiceStatus = {
+  matches: 'matches',
+  differs: 'differs',
+  none: 'none',
+} as const;
+
+export interface MonthInvoice {
+  status: MonthInvoiceStatus;
+  amount: number;
+  hours: number | null;
+  files: string[];
+}
+
+export interface MonthPayPerson {
+  memberId: string;
+  name: string;
+  hours: number;
+  days: number;
+  rate: number | null;
+  pay: number | null;
+  contractor: boolean;
+  email: string;
+  /** What the budget sheet has for this person and month. */
+  sheetHours: number;
+  invoice: MonthInvoice | null;
+}
+
+export interface MonthRecipient {
+  name: string;
+  email: string;
+}
+
+export type MonthPaySheetOnlyItem = {
+  name: string;
+  hours: number;
+};
+
+export type MonthPaySmartlyItem = {
+  name: string;
+  hours: number;
+  days: number;
+  leaveHours: number;
+};
+
+export interface MonthPay {
+  people: MonthPayPerson[];
+  totalPay: number;
+  /** People the sheet has hours for and the app has not. */
+  sheetOnly: MonthPaySheetOnlyItem[];
+  summaryTo: MonthRecipient[];
+  smartlyTo: MonthRecipient[];
+  /** Hours, days and leave lines per employee in the payroll file. */
+  smartly: MonthPaySmartlyItem[];
+  warnings: string[];
+  /** Whether the farm's Google account may send email. */
+  canSend: boolean;
+}
+
+export interface MonthResult {
+  messages: string[];
+}
+
+export interface SendMonthInput {
+  /** Member ids. */
+  timesheets: string[];
+  summary: boolean;
+  smartly: boolean;
+}
+
+export interface SendMonthResult {
+  sent: string[];
+  problems: string[];
+}
+
+export interface LeaveList {
+  days: LeaveDay[];
+}
+
+export interface LeaveInput {
+  memberId: string;
+  from: string;
+  to: string;
+  /** Empty clears the leave. */
+  kind: string;
+  /** Hours a day. */
+  hours: number;
+}
+
+export type PaySettingsEmployeeCodes = {[key: string]: string};
+
+/**
+ * Per main category. The empty name is for any other.
+ */
+export type PaySettingsDepartments = {[key: string]: string};
+
+export interface PaySettings {
+  budgetSheetId: string;
+  writesToSheet: boolean;
+  employeeCodes: PaySettingsEmployeeCodes;
+  /** Per main category. The empty name is for any other. */
+  departments: PaySettingsDepartments;
+}
+
+export type PaySettingsInputEmployeeCodes = {[key: string]: string};
+
+export type PaySettingsInputDepartments = {[key: string]: string};
+
+export interface PaySettingsInput {
+  /** The link to the budget sheet or its id. Empty unlinks it. */
+  budgetSheet?: string;
+  writesToSheet?: boolean;
+  employeeCodes?: PaySettingsInputEmployeeCodes;
+  departments?: PaySettingsInputDepartments;
+}
+
 export interface SubmitDayInput {
   /** Auckland date. */
   date: string;
@@ -1586,6 +1778,11 @@ export type ListHoursParams = {
 from: string;
 to: string;
 memberId?: string;
+};
+
+export type ListLeaveParams = {
+from: string;
+to: string;
 };
 
 export type ListTaskMovesParams = {

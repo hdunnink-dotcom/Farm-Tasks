@@ -109,3 +109,16 @@ export async function deleteDriveAttachment(fileId: string): Promise<void> {
   const response = await driveRequest(`/drive/v3/files/${encodeURIComponent(fileId)}`, { method: "DELETE" });
   if (!response.ok && response.status !== 404) throw new Error(`Google Drive deletion failed (${response.status}).`);
 }
+const MAX_FOUND_FILE_BYTES = 8 * 1024 * 1024;
+
+/** The newest Drive file with this exact name, or null when there is none or it is too big to email. */
+export async function findDriveFile(name: string): Promise<{ name: string; type: string; content: Uint8Array } | null> {
+  const quoted = name.replace(/[\\']/g, "\\$&");
+  const query = encodeURIComponent(`name = '${quoted}' and trashed = false and mimeType != '${DRIVE_FOLDER_MIME}'`);
+  const response = await driveRequest(`/drive/v3/files?q=${query}&orderBy=${encodeURIComponent("modifiedTime desc")}&pageSize=1&fields=files(id,name,mimeType,size)`);
+  if (!response.ok) throw new Error(`Google Drive search failed (${response.status}).`);
+  const file = ((await response.json()) as { files?: Array<{ id: string; name: string; mimeType: string; size?: string }> }).files?.[0];
+  if (!file || !file.size || Number(file.size) > MAX_FOUND_FILE_BYTES) return null;
+  const content = new Uint8Array(await (await downloadDriveAttachment(file.id)).arrayBuffer());
+  return { name: file.name, type: file.mimeType, content };
+}

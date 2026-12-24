@@ -7,3 +7,5 @@ export * from "./calendar-link";
 export * from "./partly-done";
 export * from "./work-types";
 export * from "./day-check";
+export * from "./holidays";
+export * from "./leave";

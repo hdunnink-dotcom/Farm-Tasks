@@ -27,3 +27,8 @@ describe("day check", () => {
     expect(isReminderTime(new Date("2026-07-15T05:30:00Z"))).toBe(false);
   });
 });
+
+it("expects nobody on a public holiday, unless an odd jobs person has a job", () => {
+  expect(isCheckDay({ workDays: [5] }, "2026-12-25", true)).toBe(false);
+  expect(isCheckDay({ workDays: [], oddJobs: true }, "2026-12-25", true)).toBe(true);
+});

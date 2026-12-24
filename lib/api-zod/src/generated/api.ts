@@ -1074,6 +1074,233 @@ export const SetMyOtherHoursResponse = zod.object({
 
 
 /**
+ * @summary What to check in a month of hours before it is approved
+ */
+export const GetMonthCheckParams = zod.object({
+  "month": zod.coerce.string()
+})
+
+export const GetMonthCheckResponse = zod.object({
+  "month": zod.string(),
+  "canApprove": zod.boolean().describe('False until the last day of the month.'),
+  "approvedAt": zod.string().nullable(),
+  "approvedByName": zod.string(),
+  "sheetWrittenAt": zod.string().nullable(),
+  "sent": zod.array(zod.object({
+  "kind": zod.enum(['timesheet', 'summary', 'smartly']),
+  "name": zod.string(),
+  "at": zod.string()
+})),
+  "flags": zod.array(zod.object({
+  "kind": zod.enum(['missing', 'holiday', 'open', 'changed', 'long', 'late', 'category', 'type', 'filed', 'leave']),
+  "level": zod.enum(['fix', 'look']),
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string(),
+  "text": zod.string()
+})),
+  "leftOutHours": zod.number().describe('Hours outside the farm budget.'),
+  "leave": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string(),
+  "kind": zod.string(),
+  "hours": zod.number(),
+  "addedByName": zod.string()
+})),
+  "writesToSheet": zod.boolean().describe('False while Jibble still fills the budget sheet.'),
+  "sheetLinked": zod.boolean()
+})
+
+
+/**
+ * @summary Pay, invoices and who gets what, read from the budget sheet now
+ */
+export const GetMonthPayParams = zod.object({
+  "month": zod.coerce.string()
+})
+
+export const GetMonthPayResponse = zod.object({
+  "people": zod.array(zod.object({
+  "memberId": zod.string(),
+  "name": zod.string(),
+  "hours": zod.number(),
+  "days": zod.number(),
+  "rate": zod.number().nullable(),
+  "pay": zod.number().nullable(),
+  "contractor": zod.boolean(),
+  "email": zod.string(),
+  "sheetHours": zod.number().describe('What the budget sheet has for this person and month.'),
+  "invoice": zod.object({
+  "status": zod.enum(['matches', 'differs', 'none']),
+  "amount": zod.number(),
+  "hours": zod.number().nullable(),
+  "files": zod.array(zod.string())
+}).nullable()
+})),
+  "totalPay": zod.number(),
+  "sheetOnly": zod.array(zod.object({
+  "name": zod.string(),
+  "hours": zod.number()
+})).describe('People the sheet has hours for and the app has not.'),
+  "summaryTo": zod.array(zod.object({
+  "name": zod.string(),
+  "email": zod.string()
+})),
+  "smartlyTo": zod.array(zod.object({
+  "name": zod.string(),
+  "email": zod.string()
+})),
+  "smartly": zod.array(zod.object({
+  "name": zod.string(),
+  "hours": zod.number(),
+  "days": zod.number(),
+  "leaveHours": zod.number()
+})).describe('Hours, days and leave lines per employee in the payroll file.'),
+  "warnings": zod.array(zod.string()),
+  "canSend": zod.boolean().describe('Whether the farm\'s Google account may send email.')
+})
+
+
+/**
+ * @summary Fix the hours of a month and write them to the budget sheet
+ */
+export const ApproveMonthParams = zod.object({
+  "month": zod.coerce.string()
+})
+
+export const ApproveMonthResponse = zod.object({
+  "messages": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Open an approved month again
+ */
+export const ReopenMonthParams = zod.object({
+  "month": zod.coerce.string()
+})
+
+export const ReopenMonthResponse = zod.object({
+  "messages": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Write an approved month to the budget sheet again
+ */
+export const WriteMonthToSheetParams = zod.object({
+  "month": zod.coerce.string()
+})
+
+export const WriteMonthToSheetResponse = zod.object({
+  "messages": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Email the timesheets, the summary and the payroll file
+ */
+export const SendMonthParams = zod.object({
+  "month": zod.coerce.string()
+})
+
+export const SendMonthBody = zod.object({
+  "timesheets": zod.array(zod.string()).describe('Member ids.'),
+  "summary": zod.boolean(),
+  "smartly": zod.boolean()
+})
+
+export const SendMonthResponse = zod.object({
+  "sent": zod.array(zod.string()),
+  "problems": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Preview a timesheet, the summary or the payroll file. The file is summary, smartly or timesheet-(member id).
+ */
+export const GetMonthFileParams = zod.object({
+  "month": zod.coerce.string(),
+  "file": zod.coerce.string()
+})
+
+export const GetMonthFileResponse = zod.unknown()
+
+
+/**
+ * @summary Leave days in a period. Crew get their own only.
+ */
+export const ListLeaveQueryParams = zod.object({
+  "from": zod.coerce.string(),
+  "to": zod.coerce.string()
+})
+
+export const ListLeaveResponse = zod.object({
+  "days": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string(),
+  "kind": zod.string(),
+  "hours": zod.number(),
+  "addedByName": zod.string()
+}))
+})
+
+
+/**
+ * @summary Set or clear leave on the work days of a period
+ */
+export const SetLeaveBody = zod.object({
+  "memberId": zod.string(),
+  "from": zod.string(),
+  "to": zod.string(),
+  "kind": zod.string().describe('Empty clears the leave.'),
+  "hours": zod.number().describe('Hours a day.')
+})
+
+export const SetLeaveResponse = zod.object({
+  "days": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string(),
+  "kind": zod.string(),
+  "hours": zod.number(),
+  "addedByName": zod.string()
+}))
+})
+
+
+/**
+ * @summary Where the hours go and the payroll codes
+ */
+export const GetPaySettingsResponse = zod.object({
+  "budgetSheetId": zod.string(),
+  "writesToSheet": zod.boolean(),
+  "employeeCodes": zod.record(zod.string(), zod.string()),
+  "departments": zod.record(zod.string(), zod.string()).describe('Per main category. The empty name is for any other.')
+})
+
+
+/**
+ * @summary Change where the hours go and the payroll codes
+ */
+export const UpdatePaySettingsBody = zod.object({
+  "budgetSheet": zod.string().optional().describe('The link to the budget sheet or its id. Empty unlinks it.'),
+  "writesToSheet": zod.boolean().optional(),
+  "employeeCodes": zod.record(zod.string(), zod.string()).optional(),
+  "departments": zod.record(zod.string(), zod.string()).optional()
+})
+
+export const UpdatePaySettingsResponse = zod.object({
+  "budgetSheetId": zod.string(),
+  "writesToSheet": zod.boolean(),
+  "employeeCodes": zod.record(zod.string(), zod.string()),
+  "departments": zod.record(zod.string(), zod.string()).describe('Per main category. The empty name is for any other.')
+})
+
+
+/**
  * @summary Harnold corrects a person's hours on a job on one day
  */
 export const SetMemberTaskHoursParams = zod.object({

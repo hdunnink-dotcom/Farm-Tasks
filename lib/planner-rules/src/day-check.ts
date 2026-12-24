@@ -1,3 +1,4 @@
+import { publicHoliday } from "./holidays";
 import { dayOfWeek } from "./plan-days";
 
 /** open: not submitted. changed: hours changed after submitting. */
@@ -8,9 +9,9 @@ export function dayState(hoursNow: number, submittedHours: number | null | undef
   return Math.round(hoursNow * 60) === Math.round(submittedHours * 60) ? "submitted" : "changed";
 }
 
-/** Whether a person is expected to submit a day: their work days, or for odd jobs people a day with a job. */
+/** Whether a person is expected to submit a day: their work days except public holidays, or for odd jobs people a day with a job. */
 export function isCheckDay(member: { workDays: number[]; oddJobs?: boolean }, date: string, hasJob: boolean): boolean {
-  return member.oddJobs ? hasJob : member.workDays.includes(dayOfWeek(date));
+  return member.oddJobs ? hasJob : member.workDays.includes(dayOfWeek(date)) && !publicHoliday(date);
 }
 
 /** Reminders go out from 6 pm, and not late in the evening if the server was down. */

@@ -257,6 +257,157 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HoursEntry" }
+  /hours/months/{month}:
+    get:
+      operationId: getMonthCheck
+      tags: [hours]
+      summary: What to check in a month of hours before it is approved
+      parameters:
+        - { in: path, name: month, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthCheck" }
+  /hours/months/{month}/pay:
+    get:
+      operationId: getMonthPay
+      tags: [hours]
+      summary: Pay, invoices and who gets what, read from the budget sheet now
+      parameters:
+        - { in: path, name: month, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthPay" }
+  /hours/months/{month}/approve:
+    post:
+      operationId: approveMonth
+      tags: [hours]
+      summary: Fix the hours of a month and write them to the budget sheet
+      parameters:
+        - { in: path, name: month, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthResult" }
+    delete:
+      operationId: reopenMonth
+      tags: [hours]
+      summary: Open an approved month again
+      parameters:
+        - { in: path, name: month, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthResult" }
+  /hours/months/{month}/sheet:
+    post:
+      operationId: writeMonthToSheet
+      tags: [hours]
+      summary: Write an approved month to the budget sheet again
+      parameters:
+        - { in: path, name: month, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthResult" }
+  /hours/months/{month}/send:
+    post:
+      operationId: sendMonth
+      tags: [hours]
+      summary: Email the timesheets, the summary and the payroll file
+      parameters:
+        - { in: path, name: month, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SendMonthInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SendMonthResult" }
+  /hours/months/{month}/files/{file}:
+    get:
+      operationId: getMonthFile
+      tags: [hours]
+      summary: Preview a timesheet, the summary or the payroll file. The file is summary, smartly or timesheet-(member id).
+      parameters:
+        - { in: path, name: month, required: true, schema: { type: string } }
+        - { in: path, name: file, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+  /hours/leave:
+    get:
+      operationId: listLeave
+      tags: [hours]
+      summary: Leave days in a period. Crew get their own only.
+      parameters:
+        - { in: query, name: from, required: true, schema: { type: string } }
+        - { in: query, name: to, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveList" }
+    put:
+      operationId: setLeave
+      tags: [hours]
+      summary: Set or clear leave on the work days of a period
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LeaveInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LeaveList" }
+  /pay-settings:
+    get:
+      operationId: getPaySettings
+      tags: [hours]
+      summary: Where the hours go and the payroll codes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaySettings" }
+    put:
+      operationId: updatePaySettings
+      tags: [hours]
+      summary: Change where the hours go and the payroll codes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaySettingsInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaySettings" }
   /hours/{memberId}/{taskId}:
     put:
       operationId: setMemberTaskHours
@@ -1907,6 +2058,169 @@ components:
         hours: { type: number, description: The day's total when it was submitted. 0 means the person did not work. }
         submittedAt: { type: string }
       required: [memberId, memberName, date, hours, submittedAt]
+    MonthFlag:
+      type: object
+      properties:
+        kind: { type: string, enum: [missing, holiday, open, changed, long, late, category, type, filed, leave] }
+        level: { type: string, enum: [fix, look] }
+        memberId: { type: string }
+        memberName: { type: string }
+        date: { type: string }
+        text: { type: string }
+      required: [kind, level, memberId, memberName, date, text]
+    MonthSent:
+      type: object
+      properties:
+        kind: { type: string, enum: [timesheet, summary, smartly] }
+        name: { type: string }
+        at: { type: string }
+      required: [kind, name, at]
+    MonthCheck:
+      type: object
+      properties:
+        month: { type: string }
+        canApprove: { type: boolean, description: False until the last day of the month. }
+        approvedAt: { type: string, nullable: true }
+        approvedByName: { type: string }
+        sheetWrittenAt: { type: string, nullable: true }
+        sent:
+          type: array
+          items: { $ref: "#/components/schemas/MonthSent" }
+        flags:
+          type: array
+          items: { $ref: "#/components/schemas/MonthFlag" }
+        leftOutHours: { type: number, description: Hours outside the farm budget. }
+        leave:
+          type: array
+          items: { $ref: "#/components/schemas/LeaveDay" }
+        writesToSheet: { type: boolean, description: False while Jibble still fills the budget sheet. }
+        sheetLinked: { type: boolean }
+      required: [month, canApprove, approvedAt, approvedByName, sheetWrittenAt, sent, flags, leftOutHours, leave, writesToSheet, sheetLinked]
+    MonthInvoice:
+      type: object
+      properties:
+        status: { type: string, enum: [matches, differs, none] }
+        amount: { type: number }
+        hours: { type: number, nullable: true }
+        files: { type: array, items: { type: string } }
+      required: [status, amount, hours, files]
+    MonthPayPerson:
+      type: object
+      properties:
+        memberId: { type: string }
+        name: { type: string }
+        hours: { type: number }
+        days: { type: number }
+        rate: { type: number, nullable: true }
+        pay: { type: number, nullable: true }
+        contractor: { type: boolean }
+        email: { type: string }
+        sheetHours: { type: number, description: What the budget sheet has for this person and month. }
+        invoice:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/MonthInvoice" }]
+      required: [memberId, name, hours, days, rate, pay, contractor, email, sheetHours, invoice]
+    MonthRecipient:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: string }
+      required: [name, email]
+    MonthPay:
+      type: object
+      properties:
+        people:
+          type: array
+          items: { $ref: "#/components/schemas/MonthPayPerson" }
+        totalPay: { type: number }
+        sheetOnly:
+          type: array
+          description: People the sheet has hours for and the app has not.
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              hours: { type: number }
+            required: [name, hours]
+        summaryTo:
+          type: array
+          items: { $ref: "#/components/schemas/MonthRecipient" }
+        smartlyTo:
+          type: array
+          items: { $ref: "#/components/schemas/MonthRecipient" }
+        smartly:
+          type: array
+          description: Hours, days and leave lines per employee in the payroll file.
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              hours: { type: number }
+              days: { type: number }
+              leaveHours: { type: number }
+            required: [name, hours, days, leaveHours]
+        warnings: { type: array, items: { type: string } }
+        canSend: { type: boolean, description: Whether the farm's Google account may send email. }
+      required: [people, totalPay, sheetOnly, summaryTo, smartlyTo, smartly, warnings, canSend]
+    MonthResult:
+      type: object
+      properties:
+        messages: { type: array, items: { type: string } }
+      required: [messages]
+    SendMonthInput:
+      type: object
+      properties:
+        timesheets: { type: array, items: { type: string }, description: Member ids. }
+        summary: { type: boolean }
+        smartly: { type: boolean }
+      required: [timesheets, summary, smartly]
+    SendMonthResult:
+      type: object
+      properties:
+        sent: { type: array, items: { type: string } }
+        problems: { type: array, items: { type: string } }
+      required: [sent, problems]
+    LeaveDay:
+      type: object
+      properties:
+        memberId: { type: string }
+        memberName: { type: string }
+        date: { type: string }
+        kind: { type: string }
+        hours: { type: number }
+        addedByName: { type: string }
+      required: [memberId, memberName, date, kind, hours, addedByName]
+    LeaveList:
+      type: object
+      properties:
+        days:
+          type: array
+          items: { $ref: "#/components/schemas/LeaveDay" }
+      required: [days]
+    LeaveInput:
+      type: object
+      properties:
+        memberId: { type: string }
+        from: { type: string }
+        to: { type: string }
+        kind: { type: string, description: Empty clears the leave. }
+        hours: { type: number, description: Hours a day. }
+      required: [memberId, from, to, kind, hours]
+    PaySettings:
+      type: object
+      properties:
+        budgetSheetId: { type: string }
+        writesToSheet: { type: boolean }
+        employeeCodes: { type: object, additionalProperties: { type: string } }
+        departments: { type: object, additionalProperties: { type: string }, description: Per main category. The empty name is for any other. }
+      required: [budgetSheetId, writesToSheet, employeeCodes, departments]
+    PaySettingsInput:
+      type: object
+      properties:
+        budgetSheet: { type: string, description: The link to the budget sheet or its id. Empty unlinks it. }
+        writesToSheet: { type: boolean }
+        employeeCodes: { type: object, additionalProperties: { type: string } }
+        departments: { type: object, additionalProperties: { type: string } }
     SubmitDayInput:
       type: object
       properties:

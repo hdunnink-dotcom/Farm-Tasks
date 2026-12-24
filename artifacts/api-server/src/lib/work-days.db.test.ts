@@ -22,7 +22,7 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("submitted days on real tables", () 
   beforeEach(async () => {
     mail.can.mockReset().mockResolvedValue(true);
     mail.send.mockReset().mockResolvedValue(undefined);
-    for (const table of [tables.farmWorkDays, tables.farmWorkEntries, tables.farmMembers]) await tables.db.delete(table);
+    for (const table of [tables.farmLeaveDays, tables.farmWorkDays, tables.farmWorkEntries, tables.farmMembers]) await tables.db.delete(table);
     await tables.db.insert(tables.farmMembers).values([
       { clerkId: "kit", email: "kit@example.com", displayName: "Kit", role: "worker", status: "active", workDays: [2, 3, 4] },
       { clerkId: "lou", email: "lou@example.com", displayName: "Lou", role: "worker", status: "revoked", workDays: [2, 3, 4] },
@@ -38,6 +38,11 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("submitted days on real tables", () 
     expect(await days.submitDay({ ...day, hours: 4.5 })).toMatchObject({ hours: 4.5 });
     expect(await days.listSubmittedDays("2026-12-14", "2026-12-20")).toHaveLength(1);
     expect(await days.listSubmittedDays("2026-12-14", "2026-12-20", "lou")).toEqual([]);
+  });
+
+  it("leaves people on leave alone", async () => {
+    await tables.db.insert(tables.farmLeaveDays).values({ id: "kit|2026-12-15", memberId: "kit", workDate: "2026-12-15", kind: "sick", minutes: 480 });
+    expect(await days.remindAboutHours(SIX_PM)).toEqual({ sent: 0, failed: 0 });
   });
 
   it("reminds once, and not after submitting", async () => {

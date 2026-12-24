@@ -55,6 +55,7 @@ import { isCalendarLinked, sortDay, taskDays } from "@workspace/planner-rules";
 import { logger } from "../lib/logger";
 import { clearPinsForTask } from "../lib/task-pins";
 import { recordCounts } from "../lib/spray-store";
+import { MonthApprovedError } from "../lib/month-lock";
 import { checkHours, listWorkedHours, recordHours, workedHoursReply, type WorkedHoursRecord } from "../lib/work-entries";
 
 const AUCKLAND_TIME_ZONE = "Pacific/Auckland";
@@ -1066,6 +1067,7 @@ router.put("/tasks/:taskId/hours/me", async (req, res): Promise<void> => {
     });
     res.json(workedHoursReply(saved, member.clerkId, member.displayName, body.data.date));
   } catch (error) {
+    if (error instanceof MonthApprovedError) { res.status(409).json({ error: error.message }); return; }
     req.log.error({ err: error }, "Could not save hours");
     res.status(502).json({ error: "Could not save the hours." });
   }

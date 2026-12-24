@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, isNotNull, isNull, lte } from "drizzle-orm";
-import { db, farmMembers, farmWorkDays, farmWorkEntries } from "@workspace/db";
+import { db, farmLeaveDays, farmMembers, farmWorkDays, farmWorkEntries } from "@workspace/db";
 import { aucklandDate, dayState, isCheckDay, isReminderTime, taskDays } from "@workspace/planner-rules";
 import { canSendMail, sendFarmMail } from "./farm-mail";
 import { listSheetTasks } from "./farm-sheet";
@@ -73,12 +73,13 @@ export async function remindAboutHours(now = new Date()): Promise<{ sent: number
   const origin = configuredPublicOrigin();
   if (!origin) throw new Error("FARM_PUBLIC_ORIGIN is needed for the link in the reminder.");
   const date = aucklandDate(now);
-  const [members, days, tasks] = await Promise.all([
+  const [members, days, tasks, leave] = await Promise.all([
     db.select().from(farmMembers).where(eq(farmMembers.status, "active")),
     db.select().from(farmWorkDays).where(eq(farmWorkDays.workDate, date)),
     listSheetTasks(),
+    db.select({ memberId: farmLeaveDays.memberId }).from(farmLeaveDays).where(eq(farmLeaveDays.workDate, date)),
   ]);
-  const handled = new Set(days.filter((day) => day.submittedAt || day.remindedAt).map((day) => day.memberId));
+  const handled = new Set([...days.filter((day) => day.submittedAt || day.remindedAt), ...leave].map((day) => day.memberId));
   let sent = 0;
   let failed = 0;
   for (const person of peopleToRemind({ date, members, tasks, handled })) {

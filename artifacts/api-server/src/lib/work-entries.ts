@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db, farmWorkEntries, farmWorkEntryEvents } from "@workspace/db";
 import { aucklandDate } from "@workspace/planner-rules";
+import { assertMonthOpen } from "./month-lock";
 
 export type HoursFlags = { savedOn: string; changed: boolean; changedByName: string };
 export type WorkedHoursRecord = { memberId: string; memberName: string; date: string; hours: number } & HoursFlags;
@@ -101,7 +102,10 @@ type HoursInputRecord = {
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function recordHours(input: HoursInputRecord): Promise<HoursEntryRecord | null> {
-  return db.transaction((tx) => writeHours(tx, input));
+  return db.transaction(async (tx) => {
+    await assertMonthOpen(tx, input.date);
+    return writeHours(tx, input);
+  });
 }
 
 /** recordHours inside a transaction that is already open. */
@@ -166,6 +170,7 @@ export async function saveOtherHours(input: HoursInputRecord & { replacesTaskId?
 > {
   const { replacesTaskId, ...entry } = input;
   return db.transaction(async (tx) => {
+    await assertMonthOpen(tx, entry.date);
     const exists = async (taskId: string) => {
       const [row] = await tx.select({ id: farmWorkEntries.id }).from(farmWorkEntries).where(eq(farmWorkEntries.id, workEntryId(entry.memberId, taskId, entry.date)));
       return Boolean(row);

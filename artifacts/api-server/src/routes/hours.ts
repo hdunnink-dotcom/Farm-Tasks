@@ -2,7 +2,9 @@ import { Router, type IRouter } from "express";
 import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMemberTaskHoursResponse, SetMyOtherHoursBody, SetMyOtherHoursResponse, SubmitMyDayBody, SubmitMyDayResponse } from "@workspace/api-zod";
 import { aucklandDate, currentCategory } from "@workspace/planner-rules";
 import { isMaster, requireMember } from "../lib/farm-access";
-import { findSheetTask, listSheetTasks } from "../lib/farm-sheet";
+import { findSheetTask } from "../lib/farm-sheet";
+import { approvedMonths, MonthApprovedError } from "../lib/month-lock";
+import { jobDetails, resolveEntry, type JobDetails } from "../lib/months";
 import { listSubmittedDays, submitDay } from "../lib/work-days";
 import { checkHours, findWorkEntry, isOtherHoursId, listHoursPeriod, otherHoursId, recordHours, saveOtherHours, workedHoursReply } from "../lib/work-entries";
 
@@ -22,13 +24,10 @@ function otherHoursTitle(category: string, activity: string): string {
 
 const TAKEN = (title: string, who = "You already have") => `${who} hours for ${title} that day. Change that line instead.`;
 
-type JobDetails = Map<string, { category: string; workType: string; location: string }>;
-
-/** Each job's category, type of work and block. The hours still load when the job list can't be read. */
-async function jobDetails(log: { warn: (data: unknown, message: string) => void }): Promise<JobDetails> {
+/** The hours still load when the job list can't be read. */
+async function jobsOrNone(log: { warn: (data: unknown, message: string) => void }): Promise<JobDetails> {
   try {
-    const tasks = await listSheetTasks();
-    return new Map(tasks.map((task) => [task.id, { category: task.group ?? "", workType: task.workType ?? "", location: (task.location ?? "").trim() }]));
+    return await jobDetails();
   } catch (err) {
     log.warn({ err }, "Could not read jobs for the hours");
     return new Map();
@@ -48,13 +47,10 @@ router.get("/hours", async (req, res): Promise<void> => {
   const { from, to } = query.data;
   const memberId = isMaster(member) ? query.data.memberId || undefined : member.clerkId;
   try {
-    const [period, jobs, days] = await Promise.all([listHoursPeriod(from, to, memberId), jobDetails(req.log), listSubmittedDays(from, to, memberId)]);
-    const entries = period.entries.map((entry) => {
-      if (isOtherHoursId(entry.taskId)) return { ...entry, location: "" };
-      const job = jobs.get(entry.taskId);
-      // Hours follow the job; what was saved with them is for a job that is gone.
-      return { ...entry, category: job?.category || entry.category, activity: entry.activity || job?.workType || "", location: job?.location ?? "" };
-    });
+    const [period, jobs, days, approved] = await Promise.all([
+      listHoursPeriod(from, to, memberId), jobsOrNone(req.log), listSubmittedDays(from, to, memberId), approvedMonths(from, to),
+    ]);
+    const entries = period.entries.map((entry) => resolveEntry(entry, jobs, approved));
     res.set("Cache-Control", "no-store");
     res.json(ListHoursResponse.parse({ from, to, entries, history: period.history, days }));
   } catch (error) {
@@ -113,6 +109,7 @@ router.put("/hours/me/other", async (req, res): Promise<void> => {
     const reply = workedHoursReply(result.saved, member.clerkId, member.displayName, body.data.date);
     res.json(SetMyOtherHoursResponse.parse({ ...reply, taskId, taskTitle, note: result.saved?.note ?? note, category, location: "", activity }));
   } catch (error) {
+    if (error instanceof MonthApprovedError) { res.status(409).json({ error: error.message }); return; }
     req.log.error({ err: error }, "Could not save other hours");
     res.status(502).json({ error: "Could not save the hours." });
   }
@@ -162,6 +159,7 @@ router.put("/hours/:memberId/:taskId", async (req, res): Promise<void> => {
     });
     res.json(SetMemberTaskHoursResponse.parse(workedHoursReply(saved, memberId, memberName, body.data.date)));
   } catch (error) {
+    if (error instanceof MonthApprovedError) { res.status(409).json({ error: error.message }); return; }
     req.log.error({ err: error }, "Could not change hours");
     res.status(502).json({ error: "Could not save the hours." });
   }

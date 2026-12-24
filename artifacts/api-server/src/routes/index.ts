@@ -11,6 +11,7 @@ import weatherRouter from "./weather";
 import mapConfigRouter from "./map-config";
 import pinsRouter from "./pins";
 import hoursRouter from "./hours";
+import monthsRouter from "./months";
 import sprayRouter from "./spray";
 import stockRouter from "./stock";
 import placesRouter from "./places";
@@ -30,6 +31,8 @@ router.use(farmSettingsRouter);
 router.use(weatherRouter);
 router.use(mapConfigRouter);
 router.use(pinsRouter);
+// Before the hours routes, whose /hours/:memberId/:taskId would take these paths.
+router.use(monthsRouter);
 router.use(hoursRouter);
 router.use(sprayRouter);
 router.use(stockRouter);
