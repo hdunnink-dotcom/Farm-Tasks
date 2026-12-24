@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   days: vi.fn(),
 }));
 vi.mock("@workspace/db", async (importOriginal) => ({ ...(await importOriginal<typeof import("@workspace/db")>()), db: { select: () => ({ from: () => ({ where: state.members }) }) } }));
-vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role === "master" }));
+vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role !== "worker", isHarnold: (member: { role: string }) => member.role === "master" }));
 vi.mock("../lib/months", () => state.months);
 vi.mock("../lib/work-days", () => ({ listSubmittedDays: state.days }));
 vi.mock("../lib/month-pay", () => ({ ...state.pay, MonthProblem: class MonthProblem extends Error {} }));
@@ -47,8 +47,8 @@ beforeEach(() => {
   state.months.getPaySettings.mockResolvedValue({ budgetSheetId: "id", writesToSheet: true, employeeCodes: {}, departments: {} });
 });
 
-it("keeps everything but their own leave from the crew", async () => {
-  state.requireMember.mockResolvedValue({ clerkId: "kit", displayName: "Kit", role: "worker" });
+it.each(["worker", "manager"])("keeps pay, and leave of others, from a %s", async (role) => {
+  state.requireMember.mockResolvedValue({ clerkId: "kit", displayName: "Kit", role });
   const paths: Array<[string, string]> = [
     ["GET", "/hours/months/2026-11"], ["GET", "/hours/months/2026-11/pay"], ["POST", "/hours/months/2026-11/approve"], ["DELETE", "/hours/months/2026-11/approve"],
     ["POST", "/hours/months/2026-11/sheet"], ["POST", "/hours/months/2026-11/send"], ["GET", "/hours/months/2026-11/files/summary"],

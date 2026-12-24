@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { db, farmMembers, type FarmMember } from "@workspace/db";
 import { aucklandDate, NOT_IN_BUDGET } from "@workspace/planner-rules";
 import { BudgetSheetError } from "../lib/budget-sheet";
-import { isMaster, requireMember } from "../lib/farm-access";
+import { isHarnold, requireMember } from "../lib/farm-access";
 import { GoogleNotConnectedError } from "../lib/google-connectors";
 import { checkMonth, monthDates } from "../lib/month-check";
 import { MonthApprovedError } from "../lib/month-lock";
@@ -23,7 +23,7 @@ const MAX_LEAVE_DAYS = 100;
 async function requireHarnold(req: Request, res: Response): Promise<FarmMember | null> {
   const member = await requireMember(req, res);
   if (!member) return null;
-  if (isMaster(member)) return member;
+  if (isHarnold(member)) return member;
   res.status(403).json({ error: "Only Harnold can do this." });
   return null;
 }
@@ -157,7 +157,7 @@ router.get("/hours/leave", async (req, res): Promise<void> => {
   if (!query.success || !DATE.test(query.data.from) || !DATE.test(query.data.to)) { res.status(400).json({ error: "Choose a period." }); return; }
   try {
     res.set("Cache-Control", "no-store");
-    res.json(ListLeaveResponse.parse({ days: await listLeave(query.data.from, query.data.to, isMaster(member) ? undefined : member.clerkId) }));
+    res.json(ListLeaveResponse.parse({ days: await listLeave(query.data.from, query.data.to, isHarnold(member) ? undefined : member.clerkId) }));
   } catch (error) {
     fail(req, res, error, "Could not load the leave.");
   }

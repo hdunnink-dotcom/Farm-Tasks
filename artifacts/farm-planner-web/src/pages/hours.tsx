@@ -9,6 +9,7 @@ import { aucklandDate } from '@workspace/planner-rules';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { HoursView, type HoursChange } from '@/components/hours/hours-view';
 import { HoursWide } from '@/components/hours/hours-wide';
+import { MonthPanel } from '@/components/hours/month-panel';
 import { MyDay } from '@/components/hours/my-day';
 import type { OtherHoursInput } from '@/components/hours/other-hours-form';
 import { TimesheetPrint } from '@/components/hours/timesheet-print';
@@ -179,6 +180,8 @@ export default function HoursPage() {
               workTypes={workTypes}
               submitted={period.data?.days}
               onPrint={(memberId) => setPrinting(memberId ?? 'all')}
+              loading={!period.data}
+              monthPanel={me.isHarnold ? <MonthPanel key={start} month={start.slice(0, 7)} /> : null}
             />
           </div>
         ) : (

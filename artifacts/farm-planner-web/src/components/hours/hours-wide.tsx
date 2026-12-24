@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { HoursEntry, HoursEvent, SubmittedDay, WorkTypes } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { canEditHours, historyLine, hoursText, teamWeek } from '@/lib/hours-week';
@@ -22,7 +22,7 @@ function cell(hours: number | undefined): string {
 }
 
 /** Harnold's Hours page on a PC: a week or a month by person, day, work type and job. */
-export function HoursWide({ meId, today, mode, start, entries, history, onMode, onPeriod, onEdit, onPrint, workTypes, submitted = [] }: {
+export function HoursWide({ meId, today, mode, start, entries, history, onMode, onPeriod, onEdit, onPrint, workTypes, submitted = [], loading = false, monthPanel }: {
   meId: string;
   today: string;
   mode: HoursMode;
@@ -35,6 +35,10 @@ export function HoursWide({ meId, today, mode, start, entries, history, onMode, 
   workTypes?: WorkTypes;
   submitted?: SubmittedDay[];
   onPrint: (memberId: string | null) => void;
+  /** The period is still loading, so there is nothing to print yet. */
+  loading?: boolean;
+  /** The month check, shown under the month's own buttons. */
+  monthPanel?: ReactNode;
 }) {
   const [person, setPerson] = useState<string | null>(null);
   const { from, days } = periodRange(mode, start);
@@ -71,14 +75,16 @@ export function HoursWide({ meId, today, mode, start, entries, history, onMode, 
         <p className="min-w-48 text-center text-sm font-semibold">{periodLabel(mode, start)}</p>
         <button type="button" aria-label={`Next ${unit}`} disabled={atLatest} onClick={() => onPeriod(1)} className={`${outline} disabled:opacity-40`}><ChevronRight size={16} /></button>
         {mode === 'month' && (
-          <button type="button" onClick={() => onPrint(null)} className={`${outline} ml-auto inline-flex items-center gap-2`}>
+          <button type="button" disabled={loading} onClick={() => onPrint(null)} className={`${outline} ml-auto disabled:opacity-40 inline-flex items-center gap-2`}>
             <Printer size={16} aria-hidden /> Print timesheets
           </button>
         )}
       </div>
 
+      {mode === 'month' && monthPanel}
+
       {!shown.length ? (
-        <p className={`text-sm ${muted}`}>No hours this {unit}.</p>
+        <p className={`text-sm ${muted}`}>{loading ? 'Loading the hours…' : `No hours this ${unit}.`}</p>
       ) : (
         <>
           <div data-testid="hours-summary" className="flex flex-wrap gap-3">

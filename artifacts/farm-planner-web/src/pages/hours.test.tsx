@@ -36,6 +36,8 @@ vi.mock('@workspace/api-client-react', () => ({
   useGetWorkTypes: () => ({ data: undefined }),
 }));
 
+vi.mock('@/components/hours/month-panel', () => ({ MonthPanel: ({ month }: { month: string }) => <div data-testid="month-panel">{month}</div> }));
+
 import HoursPage from './hours';
 
 const today = aucklandDate(new Date());
@@ -74,6 +76,19 @@ describe('HoursPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Month' }));
     const month = periodRange('month', today);
     await waitFor(() => expect(state.listHours).toHaveBeenCalledWith({ from: month.from, to: month.to }));
+  });
+
+  it('shows the month check to Harnold only, and in the month view only', async () => {
+    renderPage();
+    const month = await screen.findByRole('button', { name: 'Month' });
+    expect(screen.queryByTestId('month-panel')).toBeNull();
+    fireEvent.click(month);
+    expect(screen.getByTestId('month-panel').textContent).toBe(today.slice(0, 7));
+    cleanup();
+    state.me = { clerkId: 'ari', role: 'manager', isManager: true, isHarnold: false };
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Month' }));
+    expect(screen.queryByTestId('month-panel')).toBeNull();
   });
 
   it('a narrow screen keeps the normal week view', async () => {
