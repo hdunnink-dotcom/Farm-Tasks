@@ -33,8 +33,10 @@ describe("product facts", () => {
     const own = withFacts({ name: "Fulvic Express Liquid", rates: [{ label: "", amount: 320, unit: "mL" as const }], phLow: 5, phHigh: 5, phNote: "Strip", howTo: "" });
     expect(own).toMatchObject({ phLow: 5, phHigh: 5, phNote: "Strip", howTo: "", rates: [{ amount: 320 }] });
     const filled = withFacts({ name: "Omnia K-humate S100", rates: [], phLow: null, phHigh: null, phNote: null, howTo: null });
-    expect(filled).toMatchObject({ phLow: 11.4, rates: [{ amount: 1, unit: "kg" }] });
-    expect(filled.howTo).toContain("3 to 10 kg per ha");
+    expect(filled).toMatchObject({ phLow: 11.4, rates: [{ label: "leaf spray", amount: 20, unit: "g" }] });
+    expect(filled.howTo).toContain("20 g in 100 L");
+    expect(filled.howTo).toContain("2 to 3 kg per ha");
+    expect(filled.howTo).not.toContain("1 kg in 100 L");
     expect(withFacts({ name: "Nettle tea", rates: [], phLow: null, phHigh: null, phNote: null, howTo: null })).toMatchObject({ phLow: null, phNote: "", howTo: "" });
   });
 

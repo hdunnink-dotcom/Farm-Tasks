@@ -21,10 +21,11 @@ const ph = (phLow: number, phHigh: number, phNote: string, howTo = "", rates?: S
 const DISSOLVE_FIRST = "Dissolve in warm water first, then add to the tank before seaweed, fish and Contego.";
 
 const K_HUMATE_S100 = [
-  "For pasture and garden rows. Not on apples.",
-  "Rate: 3 to 10 kg per ha (Abron).",
-  "Start with 1 kg in 100 L. That gives 3 kg per ha when 300 L goes on each ha.",
-  "Other water rates, for 3 kg per ha: 200 L per ha needs 1.5 kg in 100 L, 600 L per ha needs 500 g in 100 L.",
+  "Best on the ground: pasture and garden rows. Not on apples.",
+  "Ground: 2 to 3 kg per ha, in the water you normally spread per ha. Garden rows: 3 g per 10 m2 in a watering can.",
+  "When: spring and autumn, on moist soil, with light rain on the way. Not on dry or waterlogged ground.",
+  "Leaf: keep it weak, 20 g in 100 L (4 g in 20 L, 2 g in 10 L). Evening or overcast.",
+  "Our label gives no leaf rate. This one is from a similar product (15 to 30 g in 100 L).",
   "Fill the tank half full and start stirring. Sprinkle it in slowly, let it dissolve, then top up.",
   "With any other product: jar test first and check with a pH strip. The mix must stay at pH 6 or higher.",
   "Never in one tank with Borozinc, sulphates, QualiCal, Fulvic or lime.",
@@ -33,7 +34,7 @@ const K_HUMATE_S100 = [
 
 /** The first match counts, so the narrower names come first. */
 const FACTS: Array<[RegExp, ProductFacts]> = [
-  [/k-?humate.*s100/i, ph(11.4, 11.4, "Omnia safety sheet. The spec sheet says above 10.", K_HUMATE_S100, [{ label: "3 kg per ha in 300 L water", amount: 1, unit: "kg" }])],
+  [/k-?humate.*s100/i, ph(11.4, 11.4, "Omnia safety sheet. The spec sheet says above 10.", K_HUMATE_S100, [{ label: "leaf spray", amount: 20, unit: "g" }])],
   [/k-?humate|potassium humate/i, none("Not checked for the liquid. The S100 granules are pH 11.4, so treat it as strongly alkaline.")],
   [/fulvic express/i, ph(3.5, 4.5, "New Zealand Humates safety sheet.", "Goes in first, before the sulphates.\nLabel: no stronger than 1 L in 150 L of water (about 650 mL in 100 L).\nKeep away from strongly alkaline products.")],
   [/borozinc/i, ph(4.9, 4.9, "Product listing for the same 13% boron, 4.1% zinc powder. De Sangosse NZ only says it is acid.", "Goes in last, slowly. Then top up and spray straight away.")],
