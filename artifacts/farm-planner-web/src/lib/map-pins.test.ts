@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FarmTask } from '@workspace/api-client-react';
-import { taskPins } from './map-pins';
+import { pinRows, taskPins } from './map-pins';
 
 const task = (id: string, extra: Partial<FarmTask> = {}) => ({ id, task: `Task ${id}`, done: false, latitude: null, longitude: null, ...extra }) as FarmTask;
 
@@ -12,8 +12,8 @@ describe('taskPins', () => {
       task('c', { latitude: -41.211, longitude: 172.901, done: true }),
     ]);
     expect(pins).toEqual([
-      { id: 'a', lat: -41.21, lng: 172.9, label: 'Task a', number: 1, done: false },
-      { id: 'c', lat: -41.211, lng: 172.901, label: 'Task c', number: 2, done: true },
+      { id: 'a', lat: -41.21, lng: 172.9, label: 'Task a', number: 1, done: false, rows: [] },
+      { id: 'c', lat: -41.211, lng: 172.901, label: 'Task c', number: 2, done: true, rows: [['Status', 'Done']] },
     ]);
   });
 
@@ -25,4 +25,10 @@ describe('taskPins', () => {
   it('ignores half-filled coordinates', () => {
     expect(taskPins([task('a', { latitude: -41.21 })])).toEqual([]);
   });
+});
+
+it('tells about the job on its pin: when, who, where and what', () => {
+  expect(pinRows(task('a', { scheduledDates: ['2027-01-05', '2027-01-06'], assigneeNames: ['Kit', 'Lou'], location: 'North', workType: 'Fencing' })))
+    .toEqual([['When', 'Jan 5 – Jan 6 · 2 days'], ['Who', 'Kit, Lou'], ['Where', 'North'], ['Work', 'Fencing']]);
+  expect(pinRows(task('b', { done: true, month: 'March' }))).toEqual([['When', 'March'], ['Status', 'Done']]);
 });

@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap, Marker, Popup } from 'maplibre-gl';
-import { aucklandDate, MAP_LAYERS, type MapFeature, type MapFeatureInfo, type MapLayerKey } from '@workspace/planner-rules';
+import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap, Marker } from 'maplibre-gl';
+import { aucklandDate, type MapFeature } from '@workspace/planner-rules';
+import { MapCard } from '@/components/map-card';
 import { MapLayersPanel } from '@/components/map-layers-panel';
 import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
-import { ALWAYS_ON, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, plantingFilter, shapeLayers, type MapLook } from '@/lib/farm-map-style';
+import { ALWAYS_ON, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, shapeKind, shapeLayers, type MapLook } from '@/lib/farm-map-style';
 import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
 import { joinChoice, keepChoice, keptChoice, NOTHING_CHOSEN, openingChoice, shownLayers, switchGroup, tickLayer, type LayerChoice } from '@/lib/map-layer-choice';
-import type { MapPin } from '@/lib/map-pins';
+import { pinRows, type MapPin } from '@/lib/map-pins';
+import { cardOf, jobLayers, plantingLegend, SHOWN_LAYERS, shownShapes, type CardInfo, type ShownKey } from '@/lib/shown-layers';
 import { placeAt } from '@/lib/where-rules';
 
 export type FarmMapProps = {
   pins: MapPin[];
   selectedId?: string | null;
-  onSelect?: (id: string) => void;
+  onSelect?: (id: string | null) => void;
+  /** Opens a job from its pin's card in full screen. */
+  onOpen?: (id: string) => void;
+  /** Links the places on the map to all the work there. */
+  workLinks?: boolean;
   /** When set, tapping the map calls this with the tapped point and the farm area there. */
   onPick?: (latitude: number, longitude: number, placeId: string | null) => void;
   /** Farm areas picked so far, coloured in. Pass it with onPick. */
@@ -36,10 +42,17 @@ function keptLook(): MapLook {
   }
 }
 
-/** "Area 14, 2025, Planted, 0.07 ha" */
-export function shapeText(layer: string, info: MapFeatureInfo): string {
-  const label = MAP_LAYERS.find((item) => item.key === layer)?.label ?? '';
-  return [info.name || label, info.year, info.status, info.ha ? `${info.ha} ha` : ''].filter(Boolean).join(', ');
+/** The shapes under a tap, topmost first. Points and lines are thin, so close by counts too; a line that is only close by comes last. */
+export function tappedShapes(map: Pick<MapLibreMap, 'queryRenderedFeatures'>, { x, y }: { x: number; y: number }): Array<{ key: ShownKey; index: number }> {
+  const within = (away: number) => map.queryRenderedFeatures([[x - away, y - away], [x + away, y + away]]).flatMap((hit) => {
+    const key = SHOWN_LAYERS.find((layer) => layerSource(layer.key) === hit.source)?.key;
+    return key && key !== ALWAYS_ON && typeof hit.id === 'number' ? [{ key, index: hit.id }] : [];
+  });
+  const around = within(8);
+  const areas = [within(0), around].map((hits) => hits.filter(({ key }) => shapeKind(key) === 'area')).find((hits) => hits.length) ?? [];
+  const hits = [...around.filter(({ key }) => ['point', 'mixed'].includes(shapeKind(key))), ...within(3).filter(({ key }) => shapeKind(key) === 'line'), ...areas, ...around];
+  const inArea = (key: ShownKey, index: number) => areas.some((area) => area.key === key && area.index === index);
+  return hits.filter((hit, i) => (shapeKind(hit.key) !== 'area' || inArea(hit.key, hit.index)) && hits.findIndex((other) => other.key === hit.key && other.index === hit.index) === i).slice(0, 6);
 }
 
 /** What to say when the farm itself is missing from the map. */
@@ -59,7 +72,7 @@ export function webglAvailable(): boolean {
   }
 }
 
-const frame = 'relative w-full overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]';
+const frame = 'relative w-full overflow-hidden rounded-xl [&:fullscreen]:rounded-none border border-[hsl(var(--border))] bg-[hsl(var(--muted))]';
 
 function pinElement(pin: MapPin, selected: boolean, onClick: () => void): HTMLElement {
   const holder = document.createElement('div');
@@ -99,7 +112,7 @@ export function useJobFocus(job?: MapJob): { focus: JobFocus | null; layers: Rec
 /** After a tap the map stays where it is; a place picked from the list is brought into view. */
 const TAP_SETTLES_MS = 600;
 
-function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 280, ariaLabel = 'Farm map', job }: FarmMapProps) {
+function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pickedIds, height = 280, ariaLabel = 'Farm map', job }: FarmMapProps) {
   const picking = Boolean(onPick);
   const { focus, layers, atlasLink } = useJobFocus(picking ? { task: '', placeIds: pickedIds ?? [] } : job);
   const areas = usePlaceShapes(picking).data;
@@ -109,23 +122,27 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
   const [kept] = useState(keptChoice);
   /** Changes made on this map; these win over the job's own layers. */
   const [byHand, setByHand] = useState<LayerChoice>(NOTHING_CHOSEN);
-  const jobLayers = focus?.view.layers.join() ?? '';
-  const choice = useMemo(() => joinChoice(openingChoice(kept, jobLayers.split(',').filter(Boolean) as MapLayerKey[]), byHand), [kept, byHand, jobLayers]);
+  const shapes = useMemo(() => shownShapes(layers), [layers]);
+  const jobKeys = focus ? jobLayers(focus.view, shapes).join() : '';
+  const choice = useMemo(() => joinChoice(openingChoice(kept, jobKeys.split(',').filter(Boolean) as ShownKey[]), byHand), [kept, byHand, jobKeys]);
   const shown = useMemo(() => shownLayers(choice), [choice]);
   const choose = (change: LayerChoice) => {
     setByHand(joinChoice(byHand, change));
     keepChoice(change);
   };
-  const available = useMemo(() => new Set(Object.keys(layers).filter((key) => layers[key]?.length)), [layers]);
+  const available = useMemo(() => new Set(Object.keys(shapes)), [shapes]);
+  const planting = useMemo(() => plantingLegend(shapes), [shapes]);
+  /** What was tapped: shapes on one spot, or a job's pin. */
+  const [tapped, setTapped] = useState<{ shapes: Array<{ key: ShownKey; index: number }>; at: number } | { pin: string } | null>(null);
+  const [fullScreen, setFullScreen] = useState(false);
   const shapesQuery = useMapLayers();
   const box = useRef<HTMLDivElement>(null);
   const frameBox = useRef<HTMLDivElement>(null);
-  const popup = useRef<Popup | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
   const markers = useRef<Marker[]>([]);
-  const latest = useRef({ pins, onSelect, onPick, areas });
-  latest.current = { pins, onSelect, onPick, areas };
+  const latest = useRef({ pins, onSelect, onPick, areas, fullScreen: false });
+  latest.current = { pins, onSelect, onPick, areas, fullScreen };
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const pinKey = pins.map((pin) => `${pin.id}:${pin.lat}:${pin.lng}:${pin.number}:${pin.done}`).join('|');
@@ -157,32 +174,47 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
         });
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
-        map.addControl(new maplibre.FullscreenControl({ container: frameBox.current ?? undefined }), 'top-right');
+        const full = new maplibre.FullscreenControl({ container: frameBox.current ?? undefined });
+        full.on('fullscreenstart', () => setFullScreen(true));
+        full.on('fullscreenend', () => setFullScreen(false));
+        map.addControl(full, 'top-right');
         const live = map;
+        // Full screen shows the same piece of farm, larger.
+        let size = { width: box.current.clientWidth, height: box.current.clientHeight };
+        live.on('resize', () => {
+          const next = { width: live.getContainer().clientWidth, height: live.getContainer().clientHeight };
+          const grown = Math.min(next.width / size.width, next.height / size.height);
+          size = next;
+          if (Number.isFinite(grown) && (grown > 1.25 || (grown > 0 && grown < 0.8))) live.setZoom(live.getZoom() + Math.log2(grown));
+        });
         live.on('click', (event) => {
-          popup.current?.remove();
           if (latest.current.onPick) {
             const { lat, lng } = event.lngLat;
             tappedAt.current = Date.now();
             latest.current.onPick(lat, lng, placeAt(latest.current.areas ?? [], lat, lng)?.id ?? null);
             return;
           }
-          const near = 6;
-          const hit = live.queryRenderedFeatures([[event.point.x - near, event.point.y - near], [event.point.x + near, event.point.y + near]])
-            .find((feature) => String(feature.source).startsWith('farm-') && !['farm-boundary', 'farm-focus', 'farm-fade'].includes(String(feature.source)));
-          if (hit) popup.current = new maplibre.Popup({ closeButton: false, maxWidth: '220px' }).setLngLat(event.lngLat).setText(shapeText(String(hit.source).slice(5), hit.properties as MapFeatureInfo)).addTo(live);
+          const hits = tappedShapes(live, event.point);
+          setTapped(hits.length ? { shapes: hits, at: 0 } : null);
+          if (hits.length) setPanelOpen(false);
+          // In full screen a tap beside the pins lets go of the job, and the map stays where it is.
+          if (latest.current.fullScreen) { tappedAt.current = Date.now(); latest.current.onSelect?.(null); }
         });
         live.on('load', () => {
           if (cancelled) return;
-          for (const { key } of MAP_LAYERS) live.addSource(layerSource(key), { type: 'geojson', data: collection([]) });
+          for (const { key } of SHOWN_LAYERS) live.addSource(layerSource(key), { type: 'geojson', data: collection([]) });
           live.addSource('farm-fade', { type: 'geojson', data: collection([]) });
+          live.addSource('farm-tapped', { type: 'geojson', data: collection([]) });
           live.addSource('farm-focus', { type: 'geojson', data: collection([]) });
-          MAP_LAYERS.forEach(({ key }) => shapeLayers(key).forEach((layer) => live.addLayer(layer)));
+          SHOWN_LAYERS.forEach(({ key }) => shapeLayers(key).forEach((layer) => live.addLayer(layer)));
           live.addLayer({ id: 'farm-fade', type: 'fill', source: 'farm-fade', paint: { 'fill-color': '#eef0e2', 'fill-opacity': 0.55, 'fill-antialias': false } });
           live.addLayer({ id: 'farm-picked', type: 'fill', source: 'farm-focus', paint: { 'fill-color': '#2f6b4f', 'fill-opacity': 0 } });
           live.addLayer({ id: 'farm-focus', type: 'line', source: 'farm-focus', paint: { 'line-color': '#1f3d2d', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
           live.moveLayer(`${layerSource(ALWAYS_ON)}:line`);
-          MAP_LAYERS.forEach(({ key }) => { const label = labelLayer(key); if (label) live.addLayer(label); });
+          SHOWN_LAYERS.forEach(({ key }) => { const label = labelLayer(key); if (label) live.addLayer(label); });
+          live.addLayer({ id: 'farm-tapped:edge', type: 'line', source: 'farm-tapped', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } });
+          live.addLayer({ id: 'farm-tapped:line', type: 'line', source: 'farm-tapped', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#d53f8c', 'line-width': 3.5 } });
+          live.addLayer({ id: 'farm-tapped:point', type: 'circle', source: 'farm-tapped', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 12, 'circle-opacity': 0, 'circle-stroke-color': '#d53f8c', 'circle-stroke-width': 3.5 } });
           libRef.current = maplibre;
           mapRef.current = live;
           setLoaded(true);
@@ -205,13 +237,20 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
   useEffect(() => {
     const map = mapRef.current;
     if (!loaded || !map) return;
-    for (const { key } of MAP_LAYERS) (map.getSource(layerSource(key)) as GeoJSONSource | undefined)?.setData(collection(layers[key] ?? []));
-  }, [loaded, layers]);
+    for (const { key } of SHOWN_LAYERS) (map.getSource(layerSource(key)) as GeoJSONSource | undefined)?.setData(collection((shapes[key] ?? []).map(({ properties: { details: _details, ...properties }, ...shape }, id) => ({ ...shape, id, properties }))));
+    setTapped(null);
+  }, [loaded, shapes]);
+
+  const spot = tapped && 'shapes' in tapped ? tapped.shapes[tapped.at] : undefined;
+  const tappedShape = spot && shown.has(spot.key) ? shapes[spot.key]?.[spot.index] : undefined;
+  useEffect(() => {
+    if (loaded) (mapRef.current?.getSource('farm-tapped') as GeoJSONSource | undefined)?.setData(collection(tappedShape ? [{ ...tappedShape, properties: {} }] : []));
+  }, [loaded, tappedShape]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!loaded || !map) return;
-    for (const { key } of MAP_LAYERS) {
+    for (const { key } of SHOWN_LAYERS) {
       const visibility = shown.has(key) ? 'visible' : 'none';
       [...shapeLayers(key), labelLayer(key)].forEach((layer) => { if (layer) map.setLayoutProperty(layer.id, 'visibility', visibility); });
       if (map.getLayer(`${layerSource(key)}:fill`)) map.setPaintProperty(`${layerSource(key)}:fill`, 'fill-opacity', areaShade(key, look));
@@ -220,15 +259,6 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
     map.setPaintProperty(`${layerSource(ALWAYS_ON)}:line`, 'line-color', BOUNDARY_COLOR[look]);
     map.setPaintProperty('farm-fade', 'fill-color', look === 'aerial' ? '#101a14' : '#eef0e2');
   }, [loaded, shown, look]);
-
-  const planting = focus?.view.planting;
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!loaded || !map) return;
-    // Switched on by hand, the planting layer shows every year.
-    const filter = byHand.layers.planting ? null : plantingFilter(planting);
-    for (const part of ['fill', 'line', 'label']) map.setFilter(`${layerSource('planting')}:${part}`, filter);
-  }, [loaded, planting, byHand.layers.planting]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -245,7 +275,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
     if (!loaded || !map || !lib) return;
     markers.current.forEach((marker) => marker.remove());
     markers.current = latest.current.pins.map((pin) => new lib.Marker({
-      element: pinElement(pin, pin.id === selectedId, () => latest.current.onSelect?.(pin.id)),
+      element: pinElement(pin, pin.id === selectedId, () => { setTapped({ pin: pin.id }); setPanelOpen(false); latest.current.onSelect?.(pin.id); }),
     }).setLngLat([pin.lng, pin.lat]).addTo(map));
     if (Date.now() - tappedAt.current < TAP_SETTLES_MS) return;
     const selected = latest.current.pins.find((pin) => pin.id === selectedId);
@@ -263,6 +293,15 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
     const next = look === 'simple' ? 'aerial' : 'simple';
     setLook(next);
     try { localStorage.setItem(LOOK_KEY, next); } catch { /* It just starts simple next time. */ }
+  };
+  // Outside full screen the page itself shows the job of a pin, under the map.
+  const pin = tapped && 'pin' in tapped && fullScreen ? pins.find((item) => item.id === tapped.pin) : undefined;
+  const cards: CardInfo[] = pin ? [{ title: pin.label, kind: 'Job', rows: pin.rows ?? [], place: '' }]
+    : tapped && 'shapes' in tapped && tappedShape ? tapped.shapes.map(({ key, index }) => cardOf(key, shapes[key]?.[index]?.properties ?? {})) : [];
+  const openPin = () => {
+    // The job opens over the page, which full screen hides.
+    frameBox.current?.querySelector<HTMLButtonElement>('.maplibregl-ctrl-shrink')?.click();
+    if (pin) onOpen?.(pin.id);
   };
   const photoOn = look === 'aerial';
   const note = mapNote(shapesQuery, available.has(ALWAYS_ON));
@@ -284,9 +323,15 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
       {note && !panelOpen && <p role="status" data-testid="map-note" className="pointer-events-none absolute left-2 right-14 top-14 rounded-lg bg-[hsl(var(--card))] p-2 text-xs shadow">{note}</p>}
       {panelOpen && (
         <div className="absolute bottom-2 left-2 top-14 flex items-start">
-          <MapLayersPanel available={available} choice={choice} atlasLink={atlasLink} onTick={(key) => choose(tickLayer(choice, key))} onSwitchGroup={(group) => choose(switchGroup(choice, group, available))} />
+          <MapLayersPanel available={available} choice={choice} planting={planting} atlasLink={atlasLink} onTick={(key) => choose(tickLayer(choice, key))} onSwitchGroup={(group) => choose(switchGroup(choice, group, available))} />
         </div>
       )}
+      <MapCard
+        cards={cards} at={tapped && 'shapes' in tapped ? tapped.at : 0} workLinks={workLinks}
+        onPick={(at) => setTapped(tapped && 'shapes' in tapped ? { ...tapped, at } : tapped)}
+        onClose={() => { setTapped(null); if (pin) onSelect?.(null); }}
+        onOpen={pin && onOpen ? openPin : undefined}
+      />
     </div>
   );
 }
@@ -309,7 +354,7 @@ function LiveJobMap({ job }: { job: MapJob & { id: string; done?: boolean } }) {
   const { focus } = useJobFocus(job);
   if (!focus?.bounds) return null;
   const pinned = typeof job.latitude === 'number' && typeof job.longitude === 'number';
-  return <LiveFarmMap job={job} height={240} ariaLabel="Map of this job" pins={pinned ? [{ id: job.id, lat: job.latitude as number, lng: job.longitude as number, label: job.task, number: 1, done: Boolean(job.done) }] : []} />;
+  return <LiveFarmMap job={job} height={240} ariaLabel="Map of this job" pins={pinned ? [{ id: job.id, lat: job.latitude as number, lng: job.longitude as number, label: job.task, number: 1, done: Boolean(job.done), rows: pinRows(job) }] : []} />;
 }
 
 /** The farm map: the farm's shapes, drawn simply or on the 2024 photo, with numbered task pins. */

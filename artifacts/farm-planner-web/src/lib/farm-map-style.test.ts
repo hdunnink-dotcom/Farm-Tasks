@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MAP_LAYERS } from '@workspace/planner-rules';
-import { areaShade, FARM_BOUNDS, LINZ_ATTRIBUTION, PHOTO_FOLDER, farmMapStyle, labelLayer, plantingFilter, shapeLayers } from './farm-map-style';
+import { areaShade, FARM_BOUNDS, LINZ_ATTRIBUTION, PHOTO_FOLDER, farmMapStyle, labelLayer, shapeLayers } from './farm-map-style';
+import { SHOWN_LAYERS } from './shown-layers';
 
 describe('farmMapStyle', () => {
   it("uses the app's own copy of the 2024 photo, with attribution", () => {
@@ -50,13 +50,12 @@ describe('the shapes', () => {
     expect(areaShade('gullies', 'aerial')).toBeCloseTo(0.07);
   });
   it('draws every layer, each part with its own id', () => {
-    const ids = MAP_LAYERS.flatMap(({ key }) => [...shapeLayers(key), labelLayer(key)]).filter((layer) => layer !== null).map((layer) => layer.id);
+    const ids = SHOWN_LAYERS.flatMap(({ key }) => [...shapeLayers(key), labelLayer(key)]).filter((layer) => layer !== null).map((layer) => layer.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const { key } of MAP_LAYERS) expect(shapeLayers(key).length).toBeGreaterThan(0);
+    for (const { key } of SHOWN_LAYERS) expect(shapeLayers(key).length).toBeGreaterThan(0);
   });
-  it('filters planting on year and status', () => {
-    expect(plantingFilter()).toBeNull();
-    expect(plantingFilter({ status: 'Planted' })).toEqual(['all', ['==', ['get', 'status'], 'Planted']]);
-    expect(plantingFilter({ year: 2027, status: 'Planned' })).toEqual(['all', ['==', ['get', 'year'], 2027], ['==', ['get', 'status'], 'Planned']]);
+  it('dashes the edge of planting still to come, and keeps its colours on the photo', () => {
+    expect(shapeLayers('planting-2027').map((layer) => [layer.id, 'line-dasharray' in (layer.paint ?? {})])).toEqual([['farm-planting-2027:fill', false], ['farm-planting-2027:line', false], ['farm-planting-2027:planned', true]]);
+    expect(areaShade('planting-2027', 'aerial')).toBeCloseTo(0.3);
   });
 });

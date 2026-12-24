@@ -1,0 +1,50 @@
+import { X } from 'lucide-react';
+import { Link } from 'wouter';
+import type { CardInfo } from '@/lib/shown-layers';
+
+/** What was tapped on the map, with its details. It sits inside the map, so it also shows in full screen. */
+export function MapCard({ cards, at, onPick, onClose, onOpen, workLinks }: {
+  /** Everything on the tapped spot. */
+  cards: CardInfo[];
+  at: number;
+  onPick: (at: number) => void;
+  onClose: () => void;
+  /** For a job's pin: opens the job. */
+  onOpen?: () => void;
+  /** Links a place to all the work there. */
+  workLinks?: boolean;
+}) {
+  const card = cards[at];
+  if (!card) return null;
+  const action = 'inline-flex min-h-11 items-center text-sm font-semibold text-[hsl(var(--primary))] underline';
+  return (
+    <section aria-label={card.title} data-testid="map-card" className="absolute bottom-9 left-2 right-2 max-h-[60%] overflow-y-auto rounded-lg bg-[hsl(var(--card))] p-3 shadow-lg sm:left-auto sm:right-14 sm:w-80">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold leading-tight">{card.title}</h3>
+          {card.kind && <p className="text-xs text-[hsl(var(--muted-foreground))]">{card.kind}</p>}
+        </div>
+        <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-[hsl(var(--muted))]"><X size={18} /></button>
+      </div>
+      {cards.length > 1 && (
+        <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Also on this spot">
+          {cards.map((item, index) => (
+            <button
+              key={index} type="button" aria-pressed={index === at} aria-label={[item.short ?? item.title, item.kind].filter(Boolean).join(', ')} onClick={() => onPick(index)}
+              className={`min-h-9 rounded-lg border px-2.5 text-xs font-semibold ${index === at ? 'border-transparent bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border-[hsl(var(--border))]'}`}
+            >{item.short ?? item.title}</button>
+          ))}
+        </div>
+      )}
+      {card.rows.length > 0 && (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+          {card.rows.map(([label, value]) => (
+            <div key={label} className="contents"><dt className="text-[hsl(var(--muted-foreground))]">{label}</dt><dd className="min-w-0 break-words font-medium">{value}</dd></div>
+          ))}
+        </dl>
+      )}
+      {onOpen && <button type="button" onClick={onOpen} className={action}>Open job</button>}
+      {workLinks && card.place && <Link href={`/find?place=${encodeURIComponent(card.place)}`} className={action}>All work here</Link>}
+    </section>
+  );
+}

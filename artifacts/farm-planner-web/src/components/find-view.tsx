@@ -70,7 +70,7 @@ export function FindView({ jobs, places, today, showHours, filter, onFilter, onO
     <label className="text-sm font-semibold"><span className="mb-1 block">{label}</span>
       <select value={filter[key]} onChange={(event) => onFilter({ [key]: event.target.value })} className={FIELD}>
         <option value="">{any}</option>
-        {values.map((value) => <option key={value}>{value}</option>)}
+        {(filter[key] && !values.includes(filter[key]) ? [filter[key], ...values] : values).map((value) => <option key={value}>{value}</option>)}
       </select>
     </label>
   );

@@ -3,10 +3,14 @@
  *
  *   node scripts/src/atlas-map-file.mjs <folder with .geojson files> <farm-map.json>
  *
+ * Besides the layers below it reads Soil types, the soil drainage map, Slope classes, Resowing (each year)
+ * and Troughs by paddock, for the card you get when you tap a shape.
+ *
  * The export and the result hold the farm's real shapes: never commit either.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { detailMaker, plantType } from "./atlas-details.mjs";
 
 const [folder, target] = process.argv.slice(2);
 if (!folder || !target) throw new Error("Give the folder with the export and the file to write.");
@@ -24,7 +28,7 @@ const SOURCES = {
   "Wet ground": ["wet", (p) => (/^[12]/.test(text(p["Wet rating"])) ? {} : null)],
   "Nonn Productive zone": ["biogro", () => ({ name: "Non productive area" })],
   "Quarantine Zone": ["biogro", () => ({ name: "Quarantine area" })],
-  "Planting zones all years (overview, do not edit)": ["planting", (p) => ({ name: text(p["Planting area"]), year: Number(p.Year), status: text(p.Status) })],
+  "Planting zones all years (overview, do not edit)": ["planting", (p) => ({ name: text(p["Planting area"]), year: Number(p.Year), status: text(p.Status), kind: plantType(p["Plant category"]) })],
   "WEED, BROOM AND GORSE CONTROL": ["weeds", (p) => ({ year: Number(p.Year) || undefined })],
   "Broom and Corse control": ["weeds", () => ({ name: "Broom and gorse" })],
   "Culvert repairs": ["culverts", (p) => ({ name: `Culvert ${text(p.Title)}` })],
@@ -50,6 +54,9 @@ const SOURCES = {
   "Paddock connections": ["connections", (p) => ({ name: [text(p.From), text(p.To)].filter(Boolean).join(" to ") })],
   "Yards": ["yards", () => ({ name: "Yards" })],
 };
+
+/** Layers that are not drawn: they only fill in the cards. */
+const FOR_CARDS = [/^Soil types$/, /^s-map-soil-drainage/, /^Slope classes$/, /^Resowing 20\d\d$/, /^Troughs by paddock$/];
 
 /** Layers whose named shapes also go in the places list, and their folder there. */
 const PLACE_FOLDERS = {
@@ -91,16 +98,23 @@ const lighter = (coordinates) => {
   return closed && fewer.length < 4 ? coordinates : fewer;
 };
 
+const sources = {};
+for (const file of readdirSync(folder, { recursive: true }).map(String).filter((name) => name.endsWith(".geojson")).sort()) {
+  sources[file.split("/").at(-1).replace(/\.geojson$/, "")] = JSON.parse(readFileSync(join(folder, file), "utf8")).features;
+}
+const detailsOf = detailMaker(sources);
+
 const layers = {};
 const unknown = [];
-for (const file of readdirSync(folder, { recursive: true }).map(String).filter((name) => name.endsWith(".geojson")).sort()) {
-  const layerName = file.split("/").at(-1).replace(/\.geojson$/, "");
+for (const [layerName, features] of Object.entries(sources)) {
   const source = SOURCES[layerName];
-  if (!source) { unknown.push(layerName); continue; }
+  if (!source) { if (!FOR_CARDS.some((words) => words.test(layerName))) unknown.push(layerName); continue; }
   const [key, keep] = source;
-  for (const { geometry, properties } of JSON.parse(readFileSync(join(folder, file), "utf8")).features) {
+  for (const { geometry, properties } of features) {
     const kept = geometry && keep(properties ?? {});
-    if (kept) (layers[key] ??= []).push({ type: "Feature", geometry: { type: geometry.type, coordinates: lighter(geometry.coordinates) }, properties: kept });
+    if (!kept) continue;
+    const details = detailsOf(key, properties ?? {}, geometry);
+    (layers[key] ??= []).push({ type: "Feature", geometry: { type: geometry.type, coordinates: lighter(geometry.coordinates) }, properties: { ...kept, ...(details.length ? { details } : {}) } });
   }
 }
 
@@ -127,6 +141,7 @@ writeFileSync(target, JSON.stringify({ layers, places: [...places.values()] }));
 for (const [key, features] of Object.entries(layers)) console.log(key.padEnd(12), features.length);
 console.log("places".padEnd(12), places.size);
 if (unknown.length) console.log("Left out, not known:", unknown.join("; "));
-const found = new Set(readdirSync(folder, { recursive: true }).map((name) => String(name).split("/").at(-1).replace(/\.geojson$/, "")));
-const missing = Object.keys(SOURCES).filter((name) => !found.has(name));
+const missing = Object.keys(SOURCES).filter((name) => !sources[name]);
 if (missing.length) console.log("NOT IN THE EXPORT, so their shapes disappear from the app if you load this file:", missing.join("; "));
+const noCards = FOR_CARDS.filter((words) => !Object.keys(sources).some((name) => words.test(name)));
+if (noCards.length) console.log("NOT IN THE EXPORT, so the cards miss their lines:", noCards.map(String).join("; "));

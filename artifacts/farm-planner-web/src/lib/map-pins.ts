@@ -1,4 +1,5 @@
 import type { FarmTask } from '@workspace/api-client-react';
+import { formatTaskScheduledDates } from '@/lib/task-calendar';
 import { hasTaskCoordinates } from '@/lib/task-map-links';
 
 export type MapPin = {
@@ -8,7 +9,16 @@ export type MapPin = {
   label: string;
   number: number;
   done: boolean;
+  /** What the pin's card says about the job. */
+  rows?: Array<[label: string, value: string]>;
 };
+
+export function pinRows(task: Partial<FarmTask>): Array<[label: string, value: string]> {
+  const who = task.assigneeNames?.length ? task.assigneeNames.join(', ') : task.assigneeName ?? '';
+  const when = formatTaskScheduledDates({ calendarStart: task.calendarStart || undefined, scheduledDates: task.scheduledDates }) ?? task.month ?? '';
+  const rows: Array<[string, string]> = [['When', when], ['Who', who], ['Where', task.location ?? ''], ['Work', task.workType ?? ''], ['Status', task.done ? 'Done' : '']];
+  return rows.filter(([, value]) => value);
+}
 
 /**
  * One numbered pin for each task that has coordinates, in the order given.
@@ -20,7 +30,7 @@ export function taskPins(tasks: FarmTask[]): MapPin[] {
   for (const task of tasks) {
     if (seen.has(task.id) || !hasTaskCoordinates(task)) continue;
     seen.add(task.id);
-    pins.push({ id: task.id, lat: task.latitude, lng: task.longitude, label: task.task, number: pins.length + 1, done: Boolean(task.done) });
+    pins.push({ id: task.id, lat: task.latitude, lng: task.longitude, label: task.task, number: pins.length + 1, done: Boolean(task.done), rows: pinRows(task) });
   }
   return pins;
 }

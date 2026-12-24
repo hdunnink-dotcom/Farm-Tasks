@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapLayerKey } from '@workspace/planner-rules';
+import type { ShownKey } from './shown-layers';
 import { groupIsOn, keepChoice, keptChoice, layerIsTicked, NOTHING_CHOSEN, openingChoice, shownLayers, switchGroup, tickLayer, type LayerChoice } from './map-layer-choice';
 
 const ALL = new Set(['boundary', 'paddocks', 'tracks', 'buildings', 'pipes', 'tanks', 'troughs', 'gates', 'fences']);
@@ -41,9 +41,14 @@ describe('layer groups on the map', () => {
 
   it("shows a job's own layers even when their group was left off, and only those", () => {
     const kept: LayerChoice = { layers: { fences: true, gates: false }, groupsOff: { 'Fences and stock': true } };
-    const job = shownLayers(openingChoice(kept, ['gates'] as MapLayerKey[]));
+    const job = shownLayers(openingChoice(kept, ['gates'] as ShownKey[]));
     expect([job.has('gates'), job.has('fences')]).toEqual([true, false]);
     expect(shownLayers(openingChoice(kept, [])).has('gates')).toBe(false);
+  });
+
+  it('opens a planting job with its own year only', () => {
+    const job = shownLayers(openingChoice({ layers: { 'planting-2025': true, 'planting-2026': true }, groupsOff: {} }, ['planting-2027', 'gullies']));
+    expect([...job].filter((key) => key.startsWith('planting'))).toEqual(['planting-2027']);
   });
 });
 

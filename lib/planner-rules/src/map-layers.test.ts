@@ -43,6 +43,12 @@ describe("cleanMapFeature", () => {
     expect(cleanMapFeature({ type: "Feature", geometry: { type: "Point", coordinates: [172.123456789, -41.987654321, 50] }, properties: { name: " Block A ", year: "2025", status: "Planted", owner: "Kit", ha: 1.234 } }))
       .toEqual({ type: "Feature", geometry: { type: "Point", coordinates: [172.123457, -41.987654] }, properties: { name: "Block A", year: 2025, status: "Planted", ha: 1.23 } });
   });
+  it("keeps the lines for the card, without empty or broken ones", () => {
+    const { properties } = cleanMapFeature({ ...point([172, -41]), properties: { kind: "Riparian", details: [["Soil", " Silt loam "], ["Empty", ""], ["", "x"], "text", ["Plants", 40], ["Odd", { a: 1 }]] } })!;
+    expect(properties).toEqual({ kind: "Riparian", details: [["Soil", "Silt loam"], ["Plants", "40"]] });
+    expect(cleanMapFeature({ ...point([172, -41]), properties: { details: "text" } })!.properties).toEqual({});
+    expect(cleanMapFeature({ ...point([172, -41]), properties: { details: Array.from({ length: 50 }, () => ["a", "b".repeat(900)]) } })!.properties.details).toHaveLength(20);
+  });
   it("refuses shapes it can't draw", () => {
     for (const wrong of [null, {}, point("x"), point([1]), point([500, 0]), point([172, NaN]), { type: "Feature", geometry: { type: "Circle", coordinates: [172, -41] } }, { type: "Feature", geometry: { type: "Polygon", coordinates: [172, -41] } }, { type: "Feature", geometry: { type: "LineString", coordinates: [] } }]) {
       expect(cleanMapFeature(wrong)).toBeNull();

@@ -29,7 +29,8 @@ export const MAP_LAYERS = [
 export type MapLayerKey = (typeof MAP_LAYERS)[number]["key"];
 export const MAP_LAYER_KEYS: string[] = MAP_LAYERS.map((layer) => layer.key);
 
-export type MapFeatureInfo = { name?: string; year?: number; status?: string; ha?: number };
+/** `kind` is the plant type of a planting zone. `details` are the lines on the card you get when you tap the shape. */
+export type MapFeatureInfo = { name?: string; year?: number; status?: string; ha?: number; kind?: string; details?: Array<[label: string, value: string]> };
 export type MapFeature = { type: "Feature"; geometry: { type: string; coordinates: unknown }; properties: MapFeatureInfo };
 export type PlantingPick = { year?: number; status?: "Planted" | "Planned" };
 export type JobMapView = { layers: MapLayerKey[]; planting?: PlantingPick };
@@ -85,6 +86,18 @@ function cleanCoordinates(value: unknown, depth: number): unknown[] | null {
   return parts.every((part) => part !== null) ? parts : null;
 }
 
+const MAX_DETAILS = 20;
+
+/** The lines of a shape's card: a label and a value each, empty and broken ones left out. */
+function cleanDetails(value: unknown): Array<[string, string]> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((row): Array<[string, string]> => {
+    if (!Array.isArray(row)) return [];
+    const [label, text] = [row[0], row[1]].map((part) => (typeof part === "string" || typeof part === "number" ? String(part).trim() : ""));
+    return label && text ? [[label.slice(0, 40), text.slice(0, 500)]] : [];
+  }).slice(0, MAX_DETAILS);
+}
+
 /** One shape with only what the map uses, or null when it can't be drawn. */
 export function cleanMapFeature(value: unknown): MapFeature | null {
   const { geometry, properties } = (value ?? {}) as { geometry?: { type?: unknown; coordinates?: unknown }; properties?: Record<string, unknown> | null };
@@ -95,11 +108,13 @@ export function cleanMapFeature(value: unknown): MapFeature | null {
   const text = (key: string) => String(properties?.[key] ?? "").trim().slice(0, 80);
   const year = Number(properties?.year);
   const ha = Number(properties?.ha);
+  const details = cleanDetails(properties?.details);
   return {
     type: "Feature", geometry: { type: geometry.type as string, coordinates },
     properties: {
       ...(text("name") ? { name: text("name") } : {}), ...(year >= 2000 && year < 2100 ? { year } : {}),
       ...(text("status") ? { status: text("status") } : {}), ...(ha > 0 ? { ha: Math.round(ha * 100) / 100 } : {}),
+      ...(text("kind") ? { kind: text("kind") } : {}), ...(details.length ? { details } : {}),
     },
   };
 }

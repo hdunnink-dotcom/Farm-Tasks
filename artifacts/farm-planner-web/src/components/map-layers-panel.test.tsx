@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { shapeText } from './farm-map';
 import { MapLayersPanel } from './map-layers-panel';
 import { NOTHING_CHOSEN } from '@/lib/map-layer-choice';
 
@@ -30,7 +29,8 @@ it('says when nothing is loaded', () => {
   expect(screen.getByTestId('map-layers-panel').textContent).toBe('No shapes loaded yet.');
 });
 
-it('names a tapped shape', () => {
-  expect(shapeText('planting', { name: 'Area 14', year: 2025, status: 'Planted' })).toBe('Area 14, 2025, Planted');
-  expect(shapeText('pipes', {})).toBe('Water pipes');
+it('has a tick per planting year, and says what the colours mean', () => {
+  render(<MapLayersPanel available={new Set(['planting-2025', 'planting-2027'])} choice={NOTHING_CHOSEN} onTick={vi.fn()} onSwitchGroup={vi.fn()} atlasLink="" planting={{ notes: { 'planting-2025': 'planted', 'planting-2027': 'to plant' }, kinds: ['Wetland'] }} />);
+  expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['2025planted', '2027to plant']);
+  expect(screen.getByRole('list', { name: 'Plant types' }).textContent).toBe('Wetland');
 });

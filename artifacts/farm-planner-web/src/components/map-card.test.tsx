@@ -1,0 +1,32 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { MapCard } from './map-card';
+
+afterEach(cleanup);
+const paddock = { title: 'North', kind: 'Paddock', rows: [['Size', '1.2 ha'], ['Soil type', 'Loam']] as Array<[string, string]>, place: 'North' };
+const pin = { title: 'Fix the gate', kind: 'Job', rows: [['Who', 'Kit']] as Array<[string, string]>, place: '' };
+
+it('shows the lines, and the way to the work there', () => {
+  render(<MapCard cards={[paddock]} at={0} onPick={vi.fn()} onClose={vi.fn()} workLinks />);
+  expect(screen.getByRole('region', { name: 'North' }).textContent).toContain('Soil typeLoam');
+  expect(screen.getByRole('link', { name: 'All work here' }).getAttribute('href')).toBe('/find?place=North');
+  expect(screen.queryByRole('button', { name: 'Open job' })).toBeNull();
+});
+
+it('lets you choose between shapes on the same spot', () => {
+  const onPick = vi.fn();
+  render(<MapCard cards={[paddock, { ...paddock, title: 'Area 14', kind: 'Planting 2027' }]} at={0} onPick={onPick} onClose={vi.fn()} />);
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.getByRole('button', { name: 'North, Paddock' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Area 14, Planting 2027' }));
+  expect(onPick).toHaveBeenCalledWith(1);
+});
+
+it('opens the job of a pin, and closes', () => {
+  const [onOpen, onClose] = [vi.fn(), vi.fn()];
+  render(<MapCard cards={[pin]} at={0} onPick={vi.fn()} onClose={onClose} onOpen={onOpen} workLinks />);
+  fireEvent.click(screen.getByRole('button', { name: 'Open job' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect([onOpen.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
+  expect(screen.queryByRole('link')).toBeNull();
+});

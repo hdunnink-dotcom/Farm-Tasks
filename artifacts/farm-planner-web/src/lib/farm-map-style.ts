@@ -1,5 +1,6 @@
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
-import { MAP_LAYERS, type MapLayerKey, type PlantingPick } from '@workspace/planner-rules';
+import type { MapLayerKey } from '@workspace/planner-rules';
+import { isPlanting, OTHER_PLANTS, PLANT_COLORS, SHOWN_LAYERS, type ShownKey } from './shown-layers';
 
 /** The farm and a little around it, as [west, south, east, north]. */
 export const FARM_BOUNDS: [number, number, number, number] = [172.8935, -41.2195, 172.919, -41.202];
@@ -38,8 +39,9 @@ export function farmMapStyle(base: string, look: MapLook = 'simple'): StyleSpeci
 /** How a layer is drawn: an area, a line, a point, or lines with points. */
 type Drawing = { kind: 'area' | 'line' | 'point' | 'mixed'; color: string | ExpressionSpecification; fill?: number; width?: number; dash?: number[]; labelFrom?: number };
 
-export const PLANTED = '#2f6b4f';
-export const PLANNED = '#b7791f';
+const PLANTED = '#2f6b4f';
+const plantColor = ['match', ['get', 'kind'], ...Object.entries(PLANT_COLORS).flat(), OTHER_PLANTS] as unknown as ExpressionSpecification;
+const isPlanned: ExpressionSpecification = ['==', ['get', 'status'], 'Planned'];
 
 const DRAWINGS: Record<MapLayerKey, Drawing> = {
   boundary: { kind: 'area', color: '#24332b', fill: 0, width: 3 },
@@ -48,7 +50,7 @@ const DRAWINGS: Record<MapLayerKey, Drawing> = {
   gullies: { kind: 'area', color: '#3f8f5f', fill: 0.28, width: 1, labelFrom: 14 },
   wet: { kind: 'area', color: '#5b9bb5', fill: 0.3, width: 0.5 },
   biogro: { kind: 'area', color: '#b83280', fill: 0.12, width: 2, dash: [3, 2], labelFrom: 15 },
-  planting: { kind: 'area', color: ['match', ['get', 'status'], 'Planned', PLANNED, PLANTED], fill: 0.4, width: 1.5, labelFrom: 15 },
+  planting: { kind: 'area', color: plantColor, fill: 0.5, width: 2, labelFrom: 15 },
   weeds: { kind: 'area', color: '#d69e2e', fill: 0.35, width: 1.5, dash: [2, 1] },
   culverts: { kind: 'point', color: '#6b46c1', labelFrom: 15 },
   tracks: { kind: 'line', color: '#a08b6a', width: 1.8 },
@@ -65,37 +67,34 @@ const DRAWINGS: Record<MapLayerKey, Drawing> = {
   yards: { kind: 'point', color: '#4a5568', labelFrom: 14 },
 };
 
-/** How strongly an area is shaded: light on the photo, so the ground shows through. */
-export const areaShade = (key: MapLayerKey, look: MapLook): number => (DRAWINGS[key].fill ?? 0) * (look === 'aerial' ? 0.25 : 1);
+const drawingOf = (key: ShownKey): Drawing => DRAWINGS[isPlanting(key) ? 'planting' : key];
+
+/** How strongly an area is shaded: light on the photo, so the ground shows through. Planting keeps more, for its colours. */
+export const areaShade = (key: ShownKey, look: MapLook): number => (drawingOf(key).fill ?? 0) * (look !== 'aerial' ? 1 : isPlanting(key) ? 0.6 : 0.25);
+export const shapeKind = (key: ShownKey): Drawing['kind'] => drawingOf(key).kind;
 
 export const layerSource = (key: string): string => `farm-${key}`;
 
 /** The dot or line colour next to a layer's name. */
-export function layerColor(key: MapLayerKey): string {
-  const { color } = DRAWINGS[key];
+export function layerColor(key: ShownKey): string {
+  const { color } = drawingOf(key);
   return typeof color === 'string' ? color : PLANTED;
 }
 
-export function plantingFilter(planting?: PlantingPick): FilterSpecification | null {
-  const parts: ExpressionSpecification[] = [];
-  if (planting?.year !== undefined) parts.push(['==', ['get', 'year'], planting.year]);
-  if (planting?.status) parts.push(['==', ['get', 'status'], planting.status]);
-  return parts.length ? ['all', ...parts] : null;
-}
-
 /** Everything that draws one layer of shapes, each with its own id that starts with the source. */
-export function shapeLayers(key: MapLayerKey): LayerSpecification[] {
-  const { kind, color, fill = 0, width = 1.5, dash, labelFrom } = DRAWINGS[key];
+export function shapeLayers(key: ShownKey): LayerSpecification[] {
+  const { kind, color, fill = 0, width = 1.5, dash } = drawingOf(key);
   const source = layerSource(key);
   const layers: LayerSpecification[] = [];
   if (kind === 'area') layers.push({ id: `${source}:fill`, type: 'fill', source, paint: { 'fill-color': color, 'fill-opacity': fill } });
-  if (kind !== 'point') {
-    layers.push({
-      id: `${source}:line`, type: 'line', source, layout: { 'line-join': 'round' },
-      paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 14, width * 0.7, 18, width * 1.6], ...(dash ? { 'line-dasharray': dash } : {}) },
-      ...(kind === 'mixed' ? { filter: ['==', ['geometry-type'], 'LineString'] as FilterSpecification } : {}),
-    });
-  }
+  const line = (part: string, dashes?: number[], filter?: FilterSpecification): LayerSpecification => ({
+    id: `${source}:${part}`, type: 'line', source, layout: { 'line-join': 'round' },
+    paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 14, width * 0.7, 18, width * 1.6], ...(dashes ? { 'line-dasharray': dashes } : {}) },
+    ...(filter ? { filter } : {}),
+  });
+  // Planting still to come has a dashed edge.
+  if (isPlanting(key)) layers.push(line('line', undefined, ['!', isPlanned]), line('planned', [2, 1.2], isPlanned));
+  else if (kind !== 'point') layers.push(line('line', dash, kind === 'mixed' ? ['==', ['geometry-type'], 'LineString'] : undefined));
   if (kind === 'point' || kind === 'mixed') {
     layers.push({
       id: `${source}:point`, type: 'circle', source,
@@ -107,8 +106,8 @@ export function shapeLayers(key: MapLayerKey): LayerSpecification[] {
 }
 
 /** The names of a layer's shapes, drawn above every shape. */
-export function labelLayer(key: MapLayerKey): LayerSpecification | null {
-  const { kind, labelFrom } = DRAWINGS[key];
+export function labelLayer(key: ShownKey): LayerSpecification | null {
+  const { kind, labelFrom } = drawingOf(key);
   if (labelFrom === undefined) return null;
   return {
     id: `${layerSource(key)}:label`, type: 'symbol', source: layerSource(key), minzoom: labelFrom,
@@ -118,7 +117,7 @@ export function labelLayer(key: MapLayerKey): LayerSpecification | null {
 }
 
 /** The farm's own outline is always on, so there is always something to find your way by. */
-export const ALWAYS_ON: MapLayerKey = 'boundary';
+export const ALWAYS_ON: ShownKey = 'boundary';
 export const BOUNDARY_COLOR: Record<MapLook, string> = { simple: '#24332b', aerial: '#ffe45c' };
 
-export const START_LAYERS: MapLayerKey[] = MAP_LAYERS.filter((layer) => layer.start).map((layer) => layer.key);
+export const START_LAYERS: ShownKey[] = SHOWN_LAYERS.filter((layer) => layer.start).map((layer) => layer.key);
