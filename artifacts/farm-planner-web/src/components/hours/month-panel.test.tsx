@@ -3,11 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const api = vi.hoisted(() => ({
-  getMonthCheck: vi.fn(), getMonthPay: vi.fn(), getMonthFile: vi.fn(), approveMonth: vi.fn(), reopenMonth: vi.fn(), sendMonth: vi.fn(), setLeave: vi.fn(), writeMonthToSheet: vi.fn(), writeMonthReview: vi.fn(),
+  getMonthCheck: vi.fn(), getMonthCompare: vi.fn(), getMonthPay: vi.fn(), getMonthFile: vi.fn(), approveMonth: vi.fn(), reopenMonth: vi.fn(), sendMonth: vi.fn(), setLeave: vi.fn(), writeMonthToSheet: vi.fn(), writeMonthReview: vi.fn(),
 }));
 vi.mock('@workspace/api-client-react', () => ({
   ...api,
   getGetMonthCheckQueryKey: (month: string) => [`/api/hours/months/${month}`],
+  getGetMonthCompareQueryKey: (month: string) => [`/api/hours/months/${month}/compare`],
   getGetMonthPayQueryKey: (month: string) => [`/api/hours/months/${month}/pay`],
 }));
 vi.mock('@/hooks/use-workers', () => ({ useWorkers: () => ({ data: [{ clerkId: 'kit', displayName: 'Kit', status: 'active' }, { clerkId: 'gone', displayName: 'Gone', status: 'revoked' }] }) }));
@@ -108,5 +109,30 @@ describe('MonthPanel', () => {
     await screen.findByTestId('month-pay');
     expect(screen.queryByTestId('month-send')).toBeNull();
     expect(screen.queryByRole('button', { name: /Write to the sheet/ })).toBeNull();
+  });
+
+  it('puts Jibble beside the app, with the days that are apart', async () => {
+    api.getMonthCheck.mockResolvedValue({ ...CHECK, writesToSheet: false });
+    api.getMonthCompare.mockResolvedValue({ sheetRows: 9, people: [
+      { name: 'Kit', appHours: 40, sheetHours: 44, days: [{ date: '2026-11-10', appHours: 4, sheetHours: 8, repeatedHours: 4 }] }, { name: 'Lou', appHours: 5, sheetHours: 5, days: [] },
+    ] });
+    show();
+    await click('Compare with Jibble');
+    expect((await screen.findByTestId('compare-Kit')).textContent).toBe('Kit40444 h more in Jibble');
+    expect(screen.getByTestId('compare-Lou').textContent).toContain('Same');
+    expect(screen.getByTestId('jibble-compare').textContent).toContain('App 4 h, Jibble 8 h, 4 h is in the sheet twice');
+  });
+
+  it('says when Jibble has not arrived yet, and leaves the comparison out once the app fills the sheet', async () => {
+    api.getMonthCheck.mockResolvedValue({ ...CHECK, writesToSheet: false });
+    api.getMonthCompare.mockResolvedValue({ sheetRows: 0, people: [] });
+    show();
+    await click('Compare with Jibble');
+    await screen.findByText(/no hours for this month yet/);
+    cleanup();
+    api.getMonthCheck.mockResolvedValue(CHECK);
+    show();
+    await screen.findByRole('button', { name: 'Show pay and files' });
+    expect(screen.queryByTestId('jibble-compare')).toBeNull();
   });
 });

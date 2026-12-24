@@ -1121,6 +1121,28 @@ export interface MonthRecipient {
   email: string;
 }
 
+export type MonthComparePeopleItemDaysItem = {
+  date: string;
+  appHours: number;
+  sheetHours: number;
+  /** Hours on rows the sheet has more than once. */
+  repeatedHours: number;
+};
+
+export type MonthComparePeopleItem = {
+  name: string;
+  appHours: number;
+  sheetHours: number;
+  /** Only the days that are a quarter of an hour or more apart. */
+  days: MonthComparePeopleItemDaysItem[];
+};
+
+export interface MonthCompare {
+  /** Rows of hours the sheet has for this month. */
+  sheetRows: number;
+  people: MonthComparePeopleItem[];
+}
+
 export interface MonthReview {
   lines: string[];
   money: string[];

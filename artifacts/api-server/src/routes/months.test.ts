@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   requireMember: vi.fn(), members: vi.fn(),
   months: { approveMonth: vi.fn(), getMonth: vi.fn(), getPaySettings: vi.fn(), listLeave: vi.fn(), monthEntries: vi.fn(), reopenMonth: vi.fn(), setLeave: vi.fn(), updatePaySettings: vi.fn() },
-  pay: { monthFile: vi.fn(), monthPay: vi.fn(), sendMonth: vi.fn(), writeMonthToSheet: vi.fn() },
+  pay: { monthCompare: vi.fn(), monthFile: vi.fn(), monthPay: vi.fn(), sendMonth: vi.fn(), writeMonthToSheet: vi.fn() },
   days: vi.fn(), review: vi.fn(), routines: vi.fn(),
 }));
 vi.mock("@workspace/db", async (importOriginal) => ({ ...(await importOriginal<typeof import("@workspace/db")>()), db: { select: () => ({ from: () => ({ where: state.members }) }) } }));
@@ -52,7 +52,7 @@ beforeEach(() => {
 it.each(["worker", "manager"])("keeps pay, and leave of others, from a %s", async (role) => {
   state.requireMember.mockResolvedValue({ clerkId: "kit", displayName: "Kit", role });
   const paths: Array<[string, string]> = [
-    ["GET", "/hours/months/2026-11"], ["GET", "/hours/months/2026-11/pay"], ["POST", "/hours/months/2026-11/review"], ["POST", "/hours/months/2026-11/approve"], ["DELETE", "/hours/months/2026-11/approve"],
+    ["GET", "/hours/months/2026-11"], ["GET", "/hours/months/2026-11/pay"], ["GET", "/hours/months/2026-11/compare"], ["POST", "/hours/months/2026-11/review"], ["POST", "/hours/months/2026-11/approve"], ["DELETE", "/hours/months/2026-11/approve"],
     ["POST", "/hours/months/2026-11/sheet"], ["POST", "/hours/months/2026-11/send"], ["GET", "/hours/months/2026-11/files/summary"],
     ["PUT", "/hours/leave"], ["GET", "/pay-settings"], ["PUT", "/pay-settings"],
   ];

@@ -10,6 +10,7 @@ import { serverMessage } from '@/hooks/use-plan-actions';
 import { useWorkers } from '@/hooks/use-workers';
 import { hoursText } from '@/lib/hours-week';
 import { dayLabel, flagsByPerson, leaveRuns, money } from '@/lib/month-check';
+import { JibbleCompare } from './jibble-compare';
 import { LeaveForm, type LeaveStart } from './leave-form';
 import { MonthReviewPart } from './month-review';
 import { MonthSend } from './month-send';
@@ -212,7 +213,8 @@ export function MonthPanel({ month }: { month: string }) {
       {problem && <p role="alert" className={warning}>{problem}</p>}
       {messages.length > 0 && <div role="status" className="space-y-1 text-sm">{messages.map((text) => <p key={text}>{text}</p>)}</div>}
 
-      {!writesToSheet && <p className={`text-sm ${muted}`}>Jibble still fills the budget sheet, so nothing is written or sent from here yet. You can compare the hours. <Link href="/settings" className="font-semibold underline">Settings</Link></p>}
+      {!writesToSheet && <p className={`text-sm ${muted}`}>Jibble still fills the budget sheet, so nothing is written or sent from here yet. <Link href="/settings" className="font-semibold underline">Settings</Link></p>}
+      {!writesToSheet && linked && <JibbleCompare key={`compare-${month}`} month={month} />}
 
       <div className="space-y-3">
         <h3 className="text-sm font-semibold">{fix.length ? `To fix (${fix.length})` : 'Nothing to fix'}</h3>

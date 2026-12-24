@@ -13,7 +13,7 @@ vi.mock("./months", () => ({
 }));
 
 import { dateSerial, parseStaff } from "./budget-rows";
-import { monthFile, monthPay, MonthProblem, sendMonth, writeMonthToSheet } from "./month-pay";
+import { monthCompare, monthFile, monthPay, MonthProblem, sendMonth, writeMonthToSheet } from "./month-pay";
 
 const entry = (memberId: string, name: string, date: string, hours: number, extra = {}) => ({
   memberId, memberName: name, taskId: "job", taskTitle: "Prune", location: "", date, hours, category: "Orchards", activity: "Pruning", note: "",
@@ -67,6 +67,12 @@ describe("monthPay", () => {
     mock.settings.mockResolvedValue({ budgetSheetId: "", writesToSheet: false, employeeCodes: {}, departments: {} });
     await expect(monthPay("2026-12")).rejects.toBeInstanceOf(MonthProblem);
   });
+});
+
+it("puts the app's hours beside the sheet's", async () => {
+  const { sheetRows, people } = await monthCompare("2026-12");
+  expect(sheetRows).toBe(2);
+  expect(people.map(({ name, appHours, sheetHours }) => [name, appHours, sheetHours])).toEqual([["Kit", 6, 5], ["Lou", 2, 0], ["Olive", 0, 2], ["Sam", 1, 0]]);
 });
 
 describe("writeMonthToSheet", () => {

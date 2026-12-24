@@ -19,7 +19,8 @@ export function dateSerial(date: string): number {
   return Date.parse(`${date}T00:00:00Z`) / 86_400_000 + 25_569;
 }
 
-const serialMonth = (serial: number) => new Date((Math.floor(serial) - 25_569) * 86_400_000).toISOString().slice(0, 7);
+export const serialDate = (serial: number) => new Date((Math.floor(serial) - 25_569) * 86_400_000).toISOString().slice(0, 10);
+const serialMonth = (serial: number) => serialDate(serial).slice(0, 7);
 
 /** The budget year runs March to February and is named after its March. */
 export function budgetYear(month: string): number {

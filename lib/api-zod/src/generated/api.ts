@@ -1217,6 +1217,29 @@ export const GetMonthPayResponse = zod.object({
 
 
 /**
+ * @summary The app's hours beside the budget sheet's, which Jibble fills. Reads only.
+ */
+export const GetMonthCompareParams = zod.object({
+  "month": zod.coerce.string()
+})
+
+export const GetMonthCompareResponse = zod.object({
+  "sheetRows": zod.number().describe('Rows of hours the sheet has for this month.'),
+  "people": zod.array(zod.object({
+  "name": zod.string(),
+  "appHours": zod.number(),
+  "sheetHours": zod.number(),
+  "days": zod.array(zod.object({
+  "date": zod.string(),
+  "appHours": zod.number(),
+  "sheetHours": zod.number(),
+  "repeatedHours": zod.number().describe('Hours on rows the sheet has more than once.')
+})).describe('Only the days that are a quarter of an hour or more apart.')
+}))
+})
+
+
+/**
  * @summary Write up where the month's time and money went. Nothing is saved.
  */
 export const WriteMonthReviewParams = zod.object({

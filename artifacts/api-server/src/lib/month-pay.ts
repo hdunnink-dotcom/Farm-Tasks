@@ -3,6 +3,7 @@ import { budgetYear, monthHoursByName, monthRows, staffFor, unmappedCategories, 
 import { readBudgetSheet, writeLabour, writeMonth, type BudgetSheet } from "./budget-sheet";
 import { canSendMail, sendFarmMail, type FarmMail, type MailFile } from "./farm-mail";
 import { findDriveFile } from "./google-drive-storage";
+import { compareHours, type MonthCompareValue } from "./compare-hours";
 import { logger } from "./logger";
 import { monthDates, type MonthEntry } from "./month-check";
 import { summaryPdf, timesheetPdf } from "./month-pdf";
@@ -93,6 +94,14 @@ export async function monthPay(month: string): Promise<MonthPayValue> {
       return { name: nameOf(memberId), hours: total?.hours ?? 0, days: total?.days ?? 0, leaveHours: leave.filter((day) => day.memberId === memberId).reduce((sum, day) => sum + day.hours, 0) };
     }).filter((line) => line.hours || line.leaveHours),
   };
+}
+
+/** The app beside the sheet while Jibble still fills it. */
+export async function monthCompare(month: string): Promise<MonthCompareValue> {
+  const settings = await linkedSettings();
+  const { from, to } = monthDates(month)!;
+  const [sheet, { entries }] = await Promise.all([readBudgetSheet(settings.budgetSheetId), monthEntries(from, to)]);
+  return compareHours(month, entries.map((entry) => ({ ...entry, name: entry.memberName })), sheet.hours, sheet.staff);
 }
 
 /** Writes an approved month's hours, and the budget year's own labour, to the budget sheet. */

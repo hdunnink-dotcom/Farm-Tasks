@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
-  ApproveMonthResponse, GetMonthCheckResponse, GetMonthPayResponse, GetPaySettingsResponse, ListLeaveQueryParams, ListLeaveResponse, ReopenMonthResponse,
+  ApproveMonthResponse, GetMonthCheckResponse, GetMonthCompareResponse, GetMonthPayResponse, GetPaySettingsResponse, ListLeaveQueryParams, ListLeaveResponse, ReopenMonthResponse,
   SendMonthBody, SendMonthResponse, SetLeaveBody, SetLeaveResponse, UpdatePaySettingsBody, UpdatePaySettingsResponse, WriteMonthReviewResponse, WriteMonthToSheetResponse,
 } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
@@ -11,7 +11,7 @@ import { isHarnold, requireMember } from "../lib/farm-access";
 import { GoogleNotConnectedError } from "../lib/google-connectors";
 import { checkMonth, monthDates } from "../lib/month-check";
 import { MonthApprovedError } from "../lib/month-lock";
-import { MonthProblem, monthFile, monthPay, sendMonth, writeMonthToSheet } from "../lib/month-pay";
+import { MonthProblem, monthCompare, monthFile, monthPay, sendMonth, writeMonthToSheet } from "../lib/month-pay";
 import { monthReview } from "../lib/month-review";
 import { approveMonth, getMonth, getPaySettings, listLeave, monthEntries, reopenMonth, setLeave, updatePaySettings } from "../lib/months";
 import { updateRoutinesTab } from "../lib/routines";
@@ -68,6 +68,16 @@ router.get("/hours/months/:month", async (req, res): Promise<void> => {
     }));
   } catch (error) {
     fail(req, res, error, "Could not check the month.");
+  }
+});
+
+router.get("/hours/months/:month/compare", async (req, res): Promise<void> => {
+  const asked = await monthRequest(req, res);
+  if (!asked) return;
+  try {
+    res.json(GetMonthCompareResponse.parse(await monthCompare(asked.month)));
+  } catch (error) {
+    fail(req, res, error, "Could not read the budget sheet.");
   }
 });
 

@@ -283,6 +283,19 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MonthPay" }
+  /hours/months/{month}/compare:
+    get:
+      operationId: getMonthCompare
+      tags: [hours]
+      summary: The app's hours beside the budget sheet's, which Jibble fills. Reads only.
+      parameters:
+        - { in: path, name: month, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthCompare" }
   /hours/months/{month}/review:
     post:
       operationId: writeMonthReview
@@ -2311,6 +2324,31 @@ components:
         name: { type: string }
         email: { type: string }
       required: [name, email]
+    MonthCompare:
+      type: object
+      properties:
+        sheetRows: { type: number, description: Rows of hours the sheet has for this month. }
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              appHours: { type: number }
+              sheetHours: { type: number }
+              days:
+                type: array
+                description: Only the days that are a quarter of an hour or more apart.
+                items:
+                  type: object
+                  properties:
+                    date: { type: string }
+                    appHours: { type: number }
+                    sheetHours: { type: number }
+                    repeatedHours: { type: number, description: Hours on rows the sheet has more than once. }
+                  required: [date, appHours, sheetHours, repeatedHours]
+            required: [name, appHours, sheetHours, days]
+      required: [sheetRows, people]
     MonthReview:
       type: object
       properties:

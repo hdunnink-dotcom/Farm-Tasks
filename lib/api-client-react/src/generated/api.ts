@@ -70,6 +70,7 @@ import type {
   MapLayersInput,
   MapLayersResult,
   MonthCheck,
+  MonthCompare,
   MonthPay,
   MonthResult,
   MonthReview,
@@ -1350,6 +1351,83 @@ export function useGetMonthPay<TData = Awaited<ReturnType<typeof getMonthPay>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetMonthPayQueryOptions(month,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMonthCompareUrl = (month: string,) => {
+
+
+
+
+  return `/api/hours/months/${month}/compare`
+}
+
+/**
+ * @summary The app's hours beside the budget sheet's, which Jibble fills. Reads only.
+ */
+export const getMonthCompare = async (month: string, options?: Parameters<typeof customFetch>[1]): Promise<MonthCompare> => {
+
+  return customFetch<MonthCompare>(getGetMonthCompareUrl(month),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMonthCompareQueryKey = (month: string,) => {
+    return [
+    `/api/hours/months/${month}/compare`
+    ] as const;
+    }
+
+
+export const getGetMonthCompareQueryOptions = <TData = Awaited<ReturnType<typeof getMonthCompare>>, TError = ErrorType<unknown>>(month: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMonthCompare>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMonthCompareQueryKey(month);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMonthCompare>>> = ({ signal }) => getMonthCompare(month, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: month !== null && month !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMonthCompare>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMonthCompareQueryResult = NonNullable<Awaited<ReturnType<typeof getMonthCompare>>>
+export type GetMonthCompareQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The app's hours beside the budget sheet's, which Jibble fills. Reads only.
+ */
+
+export function useGetMonthCompare<TData = Awaited<ReturnType<typeof getMonthCompare>>, TError = ErrorType<unknown>>(
+ month: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMonthCompare>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMonthCompareQueryOptions(month,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
