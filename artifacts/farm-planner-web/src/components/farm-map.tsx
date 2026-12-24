@@ -4,7 +4,7 @@ import { aucklandDate, MAP_LAYERS, type MapFeature, type MapFeatureInfo, type Ma
 import { MapLayersPanel } from '@/components/map-layers-panel';
 import { useMapConfig } from '@/hooks/use-map-config';
 import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
-import { FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, plantingFilter, shapeLayers, START_LAYERS, type MapLook } from '@/lib/farm-map-style';
+import { ALWAYS_ON, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, plantingFilter, shapeLayers, START_LAYERS, type MapLook } from '@/lib/farm-map-style';
 import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
 import type { MapPin } from '@/lib/map-pins';
 import { placeAt } from '@/lib/where-rules';
@@ -40,6 +40,13 @@ function keptLook(): MapLook {
 export function shapeText(layer: string, info: MapFeatureInfo): string {
   const label = MAP_LAYERS.find((item) => item.key === layer)?.label ?? '';
   return [info.name || label, info.year, info.status, info.ha ? `${info.ha} ha` : ''].filter(Boolean).join(', ');
+}
+
+/** What to say when the farm itself is missing from the map. */
+export function mapNote(shapes: { isSuccess: boolean; isError: boolean; isFetching: boolean }, hasBoundary: boolean): string {
+  if (hasBoundary || shapes.isFetching) return '';
+  if (shapes.isError) return 'Could not load the farm shapes. Try again with signal.';
+  return shapes.isSuccess ? 'The farm shapes are not loaded yet. Harnold loads the map file in Settings, Farm map.' : '';
 }
 
 export function webglAvailable(): boolean {
@@ -102,11 +109,13 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
   /** Layers turned on or off by hand; these win over the job's own. */
   const [byHand, setByHand] = useState<Partial<Record<MapLayerKey, boolean>>>({});
   const jobLayers = focus?.view.layers.join() ?? '';
-  const shown = useMemo(() => new Set<string>(MAP_LAYERS.map((layer) => layer.key).filter((key) => byHand[key] ?? (START_LAYERS.includes(key) || jobLayers.split(',').includes(key)))), [byHand, jobLayers]);
+  const shown = useMemo(() => new Set<string>(MAP_LAYERS.map((layer) => layer.key).filter((key) => key === ALWAYS_ON || (byHand[key] ?? (START_LAYERS.includes(key) || jobLayers.split(',').includes(key))))), [byHand, jobLayers]);
   const available = useMemo(() => new Set(Object.keys(layers).filter((key) => layers[key]?.length)), [layers]);
   const config = useMapConfig();
   const ready = config.isSuccess || config.isError;
   const linzKey = config.data?.linzApiKey ?? null;
+  const shapesQuery = useMapLayers();
+  const [photoNote, setPhotoNote] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const frameBox = useRef<HTMLDivElement>(null);
   const popup = useRef<Popup | null>(null);
@@ -170,6 +179,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
           live.addLayer({ id: 'farm-fade', type: 'fill', source: 'farm-fade', paint: { 'fill-color': '#eef0e2', 'fill-opacity': 0.55, 'fill-antialias': false } });
           live.addLayer({ id: 'farm-picked', type: 'fill', source: 'farm-focus', paint: { 'fill-color': '#2f6b4f', 'fill-opacity': 0 } });
           live.addLayer({ id: 'farm-focus', type: 'line', source: 'farm-focus', paint: { 'line-color': '#1f3d2d', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
+          live.moveLayer(`${layerSource(ALWAYS_ON)}:line`);
           MAP_LAYERS.forEach(({ key }) => { const label = labelLayer(key); if (label) live.addLayer(label); });
           libRef.current = maplibre;
           mapRef.current = live;
@@ -204,6 +214,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
       [...shapeLayers(key), labelLayer(key)].forEach((layer) => { if (layer) map.setLayoutProperty(layer.id, 'visibility', visibility); });
     }
     if (map.getLayer('aerial')) map.setLayoutProperty('aerial', 'visibility', look === 'aerial' ? 'visible' : 'none');
+    map.setPaintProperty(`${layerSource(ALWAYS_ON)}:line`, 'line-color', BOUNDARY_COLOR[look]);
     map.setPaintProperty('farm-fade', 'fill-color', look === 'aerial' ? '#101a14' : '#eef0e2');
   }, [loaded, shown, look]);
 
@@ -246,11 +257,17 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
   }, [loaded, pinKey, selectedId, focus]);
 
   const switchLook = () => {
+    if (!linzKey) {
+      setPhotoNote(photoNote ? '' : config.isError ? 'Could not check the photo. Try again with signal.' : 'The 2024 photo is not set up yet. The LINZ key is missing on the server.');
+      return;
+    }
     const next = look === 'simple' ? 'aerial' : 'simple';
     setLook(next);
     try { localStorage.setItem(LOOK_KEY, next); } catch { /* It just starts simple next time. */ }
   };
-  const mapButton = 'min-h-9 rounded-lg bg-[hsl(var(--card))] px-3 text-xs font-semibold shadow';
+  const photoOn = Boolean(linzKey) && look === 'aerial';
+  const note = photoNote || mapNote(shapesQuery, available.has(ALWAYS_ON));
+  const mapButton = 'min-h-9 rounded-lg px-3 text-xs font-semibold shadow';
 
   useEffect(() => {
     const map = mapRef.current;
@@ -262,9 +279,10 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
     <div ref={frameBox} className={frame} style={{ height }} data-testid="farm-map">
       <div ref={box} role="application" aria-label={ariaLabel} style={{ width: '100%', height: '100%' }} />
       <div className="absolute left-2 top-2 flex gap-2">
-        <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen(!panelOpen)} className={mapButton}>Layers</button>
-        {linzKey && <button type="button" onClick={switchLook} className={mapButton}>{look === 'simple' ? 'Aerial' : 'Simple'}</button>}
+        <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen(!panelOpen)} className={`${mapButton} bg-[hsl(var(--card))]`}>Layers</button>
+        <button type="button" aria-pressed={photoOn} onClick={switchLook} className={`${mapButton} ${photoOn ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--card))]'}`}>2024 photo</button>
       </div>
+      {note && !panelOpen && <p role="status" data-testid="map-note" className="pointer-events-none absolute left-2 right-14 top-14 rounded-lg bg-[hsl(var(--card))] p-2 text-xs shadow">{note}</p>}
       {panelOpen && (
         <div className="absolute bottom-2 left-2 top-14 flex items-start">
           <MapLayersPanel available={available} shown={shown} atlasLink={atlasLink} onToggle={(key) => setByHand({ ...byHand, [key]: !shown.has(key) })} />

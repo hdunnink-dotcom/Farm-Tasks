@@ -1,5 +1,5 @@
 import { MAP_LAYERS, type MapLayerKey } from '@workspace/planner-rules';
-import { layerColor } from '@/lib/farm-map-style';
+import { ALWAYS_ON, layerColor } from '@/lib/farm-map-style';
 
 /** Tick boxes for the layers that have shapes, by group. */
 export function MapLayersPanel({ available, shown, onToggle, atlasLink }: {
@@ -18,7 +18,7 @@ export function MapLayersPanel({ available, shown, onToggle, atlasLink }: {
           <legend className="text-xs font-semibold">{group}</legend>
           {layers.filter((layer) => layer.group === group).map((layer) => (
             <label key={layer.key} className="flex min-h-9 items-center gap-2 text-sm">
-              <input type="checkbox" checked={shown.has(layer.key)} onChange={() => onToggle(layer.key)} />
+              <input type="checkbox" checked={shown.has(layer.key)} disabled={layer.key === ALWAYS_ON} onChange={() => onToggle(layer.key)} />
               <span aria-hidden="true" className="size-3 shrink-0 rounded-sm" style={{ background: layerColor(layer.key) }} />
               {layer.label}
             </label>

@@ -6,14 +6,17 @@ export const FARM_BOUNDS: [number, number, number, number] = [172.8935, -41.2195
 
 export const LINZ_ATTRIBUTION = 'Sourced from LINZ. CC BY 4.0';
 
-/** Simple is a flat drawing that needs no photo; Aerial puts the same shapes on the LINZ photo. */
+/** The photo set flown over the farm between December 2024 and March 2025, at 25 cm. */
+export const PHOTO_2024 = 'tasman-2024-2025-0.25m';
+
+/** Simple is a flat drawing that needs no photo; Aerial puts the same shapes on the 2024 LINZ photo. */
 export type MapLook = 'simple' | 'aerial';
 
 export function linzAerialTiles(apiKey: string): string {
-  return `https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/{z}/{x}/{y}.webp?api=${encodeURIComponent(apiKey)}`;
+  return `https://basemaps.linz.govt.nz/v1/tiles/${PHOTO_2024}/WebMercatorQuad/{z}/{x}/{y}.webp?api=${encodeURIComponent(apiKey)}`;
 }
 
-/** The background: flat green, with the LINZ photo ready on top when a key is set. */
+/** The background: flat green, with the 2024 LINZ photo ready on top when a key is set. */
 export function farmMapStyle(apiKey: string | null, look: MapLook = 'simple'): StyleSpecification {
   const style: StyleSpecification = {
     version: 8,
@@ -40,10 +43,10 @@ export const PLANTED = '#2f6b4f';
 export const PLANNED = '#b7791f';
 
 const DRAWINGS: Record<MapLayerKey, Drawing> = {
-  boundary: { kind: 'area', color: '#4a5a4f', fill: 0, width: 2.5 },
-  paddocks: { kind: 'area', color: '#8aa06f', fill: 0.18, width: 1.2, labelFrom: 14.3 },
-  orchards: { kind: 'area', color: '#c05621', fill: 0.2, width: 1.5, dash: [1, 1.5], labelFrom: 15 },
-  gullies: { kind: 'area', color: '#3f8f5f', fill: 0.28, width: 1, labelFrom: 15 },
+  boundary: { kind: 'area', color: '#24332b', fill: 0, width: 3 },
+  paddocks: { kind: 'area', color: '#8aa06f', fill: 0.18, width: 1.2, labelFrom: 13 },
+  orchards: { kind: 'area', color: '#c05621', fill: 0.2, width: 1.5, dash: [1, 1.5], labelFrom: 13.5 },
+  gullies: { kind: 'area', color: '#3f8f5f', fill: 0.28, width: 1, labelFrom: 14 },
   wet: { kind: 'area', color: '#5b9bb5', fill: 0.3, width: 0.5 },
   biogro: { kind: 'area', color: '#b83280', fill: 0.12, width: 2, dash: [3, 2], labelFrom: 15 },
   planting: { kind: 'area', color: ['match', ['get', 'status'], 'Planned', PLANNED, PLANTED], fill: 0.4, width: 1.5, labelFrom: 15 },
@@ -111,5 +114,9 @@ export function labelLayer(key: MapLayerKey): LayerSpecification | null {
     paint: { 'text-color': '#24332b', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 },
   };
 }
+
+/** The farm's own outline is always on, so there is always something to find your way by. */
+export const ALWAYS_ON: MapLayerKey = 'boundary';
+export const BOUNDARY_COLOR: Record<MapLook, string> = { simple: '#24332b', aerial: '#ffe45c' };
 
 export const START_LAYERS: MapLayerKey[] = MAP_LAYERS.filter((layer) => layer.start).map((layer) => layer.key);

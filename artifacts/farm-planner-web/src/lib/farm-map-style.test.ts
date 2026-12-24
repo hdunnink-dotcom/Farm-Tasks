@@ -7,7 +7,7 @@ describe('farmMapStyle', () => {
     const style = farmMapStyle('abc123');
     const aerial = style.sources.aerial;
     expect(aerial).toMatchObject({ type: 'raster', tileSize: 256, attribution: LINZ_ATTRIBUTION });
-    expect((aerial as { tiles: string[] }).tiles[0]).toBe('https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/{z}/{x}/{y}.webp?api=abc123');
+    expect((aerial as { tiles: string[] }).tiles[0]).toBe('https://basemaps.linz.govt.nz/v1/tiles/tasman-2024-2025-0.25m/WebMercatorQuad/{z}/{x}/{y}.webp?api=abc123');
     expect(style.layers.map((layer) => layer.id)).toEqual(['land', 'aerial']);
   });
 
