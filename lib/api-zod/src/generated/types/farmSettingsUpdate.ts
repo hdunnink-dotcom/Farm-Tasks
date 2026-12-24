@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FarmSettingsUpdateDefaultUrgency } from './farmSettingsUpdateDefaultUrgency';
+import type { FarmSettingsUpdateWorkTypes } from './farmSettingsUpdateWorkTypes';
 
 export interface FarmSettingsUpdate {
   /**
@@ -15,6 +16,8 @@ export interface FarmSettingsUpdate {
      * @items.maxLength 60
      */
   groups?: string[];
+  /** Types of work for each main category. */
+  workTypes?: FarmSettingsUpdateWorkTypes;
   /**
      * @maxItems 200
      * @items.minLength 1

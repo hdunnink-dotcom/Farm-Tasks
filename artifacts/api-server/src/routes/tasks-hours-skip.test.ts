@@ -204,7 +204,7 @@ describe("hours on a job", () => {
 
   it("keeps the activity sent with job hours", async () => {
     await request("PUT", "/tasks/a/hours/me", { date: TODAY, hours: 1, activity: "Mowing" });
-    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ taskId: "a", activity: "Mowing" }));
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ taskId: "a", activity: "Mowing", category: "Orchards" }));
   });
 
   it("refuses hours on a job I am not on", async () => {

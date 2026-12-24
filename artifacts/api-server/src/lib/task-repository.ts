@@ -3,12 +3,13 @@ import { randomUUID } from "node:crypto";
 import { db, farmAttachments, farmTaskCompletionEvents, farmTaskMoves, farmTaskMutationReceipts, farmTaskSheetOutbox, farmTaskStorageState, farmTasks } from "@workspace/db";
 import { taskDays } from "@workspace/planner-rules";
 import type { SheetTask, CompletionRecord } from "./farm-sheet";
+import { normalizeConfiguredTaskCategory } from "./task-categories";
 
 type TaskInput = Partial<Omit<SheetTask, "updatedAt">> & Pick<SheetTask, "task">;
 
 export function taskFromRow(row: typeof farmTasks.$inferSelect): SheetTask {
   return {
-    id: row.id, group: row.group, task: row.task, done: row.done, urgency: row.urgency as SheetTask["urgency"],
+    id: row.id, group: normalizeConfiguredTaskCategory(row.group), workType: row.workType ?? "", task: row.task, done: row.done, urgency: row.urgency as SheetTask["urgency"],
     month: row.month, location: row.location, latitude: row.latitude === null ? null : Number(row.latitude),
     longitude: row.longitude === null ? null : Number(row.longitude), locationCapturedAt: row.locationCapturedAt,
     atlasLink: row.atlasLink, notes: row.notes, link: row.link, subtasks: row.subtasks ?? [], attachmentIds: row.attachmentIds ?? [],
@@ -40,7 +41,7 @@ export function taskRowValues(input: TaskInput, id: string, current?: SheetTask)
   const ids = merged.assigneeIds ?? (merged.assigneeId ? [merged.assigneeId] : []);
   const names = merged.assigneeNames ?? (merged.assigneeName ? [merged.assigneeName] : []);
   return {
-    id, group: merged.group ?? "Admin", task: merged.task.trim(), done: merged.done ?? false, urgency: merged.urgency ?? "Medium",
+    id, group: normalizeConfiguredTaskCategory(merged.group), workType: merged.workType ?? "", task: merged.task.trim(), done: merged.done ?? false, urgency: merged.urgency ?? "Medium",
     month: merged.month ?? "", location: merged.location ?? "", latitude: merged.latitude === null || merged.latitude === undefined ? null : String(merged.latitude),
     longitude: merged.longitude === null || merged.longitude === undefined ? null : String(merged.longitude),
     locationCapturedAt: merged.locationCapturedAt ?? "", atlasLink: merged.atlasLink ?? "", notes: merged.notes ?? "", link: merged.link ?? "",

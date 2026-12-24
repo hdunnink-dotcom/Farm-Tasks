@@ -1,3 +1,4 @@
+import { fillWork } from "./work-setup";
 import { GoogleConnectors } from "./google-connectors";
 import { withTaskCreationLock } from "./task-idempotency";
 import { normalizeConfiguredTaskCategory } from "./task-categories";
@@ -92,6 +93,8 @@ export type TaskRecurrence = typeof TASK_RECURRENCES[number];
 export type SheetTask = {
   id: string;
   group: string;
+  /** The type of work within the main category; "" when not known. */
+  workType?: string;
   task: string;
   done: boolean;
   urgency: "Urgent" | "High" | "Medium" | "Low";
@@ -646,7 +649,7 @@ async function ensurePlannerHeader(snapshot: SheetSnapshot): Promise<SheetSnapsh
     return taskToRow(
       existing ?? {
         id: createId(),
-        group: "Admin",
+        group: "Farm management",
         task: "",
         done: false,
         urgency: "Medium",
@@ -1176,7 +1179,14 @@ export async function findSheetTask(id: string, _options?: { verifyWrite?: boole
 export async function createSheetTask(input: Partial<Omit<SheetTask, "updatedAt">> & Pick<SheetTask, "task">) {
   if (legacyBackingForTests) return createSheetTaskSheetBacking(input);
   await ensureAuthorityReady();
-  return createAuthoritativeTask(input);
+  return createAuthoritativeTask(await fillWork(input));
+}
+/** A new category on its own (an older phone, or Claude) needs a type of work from that category. */
+async function retypeWork<T extends Partial<Omit<SheetTask, "id" | "updatedAt">>>(id: string, input: T): Promise<T> {
+  const current = await findAuthoritativeTask(id);
+  if (!current || current.group === normalizeConfiguredTaskCategory(input.group)) return input;
+  const { workType } = await fillWork({ task: input.task ?? current.task, location: input.location ?? current.location, group: input.group });
+  return { ...input, workType };
 }
 export async function updateSheetTask(
   id: string,
@@ -1185,7 +1195,7 @@ export async function updateSheetTask(
 ) {
   if (legacyBackingForTests) return updateSheetTaskSheetBacking(id, input);
   await ensureAuthorityReady();
-  return updateAuthoritativeTask(id, input, receipt);
+  return updateAuthoritativeTask(id, input.group !== undefined && input.workType === undefined ? await retypeWork(id, input) : input, receipt);
 }
 export async function deleteSheetTask(id: string, receipt?: { operationId: string; memberId: string }) {
   if (legacyBackingForTests) return deleteSheetTaskSheetBacking(id);

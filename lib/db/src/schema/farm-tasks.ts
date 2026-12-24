@@ -8,7 +8,10 @@ export type FarmTaskMixItem = { id: string; productId: string; name: string; amo
 
 export const farmTasks = pgTable("farm_tasks", {
   id: text("id").primaryKey(),
-  group: text("group").notNull().default("Admin"),
+  /** The main category, such as Orchards. */
+  group: text("group").notNull().default("Farm management"),
+  /** The type of work within the main category, such as Pruning; "" when not known. */
+  workType: text("work_type").notNull().default(""),
   task: text("task").notNull(),
   done: boolean("done").notNull().default(false),
   urgency: text("urgency").notNull().default("Medium"),

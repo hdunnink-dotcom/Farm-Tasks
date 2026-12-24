@@ -1,4 +1,4 @@
-import { normalizeTaskCategory } from "./task-categories";
+import { normalizeConfiguredTaskCategory } from "./task-categories";
 import type { TaskRecurrence } from "./farm-sheet";
 import { TASK_WEATHER_NEEDS, type TaskWeatherNeed } from "./task-weather";
 import { normalizeMix, type MixLine } from "./spray-records";
@@ -6,6 +6,7 @@ import { normalizeMix, type MixLine } from "./spray-records";
 type LocationTimestampInput = {
   locationCapturedAt?: string | null;
   group?: string;
+  workType?: string;
   calendarStart?: string;
   scheduledDates?: string[];
   recurrence?: TaskRecurrence;
@@ -110,14 +111,14 @@ function aucklandDateKey(value: string): string {
 export function normalizeSheetTaskInput<T extends object>(
   input: T & LocationTimestampInput,
 ): Omit<T, "locationCapturedAt"> & { locationCapturedAt?: string } {
-  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, doBy, estimatedHours, weatherNeed, placeIds, mix, mixId, ...rest } = input;
+  const { locationCapturedAt, calendarStart, scheduledDates, recurrence, repeatWeekly, doBy, estimatedHours, weatherNeed, placeIds, mix, mixId, workType, ...rest } = input;
   const canonicalMix = normalizeMix(mix);
   const canonicalPlaces = normalizePlaceIds(placeIds);
   const canonicalDoBy = normalizeDoBy(doBy);
   const canonicalHours = normalizeEstimatedHours(estimatedHours);
   const canonicalWeather = normalizeWeatherNeed(weatherNeed);
   const normalized = "group" in rest
-    ? { ...rest, group: normalizeTaskCategory(rest.group) }
+    ? { ...rest, group: normalizeConfiguredTaskCategory(rest.group) }
     : rest;
   const withLocation = locationCapturedAt === undefined
     ? normalized
@@ -144,6 +145,7 @@ export function normalizeSheetTaskInput<T extends object>(
     ...(canonicalPlaces === undefined ? {} : { placeIds: canonicalPlaces }),
     ...(canonicalMix === undefined ? {} : { mix: canonicalMix }),
     ...(mixId === undefined ? {} : { mixId: mixId.trim() }),
+    ...(workType === undefined ? {} : { workType: workType.trim() }),
     ...(canonicalSchedule === undefined
       ? (canonicalStart === undefined ? {} : { calendarStart: canonicalStart })
       : {

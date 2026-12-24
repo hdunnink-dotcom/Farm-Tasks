@@ -12,13 +12,13 @@ import { parseIcsCalendar } from "./ics";
 import { CALENDAR_RATE_LIMIT_MESSAGE, requestGoogleCalendar } from "./calendar-request";
 
 const CALENDAR_SOURCES = [
-  { id: "primary", name: "Primary Google Calendar", group: "Admin", kind: "google-primary" },
+  { id: "primary", name: "Primary Google Calendar", group: "Farm management", kind: "google-primary" },
   { id: "76df9141b280b413eca970598ec55d959234748546ff2ae920654df77c436a63@group.calendar.google.com", name: "Orchard Managment", group: "Orchards", kind: "google" },
-  { id: "a2a1ce4d44d42bcc4fbc5c395a384fc19b4a8fe732a614be566ae1ac1a2fe4d1@group.calendar.google.com", name: "Pasture Management", group: "Planting", kind: "google" },
+  { id: "a2a1ce4d44d42bcc4fbc5c395a384fc19b4a8fe732a614be566ae1ac1a2fe4d1@group.calendar.google.com", name: "Pasture Management", group: "Property & Grounds", kind: "google" },
   { id: "info@yurtsforyou.co.nz", name: "Yurtsforyou", group: "Yurts", kind: "google" },
-  { id: "14cab9ceb3faee5cd6cdceb5f21937ead7cbd7917bf057227a38021c48c96ca6@group.calendar.google.com", name: "Wwoofers", group: "Admin", kind: "google" },
-  { id: "8d2776819bf8484b952aced80d790607121ab0ea4c4dd17adaea5068c95549fd@group.calendar.google.com", name: "Mahakaruna Classroom bookings", group: "Admin", kind: "google" },
-  { id: "https://calendar.google.com/calendar/ical/harnold%40hirshberginstitute.com/public/basic.ics", name: "Hirshberg Institute", group: "Admin", kind: "ics" },
+  { id: "14cab9ceb3faee5cd6cdceb5f21937ead7cbd7917bf057227a38021c48c96ca6@group.calendar.google.com", name: "Wwoofers", group: "Others", kind: "google" },
+  { id: "8d2776819bf8484b952aced80d790607121ab0ea4c4dd17adaea5068c95549fd@group.calendar.google.com", name: "Mahakaruna Classroom bookings", group: "Farm management", kind: "google" },
+  { id: "https://calendar.google.com/calendar/ical/harnold%40hirshberginstitute.com/public/basic.ics", name: "Hirshberg Institute", group: "Farm management", kind: "ics" },
 ] as const;
 const REGULAR_SYNC_INTERVAL_MS = 30 * 60 * 1000;
 const FAILED_SYNC_RETRY_MS = 2 * 60 * 1000;

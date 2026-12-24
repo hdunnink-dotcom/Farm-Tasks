@@ -36,7 +36,7 @@ describe("daily plan fallback", () => {
     const items = groups.flatMap((group) => group.items);
     expect(items.map((item) => item.taskId)).toEqual(["overdue-id", "today-id", "month-id"]);
     expect(items.map((item) => item.reason)).toEqual(["overdue", "today", "current_month"]);
-    expect(groups.find((group) => group.name === "Repair")?.items[0]?.taskId).toBe("month-id");
+    expect(groups.find((group) => group.name === "Property & Grounds")?.items[0]?.taskId).toBe("month-id");
   });
 
   it("is deterministic when urgency and dates match", async () => {

@@ -15,4 +15,9 @@ export interface HoursInput {
   note?: string;
   /** @maxLength 60 */
   activity?: string;
+  /**
+     * A new main category, for Harnold correcting hours not on a job. Job hours follow the job.
+     * @maxLength 60
+     */
+  category?: string;
 }

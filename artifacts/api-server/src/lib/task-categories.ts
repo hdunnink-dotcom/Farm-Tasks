@@ -1,57 +1,21 @@
-export const CANONICAL_TASK_CATEGORIES = [
-  "Orchards",
-  "Planting",
-  "Gullies",
-  "Repair",
-  "Trapping",
-  "Admin",
-  "Yurts",
-  "Meat",
-  "Pommeu",
-] as const;
+import { currentCategory, DEFAULT_CATEGORY, isKnownCategory, MAIN_CATEGORIES } from "@workspace/planner-rules";
 
 export type TaskCategory = string;
 
-const aliases = new Map<string, TaskCategory>([
-  ["orchard", "Orchards"],
-  ["orchards", "Orchards"],
-  ["orchard management", "Orchards"],
-  ["plant", "Planting"],
-  ["planting", "Planting"],
-  ["pasture management", "Planting"],
-  ["gully", "Gullies"],
-  ["gullies", "Gullies"],
-  ["maintenance", "Repair"],
-  ["property maintenance", "Repair"],
-  ["repairs", "Repair"],
-  ["repair", "Repair"],
-  ["trap", "Trapping"],
-  ["pest control", "Trapping"],
-  ["trapping", "Trapping"],
-  ["administration", "Admin"],
-  ["compliance", "Admin"],
-  ["classroom bookings", "Admin"],
-  ["wwoofers", "Admin"],
-  ["farm work", "Admin"],
-  ["admin", "Admin"],
-  ["yurt", "Yurts"],
-  ["yurts", "Yurts"],
-  ["meat", "Meat"],
-  ["pommeau", "Pommeu"],
-  ["pommeu", "Pommeu"],
-]);
+/** The standard main categories, as a list zod can use. */
+export const CANONICAL_TASK_CATEGORIES = MAIN_CATEGORIES as unknown as readonly [string, ...string[]];
 
+/** The main category for a name or an old name; null for anything else. */
 export function canonicalTaskCategory(value: unknown): TaskCategory | null {
-  if (typeof value !== "string") return null;
-  const key = value.trim().toLowerCase().replace(/\s+/g, " ");
-  return aliases.get(key) ?? null;
+  return typeof value === "string" && isKnownCategory(value) ? currentCategory(value) : null;
 }
 
-/** Canonical aliases are normalized while configured or legacy custom groups are preserved. */
+/** For the assistant, which only uses the standard categories. */
 export function normalizeTaskCategory(value: unknown): TaskCategory {
-  return canonicalTaskCategory(value) ?? "Admin";
+  return canonicalTaskCategory(value) ?? DEFAULT_CATEGORY;
 }
 
+/** For jobs: old names are changed and a category added in Settings is kept. */
 export function normalizeConfiguredTaskCategory(value: unknown): TaskCategory {
-  return canonicalTaskCategory(value) ?? (typeof value === "string" && value.trim() ? value.trim() : "Admin");
+  return (typeof value === "string" && currentCategory(value)) || DEFAULT_CATEGORY;
 }

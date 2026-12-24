@@ -156,6 +156,8 @@ export interface MixItem {
 export interface FarmTask {
   id: string;
   group: TaskCategory;
+  /** The type of work within the main category, such as Pruning. Empty when not known. */
+  workType?: string;
   task: string;
   done: boolean;
   urgency: FarmTaskUrgency;
@@ -238,6 +240,11 @@ export const TaskInputUrgency = {
 
 export interface TaskInput {
   group?: TaskCategory;
+  /**
+     * The type of work. On a new job, leave it out to have it filled in from the job's words.
+     * @maxLength 60
+     */
+  workType?: string;
   task: string;
   done?: boolean;
   urgency?: TaskInputUrgency;
@@ -379,6 +386,11 @@ export interface TaskReview {
   reviewNote?: string;
 }
 
+/**
+ * Types of work for each main category.
+ */
+export type FarmSettingsWorkTypes = {[key: string]: string[]};
+
 export type FarmSettingsDefaultUrgency = typeof FarmSettingsDefaultUrgency[keyof typeof FarmSettingsDefaultUrgency];
 
 
@@ -397,6 +409,8 @@ export interface FarmSettings {
      * @items.maxLength 60
      */
   groups: string[];
+  /** Types of work for each main category. */
+  workTypes: FarmSettingsWorkTypes;
   /**
      * @items.minLength 1
      * @items.maxLength 100
@@ -407,6 +421,11 @@ export interface FarmSettings {
   defaultLocation: string;
   updatedAt: string;
 }
+
+/**
+ * Types of work for each main category.
+ */
+export type FarmSettingsUpdateWorkTypes = {[key: string]: string[]};
 
 export type FarmSettingsUpdateDefaultUrgency = typeof FarmSettingsUpdateDefaultUrgency[keyof typeof FarmSettingsUpdateDefaultUrgency];
 
@@ -426,6 +445,8 @@ export interface FarmSettingsUpdate {
      * @items.maxLength 60
      */
   groups?: string[];
+  /** Types of work for each main category. */
+  workTypes?: FarmSettingsUpdateWorkTypes;
   /**
      * @maxItems 200
      * @items.minLength 1
@@ -440,6 +461,14 @@ export interface FarmSettingsUpdate {
   defaultUrgency?: FarmSettingsUpdateDefaultUrgency;
   /** @maxLength 100 */
   defaultLocation?: string;
+}
+
+export type WorkTypesWorkTypes = {[key: string]: string[]};
+
+export interface WorkTypes {
+  categories: string[];
+  workTypes: WorkTypesWorkTypes;
+  defaultCategory: string;
 }
 
 export type SprayProductUnit = typeof SprayProductUnit[keyof typeof SprayProductUnit];
@@ -871,11 +900,11 @@ export interface HoursEntry {
   savedOn: string;
   changed: boolean;
   changedByName: string;
-  /** The job's work type (task group), or the saved work type for hours not on a job. Blank when unknown. */
+  /** The job's main category, or the saved one for hours not on a job or a job that is gone. Blank when unknown. */
   category: string;
   /** The job's block. Blank for hours not on a job or a job that is gone. */
   location: string;
-  /** What kind of work, such as Mowing or General admin. Blank when not given. */
+  /** The type of work: what was given with the hours, else the job's. Blank when not known. */
   activity: string;
 }
 
@@ -941,6 +970,11 @@ export interface HoursInput {
   note?: string;
   /** @maxLength 60 */
   activity?: string;
+  /**
+     * A new main category, for Harnold correcting hours not on a job. Job hours follow the job.
+     * @maxLength 60
+     */
+  category?: string;
 }
 
 export interface SkippedTaskList {

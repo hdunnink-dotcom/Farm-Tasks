@@ -24,7 +24,8 @@ import router from "./farm-settings";
 
 const settings = {
   id: 1,
-  groups: ["Orchards", "Gullies"],
+  groups: ["Orchards", "Repair"],
+  workTypes: { Orchards: ["Pruning"], Repair: [] },
   locations: ["North block", "South block"],
   defaultGroup: "Orchards",
   defaultUrgency: "Medium" as const,

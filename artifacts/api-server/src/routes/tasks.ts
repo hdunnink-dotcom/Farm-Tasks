@@ -1061,7 +1061,7 @@ router.put("/tasks/:taskId/hours/me", async (req, res): Promise<void> => {
     if (!onJob) { res.status(403).json({ error: "You can only record hours on your own jobs." }); return; }
     const saved = await recordHours({
       memberId: member.clerkId, memberName: member.displayName, taskId: task.id, taskTitle: task.task,
-      date: body.data.date, minutes: checked.minutes, note: body.data.note?.trim() ?? "", activity: body.data.activity?.trim(),
+      date: body.data.date, minutes: checked.minutes, note: body.data.note?.trim() ?? "", activity: body.data.activity?.trim(), category: task.group,
       byId: member.clerkId, byName: member.displayName,
     });
     res.json(workedHoursReply(saved, member.clerkId, member.displayName, body.data.date));

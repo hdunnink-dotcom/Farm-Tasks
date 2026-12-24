@@ -18,10 +18,10 @@ export interface HoursEntry {
   savedOn: string;
   changed: boolean;
   changedByName: string;
-  /** The job's work type (task group), or the saved work type for hours not on a job. Blank when unknown. */
+  /** The job's main category, or the saved one for hours not on a job or a job that is gone. Blank when unknown. */
   category: string;
   /** The job's block. Blank for hours not on a job or a job that is gone. */
   location: string;
-  /** What kind of work, such as Mowing or General admin. Blank when not given. */
+  /** The type of work: what was given with the hours, else the job's. Blank when not known. */
   activity: string;
 }

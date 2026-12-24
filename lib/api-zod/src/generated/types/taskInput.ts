@@ -14,6 +14,11 @@ import type { TaskWeatherNeed } from './taskWeatherNeed';
 
 export interface TaskInput {
   group?: TaskCategory;
+  /**
+     * The type of work. On a new job, leave it out to have it filled in from the job's words.
+     * @maxLength 60
+     */
+  workType?: string;
   task: string;
   done?: boolean;
   urgency?: TaskInputUrgency;

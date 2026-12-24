@@ -1,0 +1,51 @@
+# Remaining steps (agreed 24 Dec)
+
+Built on `claude/admiring-pasteur-n2vo2t`, one step at a time. Nothing goes to main until Harnold says so. No pay rates, emails, payroll codes or sheet ids in this repo.
+
+## Order
+
+1. Main category, location and type of work
+2. End of day check and the 6 pm reminder
+3. Month approval and sending
+4. Leave and the Smartly file
+5. Run alongside Jibble for January and February, Jibble off before 1 March
+6. Farm map: Atlas shapes, Simple and Aerial look, layers, per job layers, small map on the job card
+7. Crew notes on jobs
+8. The bot fills in the whole job
+9. Smart monthly report
+10. Farm knowledge: routines, event prep, tick lists
+
+## Step 1: main category, location, type of work
+
+- Every job and every hour has a main category, a location (the places list) and a type of work.
+- Main categories: Farm management, Gullies & Natives, Orchards, Property & Grounds, Firewood, Projects, Others. Yurts stays outside the farm budget.
+- Old names change once: Admin to Farm management; Gullies, Planting and Trapping to Gullies & Natives; Repair to Property & Grounds; Meat and Pommeau to Projects. An old name sent by a phone that was offline is changed as it arrives.
+- Each main category has its own type of work list. Harnold edits both in Settings.
+- Dam build is under Projects as "Wetland and water security". "Stock and pasture" is added under Property & Grounds, because moving sheep had no place.
+- Existing jobs get a type of work from their words. No clear match stays blank.
+- New jobs: category and type are suggested while typing. A choice made by hand is never overwritten. Jobs from quick add, the bot and the connector are filled in by the server.
+- Hours follow the job's category and type until the month is approved. Then they are fixed. The category is also stored with the hours, for a job that is deleted later.
+
+## Step 2: end of day check
+
+- "My day" shows today's hours: every job and other hours, with the total. Each line can be changed, and hours can be added.
+- "Submit my hours" records the day as checked. A work day with no hours can be submitted as "I didn't work today".
+- Changing hours after submitting is allowed. The screen then offers "Submit again".
+- At 6 pm Auckland time on a person's work day, anyone who hasn't submitted gets one email with a link. Odd jobs people only get it on a day they have a job. Nothing is sent on days off.
+- The reminder runs on the 30 minute tick, so it goes out between 6 and 6.30 pm.
+- The email needs the Gmail send permission. Until Harnold reconnects Google, the app shows the reminder on screen only.
+- No start and finish clock.
+
+## Step 3: month approval and sending
+
+- Month check: missing work days, days not submitted, days over 10 h, edits after the day, hours without a category or type of work, and hours that look filed under the wrong category.
+- Approve month fixes the hours and writes them to the budget sheet in the Jibble layout (Date, Name, Project, Activity, Hours, Notes). Project is the main category, Activity the type of work, Notes the location and job name. Yurts hours are left out.
+- Own labour hours and cost for each budget project go on the projects tab.
+- Rates and email addresses are read from the budget sheet when sending, never stored.
+- Otto's and Eli's invoices are matched with their recorded hours.
+- Preview, then Send: a timesheet PDF to each person, the summary PDF to Gary and Carlene.
+
+## Step 4: leave and Smartly
+
+- Leave days for employees: annual, sick, public holiday, alternative day.
+- The Smartly file has the same layout as now. Codes are kept in the app's settings, not in the repo. Alex hasn't been asked yet; nothing is sent to Smartly without Harnold.

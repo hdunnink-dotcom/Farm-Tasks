@@ -42,6 +42,7 @@ export const ListFarmTasksResponse = zod.object({
   "tasks": zod.array(zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -135,6 +136,8 @@ export const ListFarmTasksResponse = zod.object({
 /**
  * @summary Create a farm task
  */
+export const createFarmTaskBodyWorkTypeMax = 60;
+
 
 export const createFarmTaskBodyAssigneeIdsMax = 100;
 
@@ -158,6 +161,7 @@ export const createFarmTaskBodyMixIdMax = 80;
 
 export const CreateFarmTaskBody = zod.object({
   "group": zod.string().optional(),
+  "workType": zod.string().max(createFarmTaskBodyWorkTypeMax).optional().describe('The type of work. On a new job, leave it out to have it filled in from the job\'s words.'),
   "task": zod.string(),
   "done": zod.boolean().optional(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']).optional(),
@@ -215,6 +219,7 @@ export const createFarmTaskResponseMixItemAmountMax = 100000;
 export const CreateFarmTaskResponse = zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -379,6 +384,8 @@ export const UpdateFarmTaskParams = zod.object({
   "taskId": zod.coerce.string()
 })
 
+export const updateFarmTaskBodyOneWorkTypeMax = 60;
+
 
 export const updateFarmTaskBodyOneAssigneeIdsMax = 100;
 
@@ -406,6 +413,7 @@ export const updateFarmTaskBodyTwoPartlyDoneNoteMax = 500;
 
 export const UpdateFarmTaskBody = zod.object({
   "group": zod.string().optional(),
+  "workType": zod.string().max(updateFarmTaskBodyOneWorkTypeMax).optional().describe('The type of work. On a new job, leave it out to have it filled in from the job\'s words.'),
   "task": zod.string(),
   "done": zod.boolean().optional(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']).optional(),
@@ -474,6 +482,7 @@ export const updateFarmTaskResponseMixItemAmountMax = 100000;
 export const UpdateFarmTaskResponse = zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -610,6 +619,7 @@ export const ListPendingFarmTasksResponse = zod.object({
   "tasks": zod.array(zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -720,6 +730,7 @@ export const ListSkippedFarmTasksResponse = zod.object({
   "tasks": zod.array(zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -833,6 +844,7 @@ export const markSkipCheckedResponseMixItemAmountMax = 100000;
 export const MarkSkipCheckedResponse = zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -931,13 +943,16 @@ export const setMyTaskHoursBodyNoteMax = 1000;
 
 export const setMyTaskHoursBodyActivityMax = 60;
 
+export const setMyTaskHoursBodyCategoryMax = 60;
+
 
 
 export const SetMyTaskHoursBody = zod.object({
   "date": zod.string().describe('Auckland date the work was done.'),
   "hours": zod.number().describe('0.25 to 16 in quarter steps. 0 removes the entry.'),
   "note": zod.string().max(setMyTaskHoursBodyNoteMax).optional(),
-  "activity": zod.string().max(setMyTaskHoursBodyActivityMax).optional()
+  "activity": zod.string().max(setMyTaskHoursBodyActivityMax).optional(),
+  "category": zod.string().max(setMyTaskHoursBodyCategoryMax).optional().describe('A new main category, for Harnold correcting hours not on a job. Job hours follow the job.')
 })
 
 export const SetMyTaskHoursResponse = zod.object({
@@ -974,9 +989,9 @@ export const ListHoursResponse = zod.object({
   "savedOn": zod.string(),
   "changed": zod.boolean(),
   "changedByName": zod.string(),
-  "category": zod.string().describe('The job\'s work type (task group), or the saved work type for hours not on a job. Blank when unknown.'),
+  "category": zod.string().describe('The job\'s main category, or the saved one for hours not on a job or a job that is gone. Blank when unknown.'),
   "location": zod.string().describe('The job\'s block. Blank for hours not on a job or a job that is gone.'),
-  "activity": zod.string().describe('What kind of work, such as Mowing or General admin. Blank when not given.')
+  "activity": zod.string().describe('The type of work: what was given with the hours, else the job\'s. Blank when not known.')
 })),
   "history": zod.array(zod.object({
   "id": zod.string(),
@@ -1028,9 +1043,9 @@ export const SetMyOtherHoursResponse = zod.object({
   "savedOn": zod.string(),
   "changed": zod.boolean(),
   "changedByName": zod.string(),
-  "category": zod.string().describe('The job\'s work type (task group), or the saved work type for hours not on a job. Blank when unknown.'),
+  "category": zod.string().describe('The job\'s main category, or the saved one for hours not on a job or a job that is gone. Blank when unknown.'),
   "location": zod.string().describe('The job\'s block. Blank for hours not on a job or a job that is gone.'),
-  "activity": zod.string().describe('What kind of work, such as Mowing or General admin. Blank when not given.')
+  "activity": zod.string().describe('The type of work: what was given with the hours, else the job\'s. Blank when not known.')
 })
 
 
@@ -1046,13 +1061,16 @@ export const setMemberTaskHoursBodyNoteMax = 1000;
 
 export const setMemberTaskHoursBodyActivityMax = 60;
 
+export const setMemberTaskHoursBodyCategoryMax = 60;
+
 
 
 export const SetMemberTaskHoursBody = zod.object({
   "date": zod.string().describe('Auckland date the work was done.'),
   "hours": zod.number().describe('0.25 to 16 in quarter steps. 0 removes the entry.'),
   "note": zod.string().max(setMemberTaskHoursBodyNoteMax).optional(),
-  "activity": zod.string().max(setMemberTaskHoursBodyActivityMax).optional()
+  "activity": zod.string().max(setMemberTaskHoursBodyActivityMax).optional(),
+  "category": zod.string().max(setMemberTaskHoursBodyCategoryMax).optional().describe('A new main category, for Harnold correcting hours not on a job. Job hours follow the job.')
 })
 
 export const SetMemberTaskHoursResponse = zod.object({
@@ -1159,6 +1177,7 @@ export const undoTaskMoveResponseMixItemAmountMax = 100000;
 export const UndoTaskMoveResponse = zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -1358,6 +1377,7 @@ export const ListSprayPlanResponse = zod.object({
   "tasks": zod.array(zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -2543,6 +2563,7 @@ export const approveFarmTaskResponseMixItemAmountMax = 100000;
 export const ApproveFarmTaskResponse = zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -2662,6 +2683,7 @@ export const rejectFarmTaskResponseMixItemAmountMax = 100000;
 export const RejectFarmTaskResponse = zod.object({
   "id": zod.string(),
   "group": zod.string(),
+  "workType": zod.string().optional().describe('The type of work within the main category, such as Pruning. Empty when not known.'),
   "task": zod.string(),
   "done": zod.boolean(),
   "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -2750,10 +2772,24 @@ export const RejectFarmTaskResponse = zod.object({
 
 
 /**
+ * @summary Main categories and their types of work, for every member
+ */
+export const GetWorkTypesResponse = zod.object({
+  "categories": zod.array(zod.string()),
+  "workTypes": zod.record(zod.string(), zod.array(zod.string())),
+  "defaultCategory": zod.string()
+})
+
+
+/**
  * @summary Get shared farm task options
  */
 export const getFarmSettingsResponseGroupsItemMax = 60;
 
+
+export const getFarmSettingsResponseWorkTypesItemMax = 60;
+
+export const getFarmSettingsResponseWorkTypesMaxOne = 60;
 
 export const getFarmSettingsResponseLocationsItemMax = 100;
 
@@ -2762,6 +2798,7 @@ export const getFarmSettingsResponseLocationsItemMax = 100;
 export const GetFarmSettingsResponse = zod.object({
   "id": zod.number(),
   "groups": zod.array(zod.string().min(1).max(getFarmSettingsResponseGroupsItemMax)).min(1),
+  "workTypes": zod.record(zod.string(), zod.array(zod.string().min(1).max(getFarmSettingsResponseWorkTypesItemMax)).max(getFarmSettingsResponseWorkTypesMaxOne)).describe('Types of work for each main category.'),
   "locations": zod.array(zod.string().min(1).max(getFarmSettingsResponseLocationsItemMax)),
   "defaultGroup": zod.string(),
   "defaultUrgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
@@ -2777,6 +2814,10 @@ export const updateFarmSettingsBodyGroupsItemMax = 60;
 
 export const updateFarmSettingsBodyGroupsMax = 50;
 
+export const updateFarmSettingsBodyWorkTypesItemMax = 60;
+
+export const updateFarmSettingsBodyWorkTypesMaxOne = 60;
+
 export const updateFarmSettingsBodyLocationsItemMax = 100;
 
 export const updateFarmSettingsBodyLocationsMax = 200;
@@ -2789,6 +2830,7 @@ export const updateFarmSettingsBodyDefaultLocationMax = 100;
 
 export const UpdateFarmSettingsBody = zod.object({
   "groups": zod.array(zod.string().min(1).max(updateFarmSettingsBodyGroupsItemMax)).min(1).max(updateFarmSettingsBodyGroupsMax).optional(),
+  "workTypes": zod.record(zod.string(), zod.array(zod.string().min(1).max(updateFarmSettingsBodyWorkTypesItemMax)).max(updateFarmSettingsBodyWorkTypesMaxOne)).optional().describe('Types of work for each main category.'),
   "locations": zod.array(zod.string().min(1).max(updateFarmSettingsBodyLocationsItemMax)).max(updateFarmSettingsBodyLocationsMax).optional(),
   "defaultGroup": zod.string().min(1).max(updateFarmSettingsBodyDefaultGroupMax).optional(),
   "defaultUrgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']).optional(),
@@ -2798,6 +2840,10 @@ export const UpdateFarmSettingsBody = zod.object({
 export const updateFarmSettingsResponseGroupsItemMax = 60;
 
 
+export const updateFarmSettingsResponseWorkTypesItemMax = 60;
+
+export const updateFarmSettingsResponseWorkTypesMaxOne = 60;
+
 export const updateFarmSettingsResponseLocationsItemMax = 100;
 
 
@@ -2805,6 +2851,7 @@ export const updateFarmSettingsResponseLocationsItemMax = 100;
 export const UpdateFarmSettingsResponse = zod.object({
   "id": zod.number(),
   "groups": zod.array(zod.string().min(1).max(updateFarmSettingsResponseGroupsItemMax)).min(1),
+  "workTypes": zod.record(zod.string(), zod.array(zod.string().min(1).max(updateFarmSettingsResponseWorkTypesItemMax)).max(updateFarmSettingsResponseWorkTypesMaxOne)).describe('Types of work for each main category.'),
   "locations": zod.array(zod.string().min(1).max(updateFarmSettingsResponseLocationsItemMax)),
   "defaultGroup": zod.string(),
   "defaultUrgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),

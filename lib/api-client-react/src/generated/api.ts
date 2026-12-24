@@ -92,6 +92,7 @@ import type {
   TaskReview,
   TaskSummary,
   TaskUpdate,
+  WorkTypes,
   WorkedHours
 } from './api.schemas';
 
@@ -3613,6 +3614,83 @@ export const useRejectFarmTask = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getRejectFarmTaskMutationOptions(options));
     }
+
+export const getGetWorkTypesUrl = () => {
+
+
+
+
+  return `/api/work-types`
+}
+
+/**
+ * @summary Main categories and their types of work, for every member
+ */
+export const getWorkTypes = async ( options?: Parameters<typeof customFetch>[1]): Promise<WorkTypes> => {
+
+  return customFetch<WorkTypes>(getGetWorkTypesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkTypesQueryKey = () => {
+    return [
+    `/api/work-types`
+    ] as const;
+    }
+
+
+export const getGetWorkTypesQueryOptions = <TData = Awaited<ReturnType<typeof getWorkTypes>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkTypes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkTypesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkTypes>>> = ({ signal }) => getWorkTypes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkTypes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWorkTypesQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkTypes>>>
+export type GetWorkTypesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Main categories and their types of work, for every member
+ */
+
+export function useGetWorkTypes<TData = Awaited<ReturnType<typeof getWorkTypes>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkTypes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWorkTypesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetFarmSettingsUrl = () => {
 

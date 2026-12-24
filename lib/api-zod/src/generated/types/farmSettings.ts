@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FarmSettingsDefaultUrgency } from './farmSettingsDefaultUrgency';
+import type { FarmSettingsWorkTypes } from './farmSettingsWorkTypes';
 
 export interface FarmSettings {
   id: number;
@@ -15,6 +16,8 @@ export interface FarmSettings {
      * @items.maxLength 60
      */
   groups: string[];
+  /** Types of work for each main category. */
+  workTypes: FarmSettingsWorkTypes;
   /**
      * @items.minLength 1
      * @items.maxLength 100

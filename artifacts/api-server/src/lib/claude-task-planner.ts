@@ -18,6 +18,7 @@ import { anthropic, claudeModel } from "@workspace/integrations-anthropic-ai";
 import { createSheetTask, findSheetTask, listSheetTasks } from "./farm-sheet";
 import { logger } from "./logger";
 import { CANONICAL_TASK_CATEGORIES, canonicalTaskCategory, normalizeTaskCategory } from "./task-categories";
+import { DEFAULT_CATEGORY } from "@workspace/planner-rules";
 import { queueDailyPlanRefresh } from "./daily-plan";
 import { parseIcsCalendar } from "./ics";
 import { requestGoogleCalendar } from "./calendar-request";
@@ -572,7 +573,7 @@ async function approveStoredTask(task: AssistantProposalTask, actorId: string, i
 function sameTemplate(rule: AssistantApprovalRule, task: AssistantProposalTask): boolean {
   const template = rule.taskTemplate;
   return template.title.trim().toLowerCase() === task.title.trim().toLowerCase()
-    && template.groupName.trim().toLowerCase() === task.groupName.trim().toLowerCase()
+    && normalizeTaskCategory(template.groupName) === normalizeTaskCategory(task.groupName)
     && template.urgency === task.urgency
     && template.dueDate === task.dueDate
     && template.notes.trim() === task.notes.trim();
@@ -640,7 +641,7 @@ export async function scanTaskSources(actorId = "scheduler") {
         const [task] = await db.insert(assistantProposalTasks).values({
           proposalId: proposal.id, title: suggestion.title, rationale: suggestion.rationale, dueDate: suggestion.dueDate,
           urgency: suggestion.urgency,
-          groupName: suggestion.groupName ?? "Admin",
+          groupName: suggestion.groupName ?? DEFAULT_CATEGORY,
           proposedCategory: suggestion.groupName ? null : suggestion.proposedCategory,
           notes: suggestion.notes,
           sourceLink: source.sourceUrl, sourceType: source.sourceType, sourceId: source.sourceId,
@@ -819,7 +820,7 @@ Categories are exactly ${CANONICAL_TASK_CATEGORIES.join(", ")}. Choose one whene
     rationale: draft.rationale,
     dueDate: draft.dueDate,
     urgency: draft.urgency,
-    groupName: draft.groupName ?? "Admin",
+    groupName: draft.groupName ?? DEFAULT_CATEGORY,
     proposedCategory: draft.groupName ? null : draft.proposedCategory,
     notes: `${draft.notes}\n\n${provenanceNotes}`.trim(),
     sourceLink: "",

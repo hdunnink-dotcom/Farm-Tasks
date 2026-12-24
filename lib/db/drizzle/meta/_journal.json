@@ -85,6 +85,13 @@
       "when": 1797525451805,
       "tag": "0011_partly_done",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798078072525,
+      "tag": "0012_work_types",
+      "breakpoints": true
     }
   ]
 }

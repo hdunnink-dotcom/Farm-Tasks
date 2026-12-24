@@ -4,6 +4,7 @@ import { CALENDAR_LINK_ON } from "@workspace/planner-rules";
 import { startOrchardCalendarSchedule } from "./lib/orchard-calendar";
 import { startClaudeTaskPlannerSchedule } from "./lib/claude-task-planner";
 import { startDailyPlanSchedule } from "./lib/daily-plan";
+import { sortOldWork } from "./lib/work-setup";
 import { startTaskOutboxProcessor } from "./lib/task-outbox";
 
 const rawPort = process.env["PORT"];
@@ -30,6 +31,12 @@ async function runMigrations(): Promise<void> {
 }
 
 await runMigrations();
+
+/** The planner still works on the old names, so a failure here only waits for the next start. */
+await sortOldWork().then(
+  (result) => { if (result) logger.info(result, "Jobs and hours sorted into the new categories"); },
+  (err) => logger.error({ err }, "Could not sort jobs into the new categories"),
+);
 
 app.listen(port, (err) => {
   if (err) {

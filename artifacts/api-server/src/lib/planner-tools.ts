@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { currentCategory, MAIN_CATEGORIES } from "@workspace/planner-rules";
 import { db, farmMembers } from "@workspace/db";
 import { INTERNAL_AUTH_HEADER, internalMemberToken } from "./internal-auth";
 
@@ -18,7 +19,8 @@ const URGENCY = ["Urgent", "High", "Medium", "Low"];
 
 const taskFields = {
   task: { type: "string", description: "Short task title" },
-  group: { type: "string", description: "Category, e.g. Orchards, Planting, Gullies, Repair, Trapping, Admin, Yurts, Meat" },
+  group: { type: "string", description: `Main category: ${MAIN_CATEGORIES.join(", ")}. Leave out on a new task to have it picked from the title.` },
+  workType: { type: "string", description: "Type of work within the category, e.g. Pruning, Hand release, Fence repair. Leave out on a new task to have it picked from the title." },
   urgency: { type: "string", enum: URGENCY },
   notes: { type: "string", description: "Instructions, rates, safety notes" },
   location: { type: "string", description: "Block or paddock" },
@@ -173,7 +175,7 @@ function scheduleFields(args: Json): Json | { error: string } {
 
 async function taskBody(args: Json, existingSteps?: Array<{ id: string; title: string; done: boolean }>): Promise<Json | { error: string }> {
   const body: Json = {};
-  for (const field of ["task", "group", "urgency", "notes", "location", "recurrence", "done", "doBy", "estimatedHours", "fixedDate", "weatherNeed"]) {
+  for (const field of ["task", "group", "workType", "urgency", "notes", "location", "recurrence", "done", "doBy", "estimatedHours", "fixedDate", "weatherNeed"]) {
     if (args[field] !== undefined) body[field] = args[field];
   }
   if (body.recurrence !== undefined) body.repeatWeekly = body.recurrence === "weekly";
@@ -202,6 +204,7 @@ function summarise(task: any, full = false): Json {
     id: task.id,
     task: task.task,
     group: task.group,
+    ...(task.workType ? { workType: task.workType } : {}),
     urgency: task.urgency,
     done: task.done,
     dates,
@@ -243,7 +246,7 @@ export async function callPlannerTool(clerkId: string, name: string, rawArgs: un
       if (args.unscheduledOnly) tasks = tasks.filter((task) => !datesOf(task).length);
       if (typeof args.from === "string") tasks = tasks.filter((task) => datesOf(task).some((date) => date >= (args.from as string)));
       if (typeof args.to === "string") tasks = tasks.filter((task) => datesOf(task).some((date) => date <= (args.to as string) && (typeof args.from !== "string" || date >= (args.from as string))));
-      if (typeof args.group === "string") tasks = tasks.filter((task) => String(task.group).toLowerCase() === (args.group as string).toLowerCase());
+      if (typeof args.group === "string") tasks = tasks.filter((task) => String(task.group).toLowerCase() === currentCategory(args.group as string).toLowerCase());
       if (typeof args.search === "string") {
         const needle = (args.search as string).toLowerCase();
         tasks = tasks.filter((task) => `${task.task} ${task.notes}`.toLowerCase().includes(needle));

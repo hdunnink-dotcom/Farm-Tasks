@@ -22,6 +22,8 @@ import type { WorkedHours } from './workedHours';
 export interface FarmTask {
   id: string;
   group: TaskCategory;
+  /** The type of work within the main category, such as Pruning. Empty when not known. */
+  workType?: string;
   task: string;
   done: boolean;
   urgency: FarmTaskUrgency;
