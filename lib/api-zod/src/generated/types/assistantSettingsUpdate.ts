@@ -14,4 +14,9 @@ export interface AssistantSettingsUpdate {
      */
   lookaheadDays?: number;
   playbook?: string;
+  /**
+     * Google calendar ID or link. Empty turns it off.
+     * @maxLength 500
+     */
+  eventCalendar?: string;
 }

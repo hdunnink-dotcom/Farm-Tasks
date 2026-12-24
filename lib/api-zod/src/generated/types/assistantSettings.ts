@@ -15,6 +15,7 @@ export interface AssistantSettings {
      */
   lookaheadDays: number;
   playbook: string;
+  eventCalendarId: string;
   lastScanAt: Date | null;
   lastError: string;
   sourceScope: AssistantSettingsSourceScope;

@@ -120,6 +120,13 @@
       "when": 1798080604132,
       "tag": "0016_crew_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798081800366,
+      "tag": "0017_event_calendar",
+      "breakpoints": true
     }
   ]
 }

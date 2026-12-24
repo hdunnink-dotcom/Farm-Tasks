@@ -42,6 +42,7 @@ import type {
   DayOrderInput,
   DayOrderResult,
   FarmAttachment,
+  FarmEventInput,
   FarmMapLayers,
   FarmSettings,
   FarmSettingsUpdate,
@@ -82,6 +83,7 @@ import type {
   PlaceImportResult,
   PlaceInput,
   PlaceUpdate,
+  PrepareFarmEvent200,
   SavedMixApplied,
   SavedMixInput,
   SavedMixList,
@@ -6162,6 +6164,77 @@ export const useScanAssistantSources = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getScanAssistantSourcesMutationOptions(options));
+    }
+
+export const getPrepareFarmEventUrl = () => {
+
+
+
+
+  return `/api/assistant/events`
+}
+
+/**
+ * @summary Suggest the jobs to do before a visit or event
+ */
+export const prepareFarmEvent = async (farmEventInput: FarmEventInput, options?: Parameters<typeof customFetch>[1]): Promise<PrepareFarmEvent200> => {
+
+  return customFetch<PrepareFarmEvent200>(getPrepareFarmEventUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(farmEventInput)
+  }
+);}
+
+
+
+
+
+export const getPrepareFarmEventMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareFarmEvent>>, TError,{data: BodyType<FarmEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareFarmEvent>>, TError,{data: BodyType<FarmEventInput>}, TContext> => {
+
+const mutationKey = ['prepareFarmEvent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareFarmEvent>>, {data: BodyType<FarmEventInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  prepareFarmEvent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareFarmEventMutationResult = NonNullable<Awaited<ReturnType<typeof prepareFarmEvent>>>
+    export type PrepareFarmEventMutationBody = BodyType<FarmEventInput>
+    export type PrepareFarmEventMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Suggest the jobs to do before a visit or event
+ */
+export const usePrepareFarmEvent = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareFarmEvent>>, TError,{data: BodyType<FarmEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof prepareFarmEvent>>,
+        TError,
+        {data: BodyType<FarmEventInput>},
+        TContext
+      > => {
+      return useMutation(getPrepareFarmEventMutationOptions(options));
     }
 
 export const getApproveAssistantProposalUrl = (proposalId: number,) => {

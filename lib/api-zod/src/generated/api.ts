@@ -3700,6 +3700,27 @@ export const ScanAssistantSourcesResponse = zod.object({
 
 
 /**
+ * @summary Suggest the jobs to do before a visit or event
+ */
+export const prepareFarmEventBodyTitleMax = 160;
+
+export const prepareFarmEventBodyDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const prepareFarmEventBodyNotesMax = 2000;
+
+
+
+export const PrepareFarmEventBody = zod.object({
+  "title": zod.string().min(1).max(prepareFarmEventBodyTitleMax),
+  "date": zod.string().regex(prepareFarmEventBodyDateRegExp),
+  "notes": zod.string().max(prepareFarmEventBodyNotesMax).optional()
+})
+
+export const PrepareFarmEventResponse = zod.object({
+  "jobs": zod.number()
+})
+
+
+/**
  * @summary Approve all tasks in a Claude proposal
  */
 export const ApproveAssistantProposalParams = zod.object({
@@ -3999,6 +4020,7 @@ export const GetAssistantSettingsResponse = zod.object({
   "enabled": zod.boolean(),
   "lookaheadDays": zod.number().min(1).max(getAssistantSettingsResponseLookaheadDaysMax),
   "playbook": zod.string(),
+  "eventCalendarId": zod.string(),
   "lastScanAt": zod.coerce.date().nullable(),
   "lastError": zod.string(),
   "sourceScope": zod.object({
@@ -4017,12 +4039,15 @@ export const GetAssistantSettingsResponse = zod.object({
  */
 export const updateAssistantSettingsBodyLookaheadDaysMax = 180;
 
+export const updateAssistantSettingsBodyEventCalendarMax = 500;
+
 
 
 export const UpdateAssistantSettingsBody = zod.object({
   "enabled": zod.boolean().optional(),
   "lookaheadDays": zod.number().min(1).max(updateAssistantSettingsBodyLookaheadDaysMax).optional(),
-  "playbook": zod.string().optional()
+  "playbook": zod.string().optional(),
+  "eventCalendar": zod.string().max(updateAssistantSettingsBodyEventCalendarMax).optional().describe('Google calendar ID or link. Empty turns it off.')
 })
 
 export const updateAssistantSettingsResponseLookaheadDaysMax = 180;
@@ -4033,6 +4058,7 @@ export const UpdateAssistantSettingsResponse = zod.object({
   "enabled": zod.boolean(),
   "lookaheadDays": zod.number().min(1).max(updateAssistantSettingsResponseLookaheadDaysMax),
   "playbook": zod.string(),
+  "eventCalendarId": zod.string(),
   "lastScanAt": zod.coerce.date().nullable(),
   "lastError": zod.string(),
   "sourceScope": zod.object({

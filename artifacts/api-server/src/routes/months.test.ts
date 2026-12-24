@@ -5,12 +5,13 @@ const state = vi.hoisted(() => ({
   requireMember: vi.fn(), members: vi.fn(),
   months: { approveMonth: vi.fn(), getMonth: vi.fn(), getPaySettings: vi.fn(), listLeave: vi.fn(), monthEntries: vi.fn(), reopenMonth: vi.fn(), setLeave: vi.fn(), updatePaySettings: vi.fn() },
   pay: { monthFile: vi.fn(), monthPay: vi.fn(), sendMonth: vi.fn(), writeMonthToSheet: vi.fn() },
-  days: vi.fn(), review: vi.fn(),
+  days: vi.fn(), review: vi.fn(), routines: vi.fn(),
 }));
 vi.mock("@workspace/db", async (importOriginal) => ({ ...(await importOriginal<typeof import("@workspace/db")>()), db: { select: () => ({ from: () => ({ where: state.members }) }) } }));
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role !== "worker", isHarnold: (member: { role: string }) => member.role === "master" }));
 vi.mock("../lib/months", () => state.months);
 vi.mock("../lib/work-days", () => ({ listSubmittedDays: state.days }));
+vi.mock("../lib/routines", () => ({ updateRoutinesTab: state.routines }));
 vi.mock("../lib/month-review", () => ({ monthReview: state.review }));
 vi.mock("../lib/month-pay", () => ({ ...state.pay, MonthProblem: class MonthProblem extends Error {} }));
 
@@ -62,6 +63,15 @@ it.each(["worker", "manager"])("keeps pay, and leave of others, from a %s", asyn
 });
 
 describe("a month", () => {
+  it("stays approved when the Routines tab can't be filled", async () => {
+    state.pay.writeMonthToSheet.mockResolvedValue([]);
+    state.routines.mockRejectedValue(new Error("The Master sheet answered 500."));
+    const { status, body } = await request("POST", "/hours/months/2026-11/approve");
+    expect(status).toBe(200);
+    expect(body.messages.join()).toContain("Routines tab in the Master sheet could not be filled");
+    expect(state.months.approveMonth).toHaveBeenCalled();
+  });
+
   it("is written up", async () => {
     const review = { lines: ["14 h in November 2026."], money: [], summary: ["Quiet."], suggestions: [], problem: "" };
     state.review.mockResolvedValue(review);

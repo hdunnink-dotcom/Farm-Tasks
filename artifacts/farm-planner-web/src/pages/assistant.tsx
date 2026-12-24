@@ -1,3 +1,4 @@
+import { EventPrepForm } from '@/components/event-prep-form';
 import { currentCategory, MAIN_CATEGORIES } from '@workspace/planner-rules';
 import { useState } from 'react';
 import { Bot, CalendarDays, Check, Clipboard, ExternalLink, Mail, Pause, Play, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
@@ -70,7 +71,7 @@ export default function AssistantPage() {
   const approveTask = useApproveAssistantProposalTask({ mutation: { onSuccess: () => { setMessage('Task added to the Google Sheet.'); refreshDailyPlan.mutate(); void refresh(); }, onError: (error) => setMessage(mutationError(error, 'That task could not be approved.')) } });
   const rejectTask = useRejectAssistantProposalTask({ mutation: { onSuccess: () => { setMessage('Suggestion dismissed.'); void refresh(); } } });
   const updateRule = useUpdateAssistantApprovalRule({ mutation: { onSuccess: () => { setMessage('Repeat approval rule updated.'); void refresh(); } } });
-  const updateSettings = useUpdateAssistantSettings({ mutation: { onSuccess: () => { setMessage('Assistant settings saved.'); void refresh(); } } });
+  const updateSettings = useUpdateAssistantSettings({ mutation: { onSuccess: () => { setMessage('Assistant settings saved.'); void refresh(); }, onError: (error) => setMessage(mutationError(error, 'Could not save the settings.')) } });
   const createRequest = useCreateAssistantTaskRequest({ mutation: { onSuccess: (result) => { setMessage(result.duplicate ? 'This request was already submitted.' : 'Your draft was sent to a manager for review.'); setRequest(''); setProjectContext(''); setWhatNeedsDoing(''); setForWhom(''); setDueDateTime(''); setLocation(''); setDuration(''); setRecurrence('none'); setNotes(''); setPhotoDataUrl(''); void refresh(); }, onError: () => setMessage('Claude could not draft that task right now. Check the required fields and try again.') } });
   const showConnectorDetails = () => {
     const origin = window.location.origin;
@@ -124,7 +125,8 @@ export default function AssistantPage() {
   const saveSettings = () => {
     const playbook = (document.getElementById('assistant-playbook') as HTMLTextAreaElement | null)?.value;
     const lookaheadDays = Number((document.getElementById('assistant-lookahead') as HTMLSelectElement | null)?.value ?? settings.data?.lookaheadDays ?? 45);
-    updateSettings.mutate({ data: { enabled: settings.data?.enabled, lookaheadDays, playbook } });
+    const eventCalendar = (document.getElementById('assistant-events') as HTMLInputElement | null)?.value;
+    updateSettings.mutate({ data: { enabled: settings.data?.enabled, lookaheadDays, playbook, eventCalendar } });
   };
 
   const isWorker = member.data?.role === 'worker';
@@ -164,6 +166,7 @@ export default function AssistantPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(310px,.65fr)]">
         <main className="space-y-5">
+          <EventPrepForm onReady={(text) => { setMessage(text); void refresh(); }} />
           <div className="flex items-end justify-between gap-4"><div><p className="font-mono text-[10px] uppercase tracking-[.14em] text-[hsl(var(--primary))]">Approval required</p><h2 className="mt-1 font-serif text-3xl">Suggested preparation</h2></div><span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[.1em]">{proposals.data?.flatMap((proposal) => proposal.tasks).filter((task) => task.status === 'pending').length ?? 0} pending</span></div>
           {proposals.isLoading && <div className="rounded-2xl border border-[hsl(var(--border))] p-6 text-sm text-[hsl(var(--muted-foreground))]">Loading the approval inbox…</div>}
           {!proposals.isLoading && !proposals.data?.length && <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--card))] p-8 text-center"><Bot className="mx-auto text-[hsl(var(--primary))]" size={28} /><h3 className="mt-4 font-serif text-2xl">No suggestions waiting</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[hsl(var(--muted-foreground))]">Run a scan when you want Claude to look for useful preparation work in your connected sources.</p></div>}
@@ -181,6 +184,7 @@ export default function AssistantPage() {
              {settings.data?.sourceScope && <div className="mt-5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted)/.3)] p-3 text-[11px] leading-5"><p className="font-mono text-[9px] uppercase tracking-[.12em] text-[hsl(var(--muted-foreground))]">Connected sources · read only</p><p className="mt-2"><span className="font-semibold">Mailbox:</span> {settings.data.sourceScope.mailbox}</p><p><span className="font-semibold">Forwarded through:</span> {settings.data.sourceScope.forwardedSenders.join(' · ')}</p><p className="mt-2 font-semibold">Shared calendars</p><ul className="list-disc pl-4">{settings.data.sourceScope.calendars.map((calendar) => <li key={calendar.id}>{calendar.name}</li>)}</ul></div>}
              <label className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-[hsl(var(--border))] p-3 text-xs font-semibold"><span>Enable source scanning</span><button type="button" role="switch" aria-checked={settings.data?.enabled ?? false} onClick={() => updateSettings.mutate({ data: { enabled: !settings.data?.enabled } })} className={`relative h-7 w-12 rounded-full ${settings.data?.enabled ? 'bg-[hsl(var(--primary))]' : 'bg-[hsl(var(--muted))]'}`}><span className={`absolute top-1 size-5 rounded-full bg-white transition-transform ${settings.data?.enabled ? 'translate-x-6' : 'translate-x-1'}`} /></button></label>
             <label className="mt-4 block text-xs font-semibold">Calendar look-ahead<select id="assistant-lookahead" defaultValue={settings.data?.lookaheadDays ?? 45} className="field-input mt-2 w-full"><option value="14">14 days</option><option value="30">30 days</option><option value="45">45 days</option><option value="90">90 days</option></select></label>
+            <label className="mt-4 block text-xs font-semibold">Farm events calendar<input id="assistant-events" key={settings.data?.eventCalendarId ?? ''} defaultValue={settings.data?.eventCalendarId ?? ''} placeholder="Paste its link or calendar ID" className="field-input mt-2 w-full" /><span className="mt-1 block font-normal leading-5 text-[hsl(var(--muted-foreground))]">Each visit or event on it gets a list of jobs to do beforehand. Share the calendar with {settings.data?.sourceScope?.mailbox ?? 'the farm account'} first.</span></label>
             <label className="mt-4 block text-xs font-semibold">Editable farm / BioGro playbook<textarea id="assistant-playbook" defaultValue={settings.data?.playbook ?? ''} rows={9} className="field-input mt-2 w-full resize-y text-xs leading-5" /></label>
             <button type="button" onClick={saveSettings} disabled={updateSettings.isPending} className="mt-4 w-full rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] disabled:opacity-50">Save guardrails</button><p className="mt-3 text-[11px] leading-5 text-[hsl(var(--muted-foreground))]">This playbook is your own working guidance. Claude is told not to invent official requirements.</p>
           </section>

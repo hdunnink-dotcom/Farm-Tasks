@@ -291,6 +291,7 @@ One "Where" section, the same on quick add and the full form. It combines PR #8 
 
 - A Routines tab in the Master sheet, updated monthly from the Work log and actual hours.
 - Event prep generated from the Farm events calendar, starting with Gary's arrival about 2 Jan.
+- Built: the app fills the Routines tab each time a month is approved. Prep lists come from a calendar or a typed event, and wait for approval.
 - Later: weekly and monthly lists that crew tick off.
 
 ## Asked on 17 Dec, to plan next
@@ -329,7 +330,7 @@ Each step goes on the branch `claude/admiring-pasteur-n2vo2t`. Nothing goes live
 - Alex's OK for the Smartly file. The employee codes and department map are in the budget sheet's Smartly script.
 - Decided: reports show hours and money.
 - Decided: report groups (above). Harnold to check the table.
-- The Farm events calendar ID.
+- The Farm events calendar: paste its link on the assistant page. Until then, type the visit or event in there.
 - How notifications should arrive: by email or on the phone.
 - Merge PR #9 before the build, and what to do with PR #8.
 - Employee costs: hourly rate only, or with on-costs (holiday pay, KiwiSaver, ACC)?

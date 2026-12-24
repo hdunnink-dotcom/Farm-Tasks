@@ -1732,6 +1732,18 @@ export interface AssistantRuleUpdate {
   expiresAt?: string | null;
 }
 
+export interface FarmEventInput {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  title: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  /** @maxLength 2000 */
+  notes?: string;
+}
+
 export type AssistantSettingsSourceScopeCalendarsItem = {
   id: string;
   name: string;
@@ -1751,6 +1763,7 @@ export interface AssistantSettings {
      */
   lookaheadDays: number;
   playbook: string;
+  eventCalendarId: string;
   lastScanAt: string | null;
   lastError: string;
   sourceScope: AssistantSettingsSourceScope;
@@ -1764,6 +1777,11 @@ export interface AssistantSettingsUpdate {
      */
   lookaheadDays?: number;
   playbook?: string;
+  /**
+     * Google calendar ID or link. Empty turns it off.
+     * @maxLength 500
+     */
+  eventCalendar?: string;
 }
 
 export type AssistantTaskRequestInputPriority = typeof AssistantTaskRequestInputPriority[keyof typeof AssistantTaskRequestInputPriority];
@@ -1938,4 +1956,8 @@ export const ListAssistantProposalsStatus = {
   approved: 'approved',
   rejected: 'rejected',
 } as const;
+
+export type PrepareFarmEvent200 = {
+  jobs: number;
+};
 

@@ -97,6 +97,8 @@ export const assistantSettings = pgTable("assistant_settings", {
   enabled: boolean("enabled").notNull().default(true),
   lookaheadDays: integer("lookahead_days").notNull().default(45),
   playbook: text("playbook").notNull().default(""),
+  /** Google calendar with visits and events the farm gets ready for. */
+  eventCalendarId: text("event_calendar_id").notNull().default(""),
   lastScanAt: timestamp("last_scan_at", { withTimezone: true }),
   lastError: text("last_error").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

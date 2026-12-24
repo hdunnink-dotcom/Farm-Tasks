@@ -16,6 +16,7 @@ import {
 } from "@workspace/db";
 import { anthropic, claudeModel } from "@workspace/integrations-anthropic-ai";
 import { createSheetTask, findSheetTask, listSheetTasks } from "./farm-sheet";
+import { calendarIdFrom, prepareCalendarEvents, prepareTypedEvent } from "./event-prep";
 import { logger } from "./logger";
 import { CANONICAL_TASK_CATEGORIES, canonicalTaskCategory, normalizeTaskCategory } from "./task-categories";
 import { DEFAULT_CATEGORY } from "@workspace/planner-rules";
@@ -545,6 +546,8 @@ async function approveStoredTask(task: AssistantProposalTask, actorId: string, i
       group: category,
       urgency: input.urgency ?? task.urgency as "Urgent" | "High" | "Medium" | "Low",
       month: (selectedDueDate ?? "").slice(0, 7),
+      // Without this the day is lost: the job waits to be planned, with its last day on it.
+      doBy: selectedDueDate ?? "",
       notes: input.notes?.trim() || notes,
       link: task.sourceLink,
       source: "Manual",
@@ -601,6 +604,11 @@ export async function scanTaskSources(actorId = "scheduler") {
   const settled = await Promise.allSettled([readGmailSources(), readCalendarSources(settings.lookaheadDays)]);
   const sources = dedupeSources(settled.flatMap((result) => result.status === "fulfilled" ? result.value : []));
   const errors = settled.filter((result) => result.status === "rejected").map((result) => result.reason instanceof Error ? result.reason.message : "Source scan failed.");
+  const prep = settings.eventCalendarId
+    ? await prepareCalendarEvents(settings.eventCalendarId, settings.lookaheadDays, settings.playbook || DEFAULT_PLAYBOOK)
+      .catch((error: unknown) => ({ scanned: 0, created: 0, pending: 0, error: error instanceof Error ? error.message : "The farm events calendar could not be read." }))
+    : { scanned: 0, created: 0, pending: 0, error: "" };
+  if (prep.error) errors.push(prep.error);
   try {
     // Sources Claude has already seen (same content fingerprint) cannot produce
     // new proposals (proposals are de-duplicated by that fingerprint), so only
@@ -664,7 +672,7 @@ export async function scanTaskSources(actorId = "scheduler") {
       await updateProposalStatus(proposal.id);
     }
     await db.update(assistantSettings).set({ lastScanAt: new Date(), lastError: errors.join(" ") }).where(eq(assistantSettings.id, settings.id));
-    return { scanned: sources.length, created, autoApproved, pending, skipped: Math.max(0, sources.length - created), ...(errors.length ? { error: errors.join(" ") } : {}) };
+    return { scanned: sources.length + prep.scanned, created: created + prep.created, autoApproved, pending: pending + prep.pending, skipped: Math.max(0, sources.length + prep.scanned - created - prep.created), ...(errors.length ? { error: errors.join(" ") } : {}) };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Assistant scan failed.";
     await db.update(assistantSettings).set({ lastScanAt: new Date(), lastError: message }).where(eq(assistantSettings.id, settings.id));
@@ -856,6 +864,7 @@ export async function getTaskPlannerSettings() {
     enabled: settings.enabled,
     lookaheadDays: settings.lookaheadDays,
     playbook: settings.playbook || DEFAULT_PLAYBOOK,
+    eventCalendarId: settings.eventCalendarId,
     lastScanAt: settings.lastScanAt,
     lastError: settings.lastError,
     sourceScope: {
@@ -867,14 +876,25 @@ export async function getTaskPlannerSettings() {
   };
 }
 
-export async function updateTaskPlannerSettings(input: { enabled?: boolean; lookaheadDays?: number; playbook?: string }) {
+/** A prep list for an event typed in by hand, ready to approve. */
+export async function prepareEvent(input: { title: string; date: string; notes: string }): Promise<{ jobs: number }> {
   const settings = await ensureSettings();
-  const [updated] = await db.update(assistantSettings).set(input).where(eq(assistantSettings.id, settings.id)).returning();
+  return { jobs: await prepareTypedEvent(input, settings.playbook || DEFAULT_PLAYBOOK) };
+}
+
+/** Null when the events calendar isn't an id or a calendar link. */
+export async function updateTaskPlannerSettings(input: { enabled?: boolean; lookaheadDays?: number; playbook?: string; eventCalendar?: string }) {
+  const { eventCalendar, ...rest } = input;
+  const eventCalendarId = eventCalendar === undefined ? undefined : calendarIdFrom(eventCalendar);
+  if (eventCalendarId === null) return null;
+  const settings = await ensureSettings();
+  const [updated] = await db.update(assistantSettings).set({ ...rest, ...(eventCalendarId === undefined ? {} : { eventCalendarId }) }).where(eq(assistantSettings.id, settings.id)).returning();
   if (!updated) throw new Error("Could not update settings.");
   return {
     enabled: updated.enabled,
     lookaheadDays: updated.lookaheadDays,
     playbook: updated.playbook || DEFAULT_PLAYBOOK,
+    eventCalendarId: updated.eventCalendarId,
     lastScanAt: updated.lastScanAt,
     lastError: updated.lastError,
     sourceScope: {

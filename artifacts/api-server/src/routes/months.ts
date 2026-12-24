@@ -14,6 +14,7 @@ import { MonthApprovedError } from "../lib/month-lock";
 import { MonthProblem, monthFile, monthPay, sendMonth, writeMonthToSheet } from "../lib/month-pay";
 import { monthReview } from "../lib/month-review";
 import { approveMonth, getMonth, getPaySettings, listLeave, monthEntries, reopenMonth, setLeave, updatePaySettings } from "../lib/months";
+import { updateRoutinesTab } from "../lib/routines";
 import { listSubmittedDays } from "../lib/work-days";
 import { MAX_HOURS_A_DAY } from "../lib/work-entries";
 
@@ -107,6 +108,12 @@ router.post("/hours/months/:month/approve", async (req, res): Promise<void> => {
         req.log.error({ err: error, month }, "Could not write the approved month to the sheet");
         messages = ["The month is approved, but its hours could not be written to the budget sheet. Try Write to the sheet again."];
       }
+    }
+    try {
+      await updateRoutinesTab(aucklandDate(new Date()));
+    } catch (error) {
+      req.log.error({ err: error, month }, "Could not fill the Routines tab");
+      messages.push(error instanceof Error && error.message.includes("Routines tab") ? error.message : "The Routines tab in the Master sheet could not be filled in this time.");
     }
     res.json(ApproveMonthResponse.parse({ messages }));
   } catch (error) {

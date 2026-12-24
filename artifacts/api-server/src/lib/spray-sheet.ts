@@ -12,7 +12,8 @@ const COPPER_FIRST_ROW = 11;
 
 const range = (text: string) => encodeURIComponent(text);
 
-async function sheets(path: string, options?: { method?: string; body?: unknown }): Promise<unknown> {
+/** One call to the Master sheet. */
+export async function masterSheet(path: string, options?: { method?: string; body?: unknown }): Promise<unknown> {
   const response = await new GoogleConnectors().proxy("google-sheet", `/v4/spreadsheets/${MASTER_SHEET_ID}${path}`, {
     method: options?.method ?? "GET",
     headers: options?.body ? { "content-type": "application/json" } : undefined,
@@ -24,19 +25,19 @@ async function sheets(path: string, options?: { method?: string; body?: unknown 
 
 /** Product rows of the input register, from row 5. */
 export async function readRegister(): Promise<string[][]> {
-  const body = await sheets(`/values/${range(`'${REGISTER}'!A5:K400`)}`) as { values?: string[][] };
+  const body = await masterSheet(`/values/${range(`'${REGISTER}'!A5:K400`)}`) as { values?: string[][] };
   return body.values ?? [];
 }
 
 /** Inputs tab rows from row 5: Product, Supplier, What it is, BioGro ref, Rate in use. */
 export async function readInputs(): Promise<string[][]> {
-  const body = await sheets(`/values/${range(`'${INPUTS}'!A5:E80`)}`) as { values?: string[][] };
+  const body = await masterSheet(`/values/${range(`'${INPUTS}'!A5:E80`)}`) as { values?: string[][] };
   return body.values ?? [];
 }
 
 export async function appendDiaryRows(rows: string[][]): Promise<void> {
   if (!rows.length) return;
-  await sheets(`/values/${range(`'${DIARY}'!A4:R4`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
+  await masterSheet(`/values/${range(`'${DIARY}'!A4:R4`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
     method: "POST", body: { values: rows },
   });
 }
@@ -56,10 +57,10 @@ let copperQueue: Promise<unknown> = Promise.resolve();
 
 async function writeCopperRowsNow(rows: string[][]): Promise<void> {
   if (!rows.length) return;
-  const body = await sheets(`/values/${range(`'${COPPER}'!A${COPPER_FIRST_ROW}:A1000`)}`) as { values?: string[][] };
+  const body = await masterSheet(`/values/${range(`'${COPPER}'!A${COPPER_FIRST_ROW}:A1000`)}`) as { values?: string[][] };
   const start = COPPER_FIRST_ROW + firstEmptyRun(body.values ?? [], rows.length);
   const end = start + rows.length - 1;
-  await sheets("/values:batchUpdate", {
+  await masterSheet("/values:batchUpdate", {
     method: "POST",
     body: {
       valueInputOption: "USER_ENTERED",
@@ -83,10 +84,10 @@ export function writeOnHand(items: Array<{ name: string; unit: "L" | "kg"; onHan
 }
 
 async function writeOnHandNow(items: Array<{ name: string; unit: "L" | "kg"; onHand: number | null }>): Promise<void> {
-  const body = await sheets(`/values/${range(`'${INPUTS}'!A5:I80`)}`) as { values?: string[][] };
+  const body = await masterSheet(`/values/${range(`'${INPUTS}'!A5:I80`)}`) as { values?: string[][] };
   const rows = body.values ?? [];
   const values = [[ON_HAND_HEADER], ...onHandColumn(rows, items)];
-  await sheets("/values:batchUpdate", {
+  await masterSheet("/values:batchUpdate", {
     method: "POST",
     body: { valueInputOption: "RAW", data: [{ range: `'${INPUTS}'!I4:I${4 + rows.length}`, values }] },
   });

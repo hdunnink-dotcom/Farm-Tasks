@@ -14,6 +14,8 @@ import {
   ListAssistantApprovalRulesResponse,
   ListAssistantProposalsQueryParams,
   ListAssistantProposalsResponse,
+  PrepareFarmEventBody,
+  PrepareFarmEventResponse,
   RejectAssistantProposalParams,
   RejectAssistantProposalResponse,
   RejectAssistantProposalTaskParams,
@@ -27,6 +29,7 @@ import {
 } from "@workspace/api-zod";
 import { db, farmMembers } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { aucklandDate } from "@workspace/planner-rules";
 import { authDisabled, currentMember, isMaster, requireMember } from "../lib/farm-access";
 import {
   approveProposal,
@@ -34,6 +37,7 @@ import {
   getTaskPlannerSettings,
   listApprovalRules,
   listTaskProposals,
+  prepareEvent,
   rejectProposal,
   rejectProposalTask,
   scanTaskSources,
@@ -120,6 +124,21 @@ router.post("/assistant/scan", async (req, res): Promise<void> => {
   }
 });
 
+router.post("/assistant/events", async (req, res): Promise<void> => {
+  if (!await owner(req, res)) return;
+  const body = PrepareFarmEventBody.safeParse(req.body);
+  const title = body.success ? body.data.title.trim() : "";
+  if (!body.success || !title) { res.status(400).json({ error: "Give the event a name and a day." }); return; }
+  const { date, notes = "" } = body.data;
+  if (!new Date(`${date}T00:00:00Z`).toJSON()?.startsWith(date) || date < aucklandDate(new Date())) { res.status(400).json({ error: "Choose a day from today on." }); return; }
+  try {
+    res.json(PrepareFarmEventResponse.parse(await prepareEvent({ title, date, notes: notes.trim() })));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not write a prep list");
+    res.status(502).json({ error: "Could not write the list just now. Try again." });
+  }
+});
+
 router.post("/assistant/proposals/:proposalId/approve", async (req, res): Promise<void> => {
   const member = await owner(req, res);
   if (!member) return;
@@ -193,7 +212,9 @@ router.patch("/assistant/settings", async (req, res): Promise<void> => {
   if (!await owner(req, res)) return;
   const body = UpdateAssistantSettingsBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
-  res.json(UpdateAssistantSettingsResponse.parse(await updateTaskPlannerSettings(body.data)));
+  const saved = await updateTaskPlannerSettings(body.data);
+  if (!saved) { res.status(400).json({ error: "That isn't a Google calendar link or ID." }); return; }
+  res.json(UpdateAssistantSettingsResponse.parse(saved));
 });
 
 router.post("/assistant/task-request", async (req, res): Promise<void> => {

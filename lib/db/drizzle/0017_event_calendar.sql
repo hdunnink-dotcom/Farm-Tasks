@@ -1,0 +1,1 @@
+ALTER TABLE "assistant_settings" ADD COLUMN "event_calendar_id" text DEFAULT '' NOT NULL;
