@@ -74,6 +74,7 @@ export default function TasksPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [initialDraft, setInitialDraft] = useState<TaskInput | undefined>();
+  const [draftChecks, setDraftChecks] = useState<string[]>([]);
   const [editingTask, setEditingTask] = useState<FarmTask | undefined>();
   const [detailTask, setDetailTask] = useState<FarmTask | undefined>();
   const [feedback, setFeedback] = useState('');
@@ -215,6 +216,7 @@ export default function TasksPage() {
       const names = params.getAll('assigneeName').filter(Boolean);
       setHandoffError('');
       setEditingTask(undefined);
+      setDraftChecks([]);
       setInitialDraft({
         task: title,
         calendarStart: params.get('date') ?? '',
@@ -343,7 +345,8 @@ export default function TasksPage() {
        setFeedback(offline.online ? 'New task added.' : 'New task added offline. Pending sync.');
     }
   };
-  const continueQuickCreate = (draft: TaskInput) => {
+  const continueQuickCreate = (draft: TaskInput, checks: string[] = []) => {
+    setDraftChecks(checks);
     setQuickCreateOpen(false);
     setEditingTask(undefined);
     setInitialDraft(draft);
@@ -476,7 +479,7 @@ export default function TasksPage() {
         {tasks.length > 0 && <div className="mt-7 flex items-center justify-between border-t border-[hsl(var(--border))] pt-4 text-[11px] text-[hsl(var(--muted-foreground))]"><span data-testid="text-task-count">{filteredTasks.length} of {tasks.length} tasks shown</span><span className="inline-flex items-center gap-1.5"><Check size={13} /> changes sync to source</span></div>}
       </div>
       <CompactTaskCreate open={Boolean(accountScope && quickCreateOpen)} onOpenChange={setQuickCreateOpen} workers={workers} places={places} onSave={async (draft) => { await offline.saveTask(undefined, draft); setFeedback('New task added.'); }} onContinue={continueQuickCreate} />
-      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} initialDraft={initialDraft} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); setInitialDraft(undefined); }} onSave={save} workers={workers} canAssign={member?.role === 'master'} places={places} sprayProducts={sprayProducts} savedMixes={savedMixes} />
+      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} initialDraft={initialDraft} checks={draftChecks} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); setInitialDraft(undefined); }} onSave={save} workers={workers} canAssign={member?.role === 'master'} places={places} sprayProducts={sprayProducts} savedMixes={savedMixes} />
       <TaskDetailsDialog task={accountScope && detailTask ? offline.tasks.find((task) => task.id === detailTask.id) ?? detailTask : undefined}
         noteScope={accountScope} places={places} onClose={() => setDetailTask(undefined)} />
       {finish.sheets}

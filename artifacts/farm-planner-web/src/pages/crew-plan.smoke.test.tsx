@@ -353,8 +353,8 @@ describe('authenticated /crew-plan browser smoke path', () => {
     ));
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Task' }));
-    const quickAdd = screen.getByRole('dialog', { name: 'Quick add task' });
-    fireEvent.change(within(quickAdd).getByLabelText('Task title'), { target: { value: 'Inspect new saplings' } });
+    const quickAdd = screen.getByRole('dialog', { name: 'Add a job' });
+    fireEvent.change(within(quickAdd).getByLabelText('What needs doing?'), { target: { value: 'Inspect new saplings' } });
     fireEvent.click(within(quickAdd).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(state.saveTask).toHaveBeenCalledWith(
       undefined,

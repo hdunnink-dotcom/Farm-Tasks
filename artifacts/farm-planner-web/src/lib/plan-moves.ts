@@ -1,9 +1,6 @@
-import { taskDays } from '@workspace/planner-rules';
+import { RAIN_DAY_MM, taskDays } from '@workspace/planner-rules';
 import type { FarmTask, TaskInput } from '@workspace/api-client-react';
 import { addDays, weekStartOf } from './plan-layout';
-
-/** Rain at or above this many millimetres in a day counts as a wet day. */
-export const RAIN_DAY_MM = 2;
 
 /** The job's days after moving it off `fromDate` (null when it had no day) onto `toDate`. */
 export function movedDates(task: { scheduledDates?: string[]; calendarStart: string }, fromDate: string | null, toDate: string): string[] {

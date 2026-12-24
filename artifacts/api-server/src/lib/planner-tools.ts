@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { currentCategory, MAIN_CATEGORIES } from "@workspace/planner-rules";
 import { db, farmMembers } from "@workspace/db";
 import { INTERNAL_AUTH_HEADER, internalMemberToken } from "./internal-auth";
+import { listPlaces } from "./places";
 
 /**
  * Full planner tools for the Claude connector. Every change goes through the
@@ -23,7 +24,8 @@ const taskFields = {
   workType: { type: "string", description: "Type of work within the category, e.g. Pruning, Hand release, Fence repair. Leave out on a new task to have it picked from the title." },
   urgency: { type: "string", enum: URGENCY },
   notes: { type: "string", description: "Instructions, rates, safety notes" },
-  location: { type: "string", description: "Block or paddock" },
+  location: { type: "string", description: "Where, in words. Leave out when places are given." },
+  places: { type: "array", items: { type: "string" }, description: "The farm's own places, by name or id from farm_list_places. They show the job's area on the map and fill in the location. Empty array removes them." },
   dates: { type: "array", items: DATE, description: "Day(s) to do it. One date, or several linked days for multi-day work. Empty array unschedules." },
   time: { type: "string", pattern: "^\\d{2}:\\d{2}$", description: "Optional start time HH:MM (Auckland) on the first date" },
   assignees: { type: "array", items: { type: "string" }, description: "Team member names (or ids from farm_list_team). Empty array unassigns." },
@@ -40,6 +42,11 @@ export const plannerTools = [
     name: "farm_list_team",
     description: "List farm team members who can be assigned tasks (name, id, role, status).",
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "farm_list_places",
+    description: "List the farm's own places (orchard blocks, gullies, paddocks, plantings, buildings, water) with their ids, to set where a job is.",
+    inputSchema: { type: "object", properties: { search: { type: "string", description: "Part of a name or folder" } } },
   },
   {
     name: "farm_list_tasks",
@@ -59,7 +66,7 @@ export const plannerTools = [
   },
   {
     name: "farm_get_task",
-    description: "Get one task with full notes and steps.",
+    description: "Get one task with full notes, steps, places and the notes the crew left on it.",
     inputSchema: { type: "object", properties: { taskId: { type: "string" } }, required: ["taskId"] },
   },
   {
@@ -162,6 +169,30 @@ function resolveAssignees(requested: string[], members: Member[]): { ids: string
   return { ids: [...new Set(ids)] };
 }
 
+type PlaceRow = { id: string; name: string; group: string; subgroup: string; latitude: number | null; longitude: number | null; hidden: boolean };
+
+/** Turns place names or ids into the job's places, its location text and its pin. */
+export function placeFields(requested: string[], places: PlaceRow[]): Json | { error: string } {
+  const plain = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
+  const picked: PlaceRow[] = [];
+  for (const raw of requested) {
+    const shown = places.filter((place) => !place.hidden);
+    const matches = shown.filter((place) => place.id === raw.trim() || plain(place.name) === plain(raw));
+    if (matches.length !== 1) {
+      const near = (matches.length ? matches : shown.filter((place) => plain(place.name).includes(plain(raw)))).slice(0, 8)
+        .map((place) => `${place.name} (${[place.group, place.subgroup].filter(Boolean).join(" ")}, ${place.id})`).join("; ");
+      return { error: `${matches.length ? `"${raw}" is the name of more than one place. Use the id` : `No place called "${raw}"`}${near ? `: ${near}` : ". See farm_list_places"}.` };
+    }
+    if (!picked.includes(matches[0]!)) picked.push(matches[0]!);
+  }
+  const pin = picked.find((place) => place.latitude !== null && place.longitude !== null);
+  return {
+    placeIds: picked.map((place) => place.id),
+    location: picked.map((place) => place.name).join(", "),
+    latitude: pin?.latitude ?? null, longitude: pin?.longitude ?? null,
+  };
+}
+
 function scheduleFields(args: Json): Json | { error: string } {
   if (args.dates === undefined) {
     if (args.time !== undefined) return { error: "Send dates together with time." };
@@ -186,6 +217,11 @@ async function taskBody(args: Json, existingSteps?: Array<{ id: string; title: s
     const resolved = resolveAssignees(args.assignees as string[], await team());
     if ("error" in resolved) return resolved;
     body.assigneeIds = resolved.ids;
+  }
+  if (args.places !== undefined) {
+    const placed = placeFields(args.places as string[], await listPlaces());
+    if ("error" in placed) return placed;
+    Object.assign(body, placed, typeof args.location === "string" && args.location.trim() ? { location: args.location } : {});
   }
   if (args.steps !== undefined) {
     body.subtasks = (args.steps as string[]).map((title, index) => ({
@@ -220,6 +256,8 @@ function summarise(task: any, full = false): Json {
     ...(task.pendingMove ? { movedBy: task.pendingMove.movedByName, movedFrom: task.pendingMove.fromDates } : {}),
     ...(task.reviewStatus && task.reviewStatus !== "approved" ? { reviewStatus: task.reviewStatus } : {}),
     notes: full ? task.notes : String(task.notes ?? "").slice(0, 160),
+    ...(full && task.placeIds?.length ? { placeIds: task.placeIds } : {}),
+    ...(full && task.crewNotes?.length ? { crewNotes: task.crewNotes.map((note: any) => `${note.memberName}, ${String(note.createdAt).slice(0, 10)}: ${note.text}`) } : {}),
     ...(full ? { steps: (task.subtasks ?? []).map((step: any) => `${step.done ? "[x]" : "[ ]"} ${step.title}`), updatedAt: task.updatedAt } : {}),
   };
 }
@@ -235,6 +273,11 @@ export async function callPlannerTool(clerkId: string, name: string, rawArgs: un
     case "farm_list_team": {
       const members = await team();
       return { text: JSON.stringify(members.map((m) => ({ id: m.clerkId, name: m.displayName, role: m.role, status: m.status }))) };
+    }
+    case "farm_list_places": {
+      const needle = typeof args.search === "string" ? args.search.trim().toLowerCase() : "";
+      const places = (await listPlaces()).filter((place) => !place.hidden && `${place.name} ${place.group} ${place.subgroup}`.toLowerCase().includes(needle));
+      return { text: JSON.stringify(places.map(({ id, name, group, subgroup }) => ({ id, name, group, ...(subgroup ? { subgroup } : {}) }))) };
     }
     case "farm_list_tasks": {
       const result = await api(clerkId, "GET", "/tasks");

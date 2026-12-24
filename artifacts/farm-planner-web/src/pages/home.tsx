@@ -25,9 +25,11 @@ import {
   useApproveFarmTask,
   useRejectFarmTask,
   type FarmTask,
+  type TaskInput,
 } from '@workspace/api-client-react';
 import { ConflictNotice, ErrorState, PageHeader, PlannerShell, RetryPendingChangesButton, SourcePill, SyncNotice, TaskCard, TaskSkeleton, TaskDetailsDialog, EmptyState } from '@/components/farm-planner';
 import { TaskFormDialog } from '@/components/task-form-dialog';
+import { CompactTaskCreate } from '@/components/compact-task-create';
 import { uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
@@ -73,6 +75,8 @@ export default function HomePage() {
   const workers = workersQuery.data ?? [];
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [filled, setFilled] = useState<{ job: TaskInput; checks: string[] } | undefined>();
   const [editingTask, setEditingTask] = useState<FarmTask | undefined>();
   const [detailTask, setDetailTask] = useState<FarmTask | undefined>();
   const [feedback, setFeedback] = useState('');
@@ -88,6 +92,8 @@ export default function HomePage() {
     setDetailTask(undefined);
     setEditingTask(undefined);
     setDialogOpen(false);
+    setQuickOpen(false);
+    setFilled(undefined);
     setFeedback('');
   }, [activeIdentity]);
   const isOwner = member?.role === 'master';
@@ -289,7 +295,7 @@ export default function HomePage() {
           eyebrow={todayLabel()}
           title="Today's work."
           description="Automatically prepared fieldbook plan for today."
-          action={canReadTasks ? <button type="button" onClick={() => openCreate()} data-testid="button-add-task-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)] transition-transform hover:-translate-y-0.5 active:translate-y-0 active:shadow-none"><Plus size={17} /> Add task</button> : <Link href="/sign-in" data-testid="link-sign-in-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)]">Sign in to view work</Link>}
+          action={canReadTasks ? <button type="button" onClick={() => { setFormError(''); setQuickOpen(true); }} data-testid="button-add-task-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)] transition-transform hover:-translate-y-0.5 active:translate-y-0 active:shadow-none"><Plus size={17} /> Add a job</button> : <Link href="/sign-in" data-testid="link-sign-in-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)]">Sign in to view work</Link>}
         />
 
         {accountScope && member && <HoursReminder me={member} today={homeToday} tasks={offline.tasks} />}
@@ -375,7 +381,7 @@ export default function HomePage() {
             ) : planQuery.isError ? (
               <ErrorState onRetry={refresh} message="Could not load today's plan." />
             ) : !planQuery.data || planQuery.data.groups.length === 0 ? (
-              <EmptyState onAdd={() => openCreate()} />
+              <EmptyState onAdd={() => { setFormError(''); setQuickOpen(true); }} />
             ) : (
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
@@ -513,7 +519,15 @@ export default function HomePage() {
         {isOwner && <MonthlyOverview accountScope={accountScope} tasks={tasks} />}
       </div>
 
-      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); }} onSave={handleSave} workers={workers} canAssign={isOwner} places={places} sprayProducts={sprayProducts} savedMixes={savedMixes} />
+      <CompactTaskCreate
+        open={Boolean(accountScope && quickOpen)}
+        onOpenChange={setQuickOpen}
+        workers={workers}
+        places={places}
+        onSave={async (draft) => { await offline.saveTask(undefined, draft); setFeedback(!offline.online ? 'Task added offline. Pending sync.' : isOwner ? 'Task added to the board.' : 'Task submitted for Harnold’s review.'); }}
+        onContinue={(job, checks = []) => { setQuickOpen(false); setEditingTask(undefined); setFilled({ job, checks }); setDialogOpen(true); }}
+      />
+      <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} initialDraft={editingTask ? undefined : filled?.job} checks={editingTask ? undefined : filled?.checks} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); }} onSave={handleSave} workers={workers} canAssign={isOwner} places={places} sprayProducts={sprayProducts} savedMixes={savedMixes} />
       <TaskDetailsDialog
         task={accountScope && detailTask ? offline.tasks.find((task) => task.id === detailTask.id) ?? detailTask : undefined}
         noteScope={accountScope}

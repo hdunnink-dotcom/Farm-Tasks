@@ -534,7 +534,7 @@ export default function CrewPlanPage() {
   const [compactDialogData, setCompactDialogData] = useState<{ date: string, workerIds: string[] } | null>(null);
   const [boardError, setBoardError] = useState('');
   // The full task form opens over the board, so saving returns here.
-  const [editor, setEditor] = useState<{ taskId?: string; initialDraft?: TaskInput } | null>(null);
+  const [editor, setEditor] = useState<{ taskId?: string; initialDraft?: TaskInput; checks?: string[] } | null>(null);
   const openEditor = useCallback((taskId: string) => setEditor({ taskId }), []);
   // Clicking a task shows its details first; Edit in that pop-up opens the full form.
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
@@ -851,9 +851,9 @@ export default function CrewPlanPage() {
         initialDate={compactDialogData?.date}
         initialAssigneeIds={compactDialogData?.workerIds}
         onSave={async (draft) => { await saveTask(undefined, draft); }}
-        onContinue={(draft) => {
+        onContinue={(draft, checks) => {
           setCompactDialogOpen(false);
-          setEditor({ initialDraft: draft });
+          setEditor({ initialDraft: draft, checks });
         }}
       />}
 
@@ -868,6 +868,7 @@ export default function CrewPlanPage() {
       {editor && (!editor.taskId || editorTask) && <CrewTaskEditor
         task={editorTask}
         initialDraft={editor.initialDraft}
+        checks={editor.checks}
         online={online}
         workers={activeWorkers}
         canAssign={me?.role === 'master'}

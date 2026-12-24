@@ -482,6 +482,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CrewNote" }
+  /tasks/draft:
+    post:
+      operationId: draftFarmJob
+      tags: [tasks]
+      summary: Fill in a whole job from one typed or spoken line. Nothing is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JobLine" }
+      responses:
+        "200":
+          description: The job to check, what to look at, and a question when something is missing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobDraft" }
   /tasks/notes/new:
     get:
       operationId: listNewCrewNotes
@@ -1620,6 +1636,23 @@ components:
           items: { $ref: "#/components/schemas/MixItem" }
         mixId: { type: string, maxLength: 80 }
       required: [task]
+    JobLine:
+      type: object
+      properties:
+        text: { type: string, minLength: 1, maxLength: 1000 }
+        question: { type: string, maxLength: 300, description: The question the bot asked before }
+        answer: { type: string, maxLength: 500 }
+      required: [text]
+    JobDraft:
+      type: object
+      properties:
+        draft: { $ref: "#/components/schemas/TaskInput" }
+        checks:
+          type: array
+          items: { type: string }
+        question: { type: string }
+        filledBy: { type: string, enum: [claude, words] }
+      required: [draft, checks, question, filledBy]
     TaskDoBy:
       type: string
       description: Last Pacific/Auckland date the job may be done on, or empty for no deadline.

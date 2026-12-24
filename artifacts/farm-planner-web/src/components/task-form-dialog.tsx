@@ -39,6 +39,8 @@ type TaskFormDialogProps = {
   workers?: Array<{ clerkId: string; displayName: string; status: string }>;
   canAssign?: boolean;
   initialDraft?: TaskInput;
+  /** What to look at in a job the bot filled in. */
+  checks?: string[];
   /** Farm places to pick from in the Where section. */
   places?: Place[];
   /** The farm's spray stock, for Harnold's mix editor. */
@@ -102,7 +104,7 @@ function taskAssignees(task?: Pick<TaskInput, 'assigneeId' | 'assigneeName' | 'a
   return { ids, names };
 }
 
-export function TaskFormDialog({ open, task, pending = false, error, onClose, onSave, workers = [], canAssign = false, initialDraft, places = [], sprayProducts = [], savedMixes = [] }: TaskFormDialogProps) {
+export function TaskFormDialog({ open, task, pending = false, error, onClose, onSave, workers = [], canAssign = false, initialDraft, checks = [], places = [], sprayProducts = [], savedMixes = [] }: TaskFormDialogProps) {
   const [draft, setDraft] = useState<TaskDraft>(blankDraft);
   const [subtasksText, setSubtasksText] = useState('');
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
@@ -400,6 +402,10 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
           <button type="button" onClick={onClose} data-testid="button-close-task-dialog" aria-label="Close task form" className="rounded-full p-2 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><X size={19} /></button>
         </div>
         <form onSubmit={handleSubmit} noValidate className="space-y-5 px-5 py-6 md:px-7 md:py-7">
+          {!task?.id && checks.length > 0 && <div role="status" data-testid="job-bot-checks" className="rounded-xl border border-[hsl(var(--accent)/.55)] bg-[hsl(var(--accent)/.12)] px-4 py-3 text-sm">
+            <p className="font-semibold">Filled in for you. Check it, then save.</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">{checks.map((check) => <li key={check}>{check}</li>)}</ul>
+          </div>}
           <FormField label="Task name">
             <input ref={(element) => { fieldRefs.current.name = element; }} required autoFocus value={draft.task} onChange={(event) => { set('task', event.target.value); setValidationError(''); }} data-testid="input-task-name" placeholder="e.g. Mulch the young pear row" className="field-input text-base" />
           </FormField>

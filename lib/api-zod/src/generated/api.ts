@@ -1466,6 +1466,95 @@ export const AddCrewNoteResponse = zod.object({
 
 
 /**
+ * @summary Fill in a whole job from one typed or spoken line. Nothing is saved.
+ */
+export const draftFarmJobBodyTextMax = 1000;
+
+export const draftFarmJobBodyQuestionMax = 300;
+
+export const draftFarmJobBodyAnswerMax = 500;
+
+
+
+export const DraftFarmJobBody = zod.object({
+  "text": zod.string().min(1).max(draftFarmJobBodyTextMax),
+  "question": zod.string().max(draftFarmJobBodyQuestionMax).optional().describe('The question the bot asked before'),
+  "answer": zod.string().max(draftFarmJobBodyAnswerMax).optional()
+})
+
+export const draftFarmJobResponseDraftWorkTypeMax = 60;
+
+
+export const draftFarmJobResponseDraftAssigneeIdsMax = 100;
+
+export const draftFarmJobResponseDraftAssigneeNamesMax = 100;
+
+export const draftFarmJobResponseDraftScheduledDatesItemRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+export const draftFarmJobResponseDraftScheduledDatesMax = 366;
+
+export const draftFarmJobResponseDraftPlaceIdsMax = 50;
+
+export const draftFarmJobResponseDraftMixItemNameMax = 120;
+
+export const draftFarmJobResponseDraftMixItemAmountMin = 0;
+export const draftFarmJobResponseDraftMixItemAmountMax = 100000;
+
+export const draftFarmJobResponseDraftMixMax = 30;
+
+export const draftFarmJobResponseDraftMixIdMax = 80;
+
+
+
+export const DraftFarmJobResponse = zod.object({
+  "draft": zod.object({
+  "group": zod.string().optional(),
+  "workType": zod.string().max(draftFarmJobResponseDraftWorkTypeMax).optional().describe('The type of work. On a new job, leave it out to have it filled in from the job\'s words.'),
+  "task": zod.string(),
+  "done": zod.boolean().optional(),
+  "urgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']).optional(),
+  "month": zod.string().optional(),
+  "location": zod.string().optional(),
+  "latitude": zod.number().nullish(),
+  "longitude": zod.number().nullish(),
+  "locationCapturedAt": zod.string().nullish(),
+  "atlasLink": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "link": zod.string().optional(),
+  "subtasks": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "done": zod.boolean()
+})).optional(),
+  "assigneeId": zod.string().optional(),
+  "assigneeName": zod.string().optional(),
+  "assigneeIds": zod.array(zod.string().min(1)).max(draftFarmJobResponseDraftAssigneeIdsMax).optional(),
+  "assigneeNames": zod.array(zod.string()).max(draftFarmJobResponseDraftAssigneeNamesMax).optional(),
+  "clientTaskId": zod.string().optional(),
+  "calendarStart": zod.string().optional(),
+  "scheduledDates": zod.array(zod.string().regex(draftFarmJobResponseDraftScheduledDatesItemRegExp)).max(draftFarmJobResponseDraftScheduledDatesMax).optional(),
+  "recurrence": zod.enum(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']).optional().describe('Manual task recurrence interval. Imported calendar tasks must use none.'),
+  "repeatWeekly": zod.boolean().optional(),
+  "doBy": zod.string().optional().describe('YYYY-MM-DD or empty. Checked by the server so the error reads plainly.'),
+  "estimatedHours": zod.number().nullish().describe('Rounded to 0.25. The server accepts 0.25 to 24.'),
+  "fixedDate": zod.boolean().optional(),
+  "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
+  "placeIds": zod.array(zod.string()).max(draftFarmJobResponseDraftPlaceIdsMax).optional(),
+  "mix": zod.array(zod.object({
+  "id": zod.string(),
+  "productId": zod.string().describe('The stock product'),
+  "name": zod.string().max(draftFarmJobResponseDraftMixItemNameMax),
+  "amount": zod.number().min(draftFarmJobResponseDraftMixItemAmountMin).max(draftFarmJobResponseDraftMixItemAmountMax).describe('Per 100 L of water.'),
+  "unit": zod.enum(['L', 'mL', 'kg', 'g'])
+})).max(draftFarmJobResponseDraftMixMax).optional(),
+  "mixId": zod.string().max(draftFarmJobResponseDraftMixIdMax).optional()
+}),
+  "checks": zod.array(zod.string()),
+  "question": zod.string(),
+  "filledBy": zod.enum(['claude', 'words'])
+})
+
+
+/**
  * @summary Crew notes Harnold has not seen yet
  */
 export const ListNewCrewNotesResponse = zod.object({

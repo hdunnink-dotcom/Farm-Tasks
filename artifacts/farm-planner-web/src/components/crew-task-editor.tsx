@@ -14,6 +14,8 @@ type CrewTaskEditorProps = {
   /** The task to edit, or undefined to add a new one from initialDraft. */
   task?: FarmTask;
   initialDraft?: TaskInput;
+  /** What to look at in a job the bot filled in. */
+  checks?: string[];
   online: boolean;
   workers: Array<{ clerkId: string; displayName: string; status: string }>;
   canAssign: boolean;
@@ -24,7 +26,7 @@ type CrewTaskEditorProps = {
 };
 
 /** The full task form, opened over the Crew plan so saving returns to the board. */
-export function CrewTaskEditor({ task, initialDraft, online, workers, canAssign, saveTask, ensureTaskSynced, onDone, onClose }: CrewTaskEditorProps) {
+export function CrewTaskEditor({ task, initialDraft, checks, online, workers, canAssign, saveTask, ensureTaskSynced, onDone, onClose }: CrewTaskEditorProps) {
   const queryClient = useQueryClient();
   const requestUpload = useRequestFarmAttachmentUpload();
   const completeUpload = useCompleteFarmAttachmentUpload();
@@ -57,6 +59,7 @@ export function CrewTaskEditor({ task, initialDraft, online, workers, canAssign,
       open
       task={task}
       initialDraft={initialDraft}
+      checks={checks}
       onClose={() => { stagedCreatedTask.current = null; onClose(); }}
       onSave={save}
       workers={workers}

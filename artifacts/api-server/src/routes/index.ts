@@ -11,6 +11,7 @@ import weatherRouter from "./weather";
 import mapConfigRouter from "./map-config";
 import farmMapRouter from "./farm-map";
 import crewNotesRouter from "./crew-notes";
+import jobDraftRouter from "./job-draft";
 import pinsRouter from "./pins";
 import hoursRouter from "./hours";
 import monthsRouter from "./months";
@@ -34,6 +35,7 @@ router.use(weatherRouter);
 router.use(mapConfigRouter);
 router.use(farmMapRouter);
 router.use(crewNotesRouter);
+router.use(jobDraftRouter);
 router.use(pinsRouter);
 // Before the hours routes, whose /hours/:memberId/:taskId would take these paths.
 router.use(monthsRouter);

@@ -52,6 +52,8 @@ import type {
   HoursInput,
   HoursPeriod,
   ImportPlacesParams,
+  JobDraft,
+  JobLine,
   LeaveInput,
   LeaveList,
   ListAssistantProposalsParams,
@@ -2325,6 +2327,77 @@ export const useAddCrewNote = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAddCrewNoteMutationOptions(options));
+    }
+
+export const getDraftFarmJobUrl = () => {
+
+
+
+
+  return `/api/tasks/draft`
+}
+
+/**
+ * @summary Fill in a whole job from one typed or spoken line. Nothing is saved.
+ */
+export const draftFarmJob = async (jobLine: JobLine, options?: Parameters<typeof customFetch>[1]): Promise<JobDraft> => {
+
+  return customFetch<JobDraft>(getDraftFarmJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(jobLine)
+  }
+);}
+
+
+
+
+
+export const getDraftFarmJobMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftFarmJob>>, TError,{data: BodyType<JobLine>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof draftFarmJob>>, TError,{data: BodyType<JobLine>}, TContext> => {
+
+const mutationKey = ['draftFarmJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftFarmJob>>, {data: BodyType<JobLine>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  draftFarmJob(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DraftFarmJobMutationResult = NonNullable<Awaited<ReturnType<typeof draftFarmJob>>>
+    export type DraftFarmJobMutationBody = BodyType<JobLine>
+    export type DraftFarmJobMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Fill in a whole job from one typed or spoken line. Nothing is saved.
+ */
+export const useDraftFarmJob = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftFarmJob>>, TError,{data: BodyType<JobLine>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof draftFarmJob>>,
+        TError,
+        {data: BodyType<JobLine>},
+        TContext
+      > => {
+      return useMutation(getDraftFarmJobMutationOptions(options));
     }
 
 export const getListNewCrewNotesUrl = () => {

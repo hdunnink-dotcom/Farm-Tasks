@@ -302,6 +302,36 @@ export interface TaskInput {
   mixId?: string;
 }
 
+export interface JobLine {
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  text: string;
+  /**
+     * The question the bot asked before
+     * @maxLength 300
+     */
+  question?: string;
+  /** @maxLength 500 */
+  answer?: string;
+}
+
+export type JobDraftFilledBy = typeof JobDraftFilledBy[keyof typeof JobDraftFilledBy];
+
+
+export const JobDraftFilledBy = {
+  claude: 'claude',
+  words: 'words',
+} as const;
+
+export interface JobDraft {
+  draft: TaskInput;
+  checks: string[];
+  question: string;
+  filledBy: JobDraftFilledBy;
+}
+
 export interface CrewNoteInput {
   /**
      * Made on the phone
