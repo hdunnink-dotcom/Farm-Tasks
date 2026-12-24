@@ -1,11 +1,14 @@
 import { MAP_LAYERS, type MapLayerKey } from '@workspace/planner-rules';
+import { Switch } from '@/components/ui/switch';
 import { ALWAYS_ON, layerColor } from '@/lib/farm-map-style';
+import { groupIsOn, layerIsTicked, type LayerChoice } from '@/lib/map-layer-choice';
 
-/** Tick boxes for the layers that have shapes, by group. */
-export function MapLayersPanel({ available, shown, onToggle, atlasLink }: {
+/** Tick boxes for the layers that have shapes, by group, with a switch for each whole group. */
+export function MapLayersPanel({ available, choice, onTick, onSwitchGroup, atlasLink }: {
   available: Set<string>;
-  shown: Set<string>;
-  onToggle: (key: MapLayerKey) => void;
+  choice: LayerChoice;
+  onTick: (key: MapLayerKey) => void;
+  onSwitchGroup: (group: string) => void;
   atlasLink: string;
 }) {
   const layers = MAP_LAYERS.filter((layer) => available.has(layer.key));
@@ -14,11 +17,14 @@ export function MapLayersPanel({ available, shown, onToggle, atlasLink }: {
     <div data-testid="map-layers-panel" className="max-h-full w-60 overflow-y-auto rounded-lg bg-[hsl(var(--card))] p-3 opacity-[0.98] shadow-lg">
       {!layers.length && <p className="text-xs text-[hsl(var(--muted-foreground))]">No shapes loaded yet.</p>}
       {groups.map((group) => (
-        <fieldset key={group} className="mb-2">
-          <legend className="text-xs font-semibold">{group}</legend>
+        <fieldset key={group} aria-label={group} className="mb-2 border-b border-[hsl(var(--border))] pb-1 last:border-0">
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold">
+            {group}
+            <Switch aria-label={`Show ${group}`} checked={groupIsOn(choice, group, available)} onCheckedChange={() => onSwitchGroup(group)} />
+          </label>
           {layers.filter((layer) => layer.group === group).map((layer) => (
-            <label key={layer.key} className="flex min-h-9 items-center gap-2 text-sm">
-              <input type="checkbox" checked={shown.has(layer.key)} disabled={layer.key === ALWAYS_ON} onChange={() => onToggle(layer.key)} />
+            <label key={layer.key} className={`flex min-h-9 items-center gap-2 text-sm ${choice.groupsOff[group] && layer.key !== ALWAYS_ON ? 'opacity-50' : ''}`}>
+              <input type="checkbox" checked={layerIsTicked(choice, layer.key)} disabled={layer.key === ALWAYS_ON} onChange={() => onTick(layer.key)} />
               <span aria-hidden="true" className="size-3 shrink-0 rounded-sm" style={{ background: layerColor(layer.key) }} />
               {layer.label}
             </label>

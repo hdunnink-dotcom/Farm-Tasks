@@ -3,8 +3,9 @@ import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap, Mar
 import { aucklandDate, MAP_LAYERS, type MapFeature, type MapFeatureInfo, type MapLayerKey } from '@workspace/planner-rules';
 import { MapLayersPanel } from '@/components/map-layers-panel';
 import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
-import { ALWAYS_ON, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, plantingFilter, shapeLayers, START_LAYERS, type MapLook } from '@/lib/farm-map-style';
+import { ALWAYS_ON, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, plantingFilter, shapeLayers, type MapLook } from '@/lib/farm-map-style';
 import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
+import { joinChoice, keepChoice, keptChoice, NOTHING_CHOSEN, openingChoice, shownLayers, switchGroup, tickLayer, type LayerChoice } from '@/lib/map-layer-choice';
 import type { MapPin } from '@/lib/map-pins';
 import { placeAt } from '@/lib/where-rules';
 
@@ -105,10 +106,16 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
   const tappedAt = useRef(0);
   const [look, setLook] = useState<MapLook>(keptLook);
   const [panelOpen, setPanelOpen] = useState(false);
-  /** Layers turned on or off by hand; these win over the job's own. */
-  const [byHand, setByHand] = useState<Partial<Record<MapLayerKey, boolean>>>({});
+  const [kept] = useState(keptChoice);
+  /** Changes made on this map; these win over the job's own layers. */
+  const [byHand, setByHand] = useState<LayerChoice>(NOTHING_CHOSEN);
   const jobLayers = focus?.view.layers.join() ?? '';
-  const shown = useMemo(() => new Set<string>(MAP_LAYERS.map((layer) => layer.key).filter((key) => key === ALWAYS_ON || (byHand[key] ?? (START_LAYERS.includes(key) || jobLayers.split(',').includes(key))))), [byHand, jobLayers]);
+  const choice = useMemo(() => joinChoice(openingChoice(kept, jobLayers.split(',').filter(Boolean) as MapLayerKey[]), byHand), [kept, byHand, jobLayers]);
+  const shown = useMemo(() => shownLayers(choice), [choice]);
+  const choose = (change: LayerChoice) => {
+    setByHand(joinChoice(byHand, change));
+    keepChoice(change);
+  };
   const available = useMemo(() => new Set(Object.keys(layers).filter((key) => layers[key]?.length)), [layers]);
   const shapesQuery = useMapLayers();
   const box = useRef<HTMLDivElement>(null);
@@ -219,9 +226,9 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
     const map = mapRef.current;
     if (!loaded || !map) return;
     // Switched on by hand, the planting layer shows every year.
-    const filter = byHand.planting ? null : plantingFilter(planting);
+    const filter = byHand.layers.planting ? null : plantingFilter(planting);
     for (const part of ['fill', 'line', 'label']) map.setFilter(`${layerSource('planting')}:${part}`, filter);
-  }, [loaded, planting, byHand.planting]);
+  }, [loaded, planting, byHand.layers.planting]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -277,7 +284,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 2
       {note && !panelOpen && <p role="status" data-testid="map-note" className="pointer-events-none absolute left-2 right-14 top-14 rounded-lg bg-[hsl(var(--card))] p-2 text-xs shadow">{note}</p>}
       {panelOpen && (
         <div className="absolute bottom-2 left-2 top-14 flex items-start">
-          <MapLayersPanel available={available} shown={shown} atlasLink={atlasLink} onToggle={(key) => setByHand({ ...byHand, [key]: !shown.has(key) })} />
+          <MapLayersPanel available={available} choice={choice} atlasLink={atlasLink} onTick={(key) => choose(tickLayer(choice, key))} onSwitchGroup={(group) => choose(switchGroup(choice, group, available))} />
         </div>
       )}
     </div>
