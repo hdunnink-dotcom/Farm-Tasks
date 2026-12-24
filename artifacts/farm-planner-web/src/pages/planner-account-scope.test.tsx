@@ -64,6 +64,8 @@ vi.mock('@workspace/api-client-react', () => {
   });
 
   return {
+    getListHoursQueryKey: () => ['/api/hours'],
+    listHours: vi.fn().mockResolvedValue({ entries: [], history: [], days: [] }),
     customFetch: state.api,
     getGetDailyPlanSettingsQueryKey: () => ['/api/daily-plan/settings'],
     getGetFarmSettingsQueryKey: () => ['/api/farm-settings'],
