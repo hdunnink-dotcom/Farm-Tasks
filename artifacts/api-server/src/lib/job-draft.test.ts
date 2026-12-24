@@ -51,6 +51,13 @@ describe("filling in a job", () => {
     expect(result.question).toBe("");
   });
 
+  it("says so when the Claude account is out of credit", async () => {
+    state.create.mockRejectedValueOnce(new Error('400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}'));
+    expect((await draftJob("Fix the gate", farm)).checks[0]).toBe("The bot's Claude account is out of credit, so only the title, place and type of work are filled in. Pick a day.");
+    state.create.mockRejectedValueOnce(new Error("offline"));
+    expect((await draftJob("Fix the gate", farm)).checks[0]).toContain("could not be reached");
+  });
+
   it("still fills in what the words show when Claude can't help", async () => {
     state.create.mockRejectedValueOnce(new Error("offline"));
     const result = await draftJob("Fix the gate", farm);

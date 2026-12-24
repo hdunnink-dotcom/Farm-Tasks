@@ -105,7 +105,8 @@ export async function draftJob(said: string, farm: DraftFarm, earlier?: EarlierQ
     logger.warn({ err }, "Claude could not fill in the job; using its words only");
     // The words may name a day this can't read, so it is left for the person to pick.
     const result = finishJobDraft(fromWords(said, farm), said, farm, { findDay: false });
-    return { ...result, checks: ["The bot could not be reached, so only the title, place and type of work are filled in. Pick a day.", ...result.checks], filledBy: "words" };
+    const why = err instanceof Error && /credit balance is too low/i.test(err.message) ? "The bot's Claude account is out of credit" : "The bot could not be reached";
+    return { ...result, checks: [`${why}, so only the title, place and type of work are filled in. Pick a day.`, ...result.checks], filledBy: "words" };
   }
 }
 
