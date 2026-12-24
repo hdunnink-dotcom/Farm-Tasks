@@ -59,7 +59,7 @@ describe('CompactTaskCreate Where', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<CompactTaskCreate open onOpenChange={vi.fn()} initialDate="2026-12-17" workers={[]} places={TEST_PLACES} onSave={onSave} onContinue={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('What needs doing?'), { target: { value: 'Clear the culvert' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pick a place' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick from a list' }));
     fireEvent.click(screen.getAllByTestId('place-option-g1')[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ task: 'Clear the culvert', placeIds: ['g1'], location: 'Fern gully', latitude: -41.2, longitude: 172.2 })));

@@ -1,14 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { EMPTY_WHERE, WhereSection, type WhereValue } from './where-section';
 import { TEST_PLACES } from './place-test-data';
 
 vi.mock('@/components/farm-map', () => ({
-  FarmMap: ({ onPick }: { onPick: (lat: number, lng: number) => void }) => <button type="button" onClick={() => onPick(-41.2345678, 172.8765432)}>Fake map</button>,
+  FarmMap: ({ onPick, pickedIds, pins }: { onPick: (lat: number, lng: number, placeId: string | null) => void; pickedIds: string[]; pins: unknown[] }) => <>
+    <button type="button" onClick={() => onPick(-41.2345678, 172.8765432, 'g1')}>Tap the gully</button>
+    <button type="button" onClick={() => onPick(-41.2, 172.8, 'o1')}>Tap the orchard</button>
+    <button type="button" onClick={() => onPick(-41.5, 172.5, null)}>Tap nothing</button>
+    <span data-testid="on-map">{pickedIds.join()} pins:{pins.length}</span>
+  </>,
 }));
 
 function Harness({ onChange }: { onChange: (value: WhereValue) => void }) {
   return <WhereSection value={EMPTY_WHERE} places={TEST_PLACES} recentIds={[]} onChange={onChange} />;
+}
+
+let latest = EMPTY_WHERE;
+function Live({ places = TEST_PLACES, startWithMap = false }: { places?: typeof TEST_PLACES; startWithMap?: boolean }) {
+  const [value, setValue] = useState(EMPTY_WHERE);
+  latest = value;
+  return <WhereSection value={value} places={places} recentIds={[]} onChange={setValue} startWithMap={startWithMap} />;
 }
 
 describe('WhereSection', () => {
@@ -17,7 +30,7 @@ describe('WhereSection', () => {
   it('picking two places sets the ids, the names and the pin from the first place', () => {
     let value = EMPTY_WHERE;
     const { rerender } = render(<WhereSection value={value} places={TEST_PLACES} recentIds={[]} onChange={(next) => { value = next; }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Pick a place' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick from a list' }));
     fireEvent.click(screen.getAllByTestId('place-option-g1')[0]);
     rerender(<WhereSection value={value} places={TEST_PLACES} recentIds={[]} onChange={(next) => { value = next; }} />);
     fireEvent.click(screen.getAllByTestId('place-option-o1')[0]);
@@ -33,11 +46,46 @@ describe('WhereSection', () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ latitude: -41.111111, longitude: 172.222222, locationCapturedAt: '2026-12-16T00:00:00.000Z' })));
   });
 
-  it('Pick on map sets the coordinates', () => {
-    const onChange = vi.fn();
-    render(<Harness onChange={onChange} />);
+  it('keeps places picked while the phone is still finding the location', async () => {
+    let found: PositionCallback = () => undefined;
+    vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (ok: PositionCallback) => { found = ok; } } });
+    render(<Live startWithMap />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tap the gully' }));
+    found({ coords: { latitude: -41.11, longitude: 172.22 }, timestamp: 0 } as GeolocationPosition);
+    await waitFor(() => expect(latest).toMatchObject({ placeIds: ['g1'], latitude: -41.11 }));
+  });
+
+  it('tapping areas on the map picks them, and tapping again takes them off', () => {
+    render(<Live startWithMap />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tap the gully' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tap the orchard' }));
+    expect(latest).toMatchObject({ placeIds: ['g1', 'o1'], location: 'Fern gully, Apple block' });
+    expect(screen.getByTestId('on-map').textContent).toBe('g1,o1 pins:0');
+    fireEvent.click(screen.getByRole('button', { name: 'Tap the gully' }));
+    expect(latest.placeIds).toEqual(['o1']);
+    fireEvent.click(screen.getByRole('button', { name: 'Tap nothing' }));
+    expect(latest.placeIds).toEqual(['o1']);
+    expect(screen.getByRole('status').textContent).toContain('No orchard, gully or paddock there');
+  });
+
+  it('Drop a pin sets the exact spot and picks the area under it once', () => {
+    render(<Live startWithMap />);
+    fireEvent.click(screen.getByRole('button', { name: 'Drop a pin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tap the gully' }));
+    expect(latest).toMatchObject({ placeIds: ['g1'], location: 'Fern gully', latitude: -41.234568, longitude: 172.876543 });
+    fireEvent.click(screen.getByRole('button', { name: 'Tap the orchard' }));
+    expect(latest).toMatchObject({ placeIds: ['g1'], latitude: -41.2, longitude: 172.8 });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove pin' }));
+    expect(latest).toMatchObject({ placeIds: ['g1'], latitude: null });
+  });
+
+  it('with no farm places loaded a tap drops a pin, and says where the areas come from', () => {
+    render(<Live places={[]} />);
+    expect(screen.queryByTestId('where-map')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pick on map' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Fake map' }));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ latitude: -41.234568, longitude: 172.876543 }));
+    expect(screen.getByTestId('where-map').textContent).toContain('Settings, Farm map');
+    fireEvent.click(screen.getByRole('button', { name: 'Tap nothing' }));
+    expect(latest).toMatchObject({ latitude: -41.5, longitude: 172.5 });
   });
 });

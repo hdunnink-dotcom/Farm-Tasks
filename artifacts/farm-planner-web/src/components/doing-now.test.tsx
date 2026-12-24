@@ -30,7 +30,7 @@ describe('DoingNow', () => {
     render(<DoingNow places={places} onStart={onStart} />);
     fireEvent.click(screen.getByRole('button', { name: 'Doing it now' }));
     fireEvent.change(screen.getByLabelText('What are you doing?'), { target: { value: 'Prop up a branch' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Pick a place' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick from a list' }));
     fireEvent.click(screen.getAllByTestId('place-option-g1')[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(onStart).toHaveBeenCalledWith('Prop up a branch', expect.objectContaining({ placeIds: ['g1'], location: 'Fern gully' }));

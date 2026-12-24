@@ -7,13 +7,16 @@ import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
 import { FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, plantingFilter, shapeLayers, START_LAYERS, type MapLook } from '@/lib/farm-map-style';
 import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
 import type { MapPin } from '@/lib/map-pins';
+import { placeAt } from '@/lib/where-rules';
 
 export type FarmMapProps = {
   pins: MapPin[];
   selectedId?: string | null;
   onSelect?: (id: string) => void;
-  /** When set, tapping the map calls this with the tapped point. */
-  onPick?: (latitude: number, longitude: number) => void;
+  /** When set, tapping the map calls this with the tapped point and the farm area there. */
+  onPick?: (latitude: number, longitude: number, placeId: string | null) => void;
+  /** Farm areas picked so far, coloured in. Pass it with onPick. */
+  pickedIds?: string[];
   height?: number;
   ariaLabel?: string;
   /** The job the map is about: it opens with that job's layers and area. */
@@ -86,8 +89,14 @@ export function useJobFocus(job?: MapJob): { focus: JobFocus | null; layers: Rec
   return { focus, layers, atlasLink: shapes?.atlasLink ?? '' };
 }
 
-function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLabel = 'Farm map', job }: FarmMapProps) {
-  const { focus, layers, atlasLink } = useJobFocus(job);
+/** After a tap the map stays where it is; a place picked from the list is brought into view. */
+const TAP_SETTLES_MS = 600;
+
+function LiveFarmMap({ pins, selectedId, onSelect, onPick, pickedIds, height = 280, ariaLabel = 'Farm map', job }: FarmMapProps) {
+  const picking = Boolean(onPick);
+  const { focus, layers, atlasLink } = useJobFocus(picking ? { task: '', placeIds: pickedIds ?? [] } : job);
+  const areas = usePlaceShapes(picking).data;
+  const tappedAt = useRef(0);
   const [look, setLook] = useState<MapLook>(keptLook);
   const [panelOpen, setPanelOpen] = useState(false);
   /** Layers turned on or off by hand; these win over the job's own. */
@@ -104,8 +113,8 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
   const markers = useRef<Marker[]>([]);
-  const latest = useRef({ pins, onSelect, onPick });
-  latest.current = { pins, onSelect, onPick };
+  const latest = useRef({ pins, onSelect, onPick, areas });
+  latest.current = { pins, onSelect, onPick, areas };
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const pinKey = pins.map((pin) => `${pin.id}:${pin.lat}:${pin.lng}:${pin.number}:${pin.done}`).join('|');
@@ -131,7 +140,8 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
           bounds: FARM_BOUNDS,
           fitBoundsOptions: { padding: 8 },
           maxZoom: 19,
-          cooperativeGestures: true,
+          // While picking on a phone one finger moves the map. With a mouse the wheel still scrolls the form.
+          cooperativeGestures: !(latest.current.onPick && window.matchMedia?.('(pointer: coarse)').matches),
           attributionControl: { compact: true },
         });
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
@@ -140,7 +150,12 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
         const live = map;
         live.on('click', (event) => {
           popup.current?.remove();
-          if (latest.current.onPick) { latest.current.onPick(event.lngLat.lat, event.lngLat.lng); return; }
+          if (latest.current.onPick) {
+            const { lat, lng } = event.lngLat;
+            tappedAt.current = Date.now();
+            latest.current.onPick(lat, lng, placeAt(latest.current.areas ?? [], lat, lng)?.id ?? null);
+            return;
+          }
           const near = 6;
           const hit = live.queryRenderedFeatures([[event.point.x - near, event.point.y - near], [event.point.x + near, event.point.y + near]])
             .find((feature) => String(feature.source).startsWith('farm-') && !['farm-boundary', 'farm-focus', 'farm-fade'].includes(String(feature.source)));
@@ -153,6 +168,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
           live.addSource('farm-focus', { type: 'geojson', data: collection([]) });
           MAP_LAYERS.forEach(({ key }) => shapeLayers(key).forEach((layer) => live.addLayer(layer)));
           live.addLayer({ id: 'farm-fade', type: 'fill', source: 'farm-fade', paint: { 'fill-color': '#eef0e2', 'fill-opacity': 0.55, 'fill-antialias': false } });
+          live.addLayer({ id: 'farm-picked', type: 'fill', source: 'farm-focus', paint: { 'fill-color': '#2f6b4f', 'fill-opacity': 0 } });
           live.addLayer({ id: 'farm-focus', type: 'line', source: 'farm-focus', paint: { 'line-color': '#1f3d2d', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
           MAP_LAYERS.forEach(({ key }) => { const label = labelLayer(key); if (label) live.addLayer(label); });
           libRef.current = maplibre;
@@ -205,8 +221,9 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
     if (!loaded || !map) return;
     const shapes: MapFeature[] = focus?.shapes ?? [];
     (map.getSource('farm-focus') as GeoJSONSource).setData(collection(shapes));
-    (map.getSource('farm-fade') as GeoJSONSource).setData(collection(fadeAround(shapes)));
-  }, [loaded, focus]);
+    (map.getSource('farm-fade') as GeoJSONSource).setData(collection(picking ? [] : fadeAround(shapes)));
+    map.setPaintProperty('farm-picked', 'fill-opacity', picking ? 0.45 : 0);
+  }, [loaded, focus, picking]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -216,6 +233,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
     markers.current = latest.current.pins.map((pin) => new lib.Marker({
       element: pinElement(pin, pin.id === selectedId, () => latest.current.onSelect?.(pin.id)),
     }).setLngLat([pin.lng, pin.lat]).addTo(map));
+    if (Date.now() - tappedAt.current < TAP_SETTLES_MS) return;
     const selected = latest.current.pins.find((pin) => pin.id === selectedId);
     if (focus?.shapes.length && focus.bounds) map.fitBounds(focus.bounds, { padding: 36, maxZoom: 18, duration: 400 });
     else if (selected) map.easeTo({ center: [selected.lng, selected.lat], zoom: Math.max(map.getZoom(), 17), duration: 400 });

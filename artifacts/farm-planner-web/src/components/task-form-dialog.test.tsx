@@ -163,7 +163,7 @@ describe('TaskFormDialog schedule', () => {
 
     fireEvent.change(screen.getByLabelText('Linked task date'), { target: { value: '2026-09-01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add day' }));
-    expect(screen.getByRole('list', { name: 'Linked scheduled days' }).textContent).toContain('2026-09-01');
+    expect(screen.getByRole('list', { name: 'Linked scheduled days' }).textContent).toContain('1 Sept 2026');
 
     fireEvent.submit(screen.getByTestId('button-save-task').closest('form')!);
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
@@ -227,7 +227,7 @@ describe('TaskFormDialog schedule', () => {
     const onSave = submitSchedule('2026-09-27T02:30');
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByText('Schedule date & time')).toBeTruthy();
+    expect(screen.getByTestId('when-section')).toBeTruthy();
     expect(screen.getByText('Enter a valid Pacific/Auckland date and optional time.')).toBeTruthy();
 
     cleanup();
@@ -427,18 +427,57 @@ describe('TaskFormDialog attachment deletion recovery', () => {
   });
 });
 
-describe('TaskFormDialog pick on map', () => {
-  it('opens and closes the map panel from the field pin section', () => {
+describe('TaskFormDialog where and when', () => {
+  it('opens with the farm map showing and lets it be closed', () => {
     render(<TaskFormDialog open onClose={vi.fn()} onSave={vi.fn()} />);
+    expect(screen.getByTestId('where-map')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close the map' }));
+    expect(screen.queryByTestId('where-map')).toBeNull();
+  });
 
-    expect(screen.queryByTestId('pick-on-map-panel')).toBeNull();
-    fireEvent.click(screen.getByTestId('button-pick-on-map'));
-    expect(screen.getByTestId('pick-on-map-panel')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('button-pick-on-map'));
-    expect(screen.queryByTestId('pick-on-map-panel')).toBeNull();
+  it('opens the folded coordinates when they stop the save', () => {
+    render(<TaskFormDialog open onClose={vi.fn()} onSave={vi.fn()} initialDraft={{ task: 'Check traps' }} />);
+    const input = screen.getByTestId('input-task-coordinates');
+    expect(input.closest('details')?.open).toBe(false);
+    fireEvent.change(input, { target: { value: 'near the gate' } });
+    fireEvent.click(screen.getByTestId('button-save-task'));
+    expect(input.closest('details')?.open).toBe(true);
+  });
+
+  it('opens the planned day when a repeating job has none', () => {
+    render(<TaskFormDialog open onClose={vi.fn()} onSave={vi.fn()} initialDraft={{ task: 'Check traps', recurrence: 'monthly' }} />);
+    fireEvent.click(screen.getByTestId('button-save-task'));
+    expect((screen.getByTestId('planned-day') as HTMLDetailsElement).open).toBe(true);
+  });
+
+  it('the month fills in Do by, and a sooner Do by set by hand is saved', () => {
+    const onSave = vi.fn();
+    const month = new Date(new Date().getFullYear(), new Date().getMonth() + 2, 1);
+    const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
+    render(<TaskFormDialog open canAssign onClose={vi.fn()} onSave={onSave} initialDraft={{ task: 'Mulch' }} />);
+    fireEvent.change(screen.getByTestId('input-task-month'), { target: { value: key } });
+    const doBy = screen.getByTestId('input-task-do-by') as HTMLInputElement;
+    expect(doBy.value).toMatch(new RegExp(`^${key}-(28|29|30|31)$`));
+    fireEvent.change(doBy, { target: { value: `${key}-10` } });
+    fireEvent.click(screen.getByTestId('button-save-task'));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ month: key, doBy: `${key}-10` }), []);
+  });
+
+  it('Do by fills in the month, also on a job the bot filled in', () => {
+    render(<TaskFormDialog open canAssign onClose={vi.fn()} onSave={vi.fn()} initialDraft={{ task: 'Mulch', doBy: '2027-03-12' }} />);
+    const month = screen.getByTestId('input-task-month') as HTMLSelectElement;
+    expect(month.value).toBe('2027-03');
+    fireEvent.change(screen.getByTestId('input-task-do-by'), { target: { value: '2027-02-05' } });
+    expect(month.value).toBe('2027-02');
+  });
+
+  it('a planned day decides the month and shows on the closed day line', () => {
+    render(<TaskFormDialog open canAssign onClose={vi.fn()} onSave={vi.fn()} initialDraft={{ task: 'Mulch', calendarStart: '2027-02-03', scheduledDates: ['2027-02-05'] }} />);
+    const month = screen.getByTestId('input-task-month') as HTMLSelectElement;
+    expect([month.value, month.disabled]).toEqual(['2027-02', true]);
+    expect(screen.getByTestId('planned-day-text').textContent).toMatch(/3 Feb 2027 and 1 more day$/);
   });
 });
-
 
 describe('TaskFormDialog planning fields and places', () => {
   it('does not show do-by, hours, fixed date or weather to workers', () => {
@@ -503,7 +542,7 @@ describe('TaskFormDialog planning fields and places', () => {
   it('picking places sets the ids, the Where text and the pin', () => {
     const onSave = vi.fn();
     render(<TaskFormDialog open onClose={vi.fn()} onSave={onSave} initialDraft={{ task: 'Weed' }} places={TEST_PLACES} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Pick a place' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick from a list' }));
     fireEvent.click(screen.getAllByTestId('place-option-o1')[0]);
     fireEvent.click(screen.getAllByTestId('place-option-g1')[0]);
     expect((screen.getByTestId('input-task-location') as HTMLInputElement).value).toBe('Apple block, Fern gully');

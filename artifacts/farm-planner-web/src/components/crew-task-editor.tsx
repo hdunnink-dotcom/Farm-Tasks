@@ -8,6 +8,8 @@ import {
   type TaskInput,
 } from '@workspace/api-client-react';
 import { TaskFormDialog } from './task-form-dialog';
+import { usePlaces } from '@/hooks/use-places';
+import { useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
 import { uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 
 type CrewTaskEditorProps = {
@@ -30,6 +32,9 @@ export function CrewTaskEditor({ task, initialDraft, checks, online, workers, ca
   const queryClient = useQueryClient();
   const requestUpload = useRequestFarmAttachmentUpload();
   const completeUpload = useCompleteFarmAttachmentUpload();
+  const places = usePlaces(true).data;
+  const sprayProducts = useSpraySetup(canAssign).data?.products;
+  const savedMixes = useSavedMixes(canAssign).data;
   // A new task is created once; pressing Save again after a failed photo
   // upload only retries the upload.
   const stagedCreatedTask = useRef<FarmTask | null>(null);
@@ -64,6 +69,9 @@ export function CrewTaskEditor({ task, initialDraft, checks, online, workers, ca
       onSave={save}
       workers={workers}
       canAssign={canAssign}
+      places={places}
+      sprayProducts={sprayProducts}
+      savedMixes={savedMixes}
     />
   );
 }

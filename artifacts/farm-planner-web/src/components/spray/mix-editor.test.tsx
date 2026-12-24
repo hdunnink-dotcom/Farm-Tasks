@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { MixItem, SavedMix } from '@workspace/api-client-react';
 import { MixEditor } from './mix-editor';
 import { TEST_STOCK, testLine, testProduct } from './spray-test-data';
@@ -36,6 +36,32 @@ describe('MixEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
     fireEvent.change(screen.getByLabelText('Product 1'), { target: { value: 'Nettle tea' } });
     expect(latest[0]).toMatchObject({ name: 'Nettle tea', productId: '' });
+  });
+
+  it('shows the stock to tap as soon as a product is added, with the farm rate', () => {
+    render(<Harness extra={{ products: RATED, places: [{ id: 'o9', name: 'Olive grove', group: 'Orchards' }] }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
+    const row = screen.getByRole('button', { name: /^Leaf feed/ });
+    expect(row.textContent).toContain('1.5 L per 100 L');
+    fireEvent.click(row);
+    expect(latest[0]).toMatchObject({ name: 'Leaf feed', productId: 'r1', amount: 1.5 });
+    expect(screen.queryByTestId('stock-list')).toBeNull();
+  });
+
+  it('narrows the stock while typing and closes at the amount', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
+    fireEvent.change(screen.getByLabelText('Product 1'), { target: { value: 'fish' } });
+    expect(within(screen.getByTestId('stock-list')).getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringContaining('Fish brew')]);
+    fireEvent.change(screen.getByLabelText('Product 1'), { target: { value: 'Nettle tea' } });
+    expect(screen.getByTestId('stock-list').textContent).toContain('kept as you typed it');
+    fireEvent.focus(screen.getByLabelText('Amount 1 per 100 L'));
+    expect(screen.queryByTestId('stock-list')).toBeNull();
+  });
+
+  it('points to the stock page when no products are loaded', () => {
+    render(<Harness extra={{ products: [] }} />);
+    expect(screen.getByTestId('no-stock').querySelector('a')?.getAttribute('href')).toBe('/spray-setup');
   });
 
   it('moves lines up and down and removes them', () => {

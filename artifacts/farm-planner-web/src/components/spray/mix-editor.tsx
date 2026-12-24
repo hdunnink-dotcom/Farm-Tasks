@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'wouter';
+import { ArrowDown, ArrowUp, Check, Plus, X } from 'lucide-react';
 import type { MixItem, SavedMix, SprayProduct } from '@workspace/api-client-react';
 import { defaultSprayRules, mixWarnings, parseMixNotes, pickRate, type SprayRule, type SprayUnit } from '@workspace/planner-rules';
 import { productFor } from '@/lib/spray-mix';
@@ -10,6 +11,44 @@ const field = 'min-h-11 rounded-lg border border-[hsl(var(--border))] bg-transpa
 const iconButton = 'flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-[hsl(var(--muted))] disabled:opacity-30';
 
 const newId = () => `mix-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+const nameKey = (name: string) => name.trim().toLowerCase();
+
+/** The stock to pick from while a line is open: tank products first, narrowed by what is typed. */
+export function stockChoices(stock: SprayProduct[], typed: string): SprayProduct[] {
+  const needle = nameKey(typed);
+  const exact = stock.some((product) => nameKey(product.name) === needle);
+  return stock.filter((product) => !needle || exact || nameKey(product.name).includes(needle))
+    .sort((a, b) => Number(!a.tags.length) - Number(!b.tags.length) || a.name.localeCompare(b.name, 'en-NZ'));
+}
+
+function StockList({ stock, typed, inMix, rateText, onPick, onClose }: {
+  stock: SprayProduct[];
+  typed: string;
+  inMix: Set<string>;
+  rateText: (product: SprayProduct) => string;
+  onPick: (product: SprayProduct) => void;
+  onClose: () => void;
+}) {
+  const choices = stockChoices(stock, typed);
+  return (
+    <div data-testid="stock-list" className="basis-full rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
+      <ul aria-label="Products in stock" className="max-h-64 overflow-y-auto p-1">
+        {choices.map((product) => (
+          <li key={product.id}>
+            <button type="button" onClick={() => onPick(product)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-sm hover:bg-[hsl(var(--muted))]">
+              <span className="min-w-0 flex-1"><span className="block font-semibold">{product.name}</span>{!product.approved && <span className="block text-xs font-semibold text-red-700">Check BioGro approval</span>}</span>
+              {rateText(product) && <span className="shrink-0 text-xs text-[hsl(var(--muted-foreground))]">{rateText(product)}</span>}
+              {inMix.has(product.id) && <Check size={14} aria-label="In the mix" className="shrink-0 text-[hsl(var(--primary))]" />}
+            </button>
+          </li>
+        ))}
+        {!choices.length && <li className="px-2 py-3 text-sm text-[hsl(var(--muted-foreground))]">Not in the list. It is kept as you typed it.</li>}
+      </ul>
+      <button type="button" onClick={onClose} className="min-h-11 w-full border-t border-[hsl(var(--border))] text-xs font-semibold">Close the list</button>
+    </div>
+  );
+}
 
 /** Harnold's spray mix on the job form: products per 100 L of water, in mixing order. */
 export function MixEditor({ value, onChange, products, notes, rules = defaultSprayRules(), places = [], date = '0000-01-01', savedMixes = [], mixId = '', onMixIdChange, onSaveMix }: {
@@ -27,7 +66,8 @@ export function MixEditor({ value, onChange, products, notes, rules = defaultSpr
   onMixIdChange?: (mixId: string) => void;
   onSaveMix?: (name: string, items: MixItem[]) => Promise<SavedMix>;
 }) {
-  const listId = useId();
+  /** The line whose product list is open. */
+  const [openLine, setOpenLine] = useState('');
   const stock = products.filter((product) => !product.hidden);
   const fromNotes = parseMixNotes(notes);
   const [naming, setNaming] = useState(false);
@@ -89,16 +129,21 @@ export function MixEditor({ value, onChange, products, notes, rules = defaultSpr
         <p className="text-sm font-semibold">Spray mix</p>
         <p className="text-xs text-[hsl(var(--muted-foreground))]">Per 100 L of water, in the order it goes in the tank. The crew get the amounts for their tank size.</p>
       </div>
-      <datalist id={listId}>{stock.map((product) => <option key={product.id} value={product.name} />)}</datalist>
+      {!stock.length && <p data-testid="no-stock" className="text-sm text-[hsl(var(--muted-foreground))]">No products loaded yet, so there is no list to pick from. <Link href="/spray-setup" className="font-semibold underline">Load them from the input register</Link>.</p>}
       {value.length > 0 && (
         <ol className="space-y-2">
           {value.map((item, index) => {
             const label = item.name.trim() || `line ${index + 1}`;
             return (
               <li key={item.id} className="flex flex-wrap items-center gap-1">
-                <input list={listId} aria-label={`Product ${index + 1}`} value={item.name} maxLength={120} placeholder="Product"
-                  onChange={(event) => change(index, link({ ...item, name: event.target.value }))} className={`${field} min-w-0 basis-full sm:basis-0 sm:flex-1`} />
-                <input type="number" inputMode="decimal" min={0} aria-label={`Amount ${index + 1} per 100 L`} value={Number.isFinite(item.amount) ? item.amount : ''}
+                <input aria-label={`Product ${index + 1}`} value={item.name} maxLength={120} placeholder="Product" autoComplete="off"
+                  onFocus={() => setOpenLine(item.id)}
+                  onChange={(event) => { setOpenLine(item.id); change(index, link({ ...item, name: event.target.value })); }} className={`${field} min-w-0 basis-full sm:basis-0 sm:flex-1`} />
+                {openLine === item.id && stock.length > 0 && <div className="contents sm:order-last sm:flex sm:basis-full"><StockList stock={stock} typed={item.name}
+                  inMix={new Set(value.map((line) => line.productId))}
+                  rateText={(product) => { const rate = pickRate(product.rates, places.map((place) => place.name)); return rate ? `${rate.amount} ${rate.unit} per 100 L` : ''; }}
+                  onPick={(product) => { change(index, link({ ...item, name: product.name })); setOpenLine(''); }} onClose={() => setOpenLine('')} /></div>}
+                <input type="number" inputMode="decimal" min={0} onFocus={() => setOpenLine('')} aria-label={`Amount ${index + 1} per 100 L`} value={Number.isFinite(item.amount) ? item.amount : ''}
                   onChange={(event) => change(index, { ...item, amount: Number(event.target.value) || 0 })} className={`${field} w-20`} />
                 <select aria-label={`Unit ${index + 1}`} value={item.unit} onChange={(event) => change(index, { ...item, unit: event.target.value as SprayUnit })} className={field}>
                   {UNITS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
@@ -119,7 +164,7 @@ export function MixEditor({ value, onChange, products, notes, rules = defaultSpr
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => onChange([...value, { id: newId(), productId: '', name: '', amount: 0, unit: 'L' }])}
+        <button type="button" onClick={() => { const id = newId(); onChange([...value, { id, productId: '', name: '', amount: 0, unit: 'L' }]); setOpenLine(id); }}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[hsl(var(--border))] px-3 text-sm font-semibold"><Plus size={15} aria-hidden="true" />Add product</button>
         {fromNotes.length > 0 && (
           <button type="button" onClick={() => onChange(fromNotes.map((line) => link({ id: newId(), productId: '', name: line.name, amount: line.amount, unit: line.unit })))}
