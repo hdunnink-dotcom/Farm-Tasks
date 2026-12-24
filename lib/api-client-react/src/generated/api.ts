@@ -70,6 +70,7 @@ import type {
   MonthCheck,
   MonthPay,
   MonthResult,
+  MonthReview,
   MonthlyTaskSummary,
   OtherHoursInput,
   PaySettings,
@@ -1357,6 +1358,77 @@ export function useGetMonthPay<TData = Awaited<ReturnType<typeof getMonthPay>>, 
 
 
 
+
+export const getWriteMonthReviewUrl = (month: string,) => {
+
+
+
+
+  return `/api/hours/months/${month}/review`
+}
+
+/**
+ * @summary Write up where the month's time and money went. Nothing is saved.
+ */
+export const writeMonthReview = async (month: string, options?: Parameters<typeof customFetch>[1]): Promise<MonthReview> => {
+
+  return customFetch<MonthReview>(getWriteMonthReviewUrl(month),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getWriteMonthReviewMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeMonthReview>>, TError,{month: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof writeMonthReview>>, TError,{month: string}, TContext> => {
+
+const mutationKey = ['writeMonthReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof writeMonthReview>>, {month: string}> = (props) => {
+          const {month} = props ?? {};
+
+          return  writeMonthReview(month,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WriteMonthReviewMutationResult = NonNullable<Awaited<ReturnType<typeof writeMonthReview>>>
+
+    export type WriteMonthReviewMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Write up where the month's time and money went. Nothing is saved.
+ */
+export const useWriteMonthReview = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof writeMonthReview>>, TError,{month: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof writeMonthReview>>,
+        TError,
+        {month: string},
+        TContext
+      > => {
+      return useMutation(getWriteMonthReviewMutationOptions(options));
+    }
 
 export const getApproveMonthUrl = (month: string,) => {
 

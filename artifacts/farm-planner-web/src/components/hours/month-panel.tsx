@@ -11,6 +11,7 @@ import { useWorkers } from '@/hooks/use-workers';
 import { hoursText } from '@/lib/hours-week';
 import { dayLabel, flagsByPerson, leaveRuns, money } from '@/lib/month-check';
 import { LeaveForm, type LeaveStart } from './leave-form';
+import { MonthReviewPart } from './month-review';
 import { MonthSend } from './month-send';
 
 const button = 'min-h-11 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
@@ -240,6 +241,8 @@ export function MonthPanel({ month }: { month: string }) {
         )}
         {!approvedAt && <LeaveForm people={team} start={leaveStart} onSave={changeLeave} />}
       </div>
+
+      <MonthReviewPart key={month} month={month} />
 
       <div className="space-y-3">
         <h3 className="text-sm font-semibold">Pay and files</h3>

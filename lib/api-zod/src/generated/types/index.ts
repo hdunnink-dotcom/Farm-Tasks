@@ -113,6 +113,7 @@ export * from './monthPaySheetOnlyItem';
 export * from './monthPaySmartlyItem';
 export * from './monthRecipient';
 export * from './monthResult';
+export * from './monthReview';
 export * from './monthSent';
 export * from './monthSentKind';
 export * from './otherHoursInput';

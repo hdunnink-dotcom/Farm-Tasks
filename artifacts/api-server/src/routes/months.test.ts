@@ -5,12 +5,13 @@ const state = vi.hoisted(() => ({
   requireMember: vi.fn(), members: vi.fn(),
   months: { approveMonth: vi.fn(), getMonth: vi.fn(), getPaySettings: vi.fn(), listLeave: vi.fn(), monthEntries: vi.fn(), reopenMonth: vi.fn(), setLeave: vi.fn(), updatePaySettings: vi.fn() },
   pay: { monthFile: vi.fn(), monthPay: vi.fn(), sendMonth: vi.fn(), writeMonthToSheet: vi.fn() },
-  days: vi.fn(),
+  days: vi.fn(), review: vi.fn(),
 }));
 vi.mock("@workspace/db", async (importOriginal) => ({ ...(await importOriginal<typeof import("@workspace/db")>()), db: { select: () => ({ from: () => ({ where: state.members }) }) } }));
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role !== "worker", isHarnold: (member: { role: string }) => member.role === "master" }));
 vi.mock("../lib/months", () => state.months);
 vi.mock("../lib/work-days", () => ({ listSubmittedDays: state.days }));
+vi.mock("../lib/month-review", () => ({ monthReview: state.review }));
 vi.mock("../lib/month-pay", () => ({ ...state.pay, MonthProblem: class MonthProblem extends Error {} }));
 
 import { MonthApprovedError } from "../lib/month-lock";
@@ -50,17 +51,24 @@ beforeEach(() => {
 it.each(["worker", "manager"])("keeps pay, and leave of others, from a %s", async (role) => {
   state.requireMember.mockResolvedValue({ clerkId: "kit", displayName: "Kit", role });
   const paths: Array<[string, string]> = [
-    ["GET", "/hours/months/2026-11"], ["GET", "/hours/months/2026-11/pay"], ["POST", "/hours/months/2026-11/approve"], ["DELETE", "/hours/months/2026-11/approve"],
+    ["GET", "/hours/months/2026-11"], ["GET", "/hours/months/2026-11/pay"], ["POST", "/hours/months/2026-11/review"], ["POST", "/hours/months/2026-11/approve"], ["DELETE", "/hours/months/2026-11/approve"],
     ["POST", "/hours/months/2026-11/sheet"], ["POST", "/hours/months/2026-11/send"], ["GET", "/hours/months/2026-11/files/summary"],
     ["PUT", "/hours/leave"], ["GET", "/pay-settings"], ["PUT", "/pay-settings"],
   ];
   for (const [method, path] of paths) expect([path, (await request(method, path, method === "GET" ? undefined : {})).status]).toEqual([path, 403]);
-  for (const mock of [...Object.values(state.pay), state.months.approveMonth, state.months.getPaySettings]) expect(mock).not.toHaveBeenCalled();
+  for (const mock of [state.review, ...Object.values(state.pay), state.months.approveMonth, state.months.getPaySettings]) expect(mock).not.toHaveBeenCalled();
   expect((await request("GET", "/hours/leave?from=2026-12-01&to=2026-12-31")).status).toBe(200);
   expect(state.months.listLeave).toHaveBeenCalledWith("2026-12-01", "2026-12-31", "kit");
 });
 
 describe("a month", () => {
+  it("is written up", async () => {
+    const review = { lines: ["14 h in November 2026."], money: [], summary: ["Quiet."], suggestions: [], problem: "" };
+    state.review.mockResolvedValue(review);
+    expect(await request("POST", "/hours/months/2026-11/review")).toMatchObject({ status: 200, body: review });
+    expect(state.review).toHaveBeenCalledWith("2026-11");
+  });
+
   it("is checked", async () => {
     state.months.monthEntries.mockResolvedValue({ entries: [{ memberId: "kit", memberName: "Kit", taskId: "other-yurts-", taskTitle: "Yurts", date: "2026-11-03", hours: 3, category: "Yurts", activity: "Workshop", location: "" }], history: [] });
     const { status, body } = await request("GET", "/hours/months/2026-11");

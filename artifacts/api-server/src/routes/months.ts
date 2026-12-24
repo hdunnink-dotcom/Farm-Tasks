@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
   ApproveMonthResponse, GetMonthCheckResponse, GetMonthPayResponse, GetPaySettingsResponse, ListLeaveQueryParams, ListLeaveResponse, ReopenMonthResponse,
-  SendMonthBody, SendMonthResponse, SetLeaveBody, SetLeaveResponse, UpdatePaySettingsBody, UpdatePaySettingsResponse, WriteMonthToSheetResponse,
+  SendMonthBody, SendMonthResponse, SetLeaveBody, SetLeaveResponse, UpdatePaySettingsBody, UpdatePaySettingsResponse, WriteMonthReviewResponse, WriteMonthToSheetResponse,
 } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
 import { db, farmMembers, type FarmMember } from "@workspace/db";
@@ -12,6 +12,7 @@ import { GoogleNotConnectedError } from "../lib/google-connectors";
 import { checkMonth, monthDates } from "../lib/month-check";
 import { MonthApprovedError } from "../lib/month-lock";
 import { MonthProblem, monthFile, monthPay, sendMonth, writeMonthToSheet } from "../lib/month-pay";
+import { monthReview } from "../lib/month-review";
 import { approveMonth, getMonth, getPaySettings, listLeave, monthEntries, reopenMonth, setLeave, updatePaySettings } from "../lib/months";
 import { listSubmittedDays } from "../lib/work-days";
 import { MAX_HOURS_A_DAY } from "../lib/work-entries";
@@ -76,6 +77,16 @@ router.get("/hours/months/:month/pay", async (req, res): Promise<void> => {
     res.json(GetMonthPayResponse.parse(await monthPay(asked.month)));
   } catch (error) {
     fail(req, res, error, "Could not read the pay details.");
+  }
+});
+
+router.post("/hours/months/:month/review", async (req, res): Promise<void> => {
+  const asked = await monthRequest(req, res);
+  if (!asked) return;
+  try {
+    res.json(WriteMonthReviewResponse.parse(await monthReview(asked.month)));
+  } catch (error) {
+    fail(req, res, error, "Could not write the month up.");
   }
 });
 

@@ -1217,6 +1217,22 @@ export const GetMonthPayResponse = zod.object({
 
 
 /**
+ * @summary Write up where the month's time and money went. Nothing is saved.
+ */
+export const WriteMonthReviewParams = zod.object({
+  "month": zod.coerce.string()
+})
+
+export const WriteMonthReviewResponse = zod.object({
+  "lines": zod.array(zod.string()),
+  "money": zod.array(zod.string()),
+  "summary": zod.array(zod.string()),
+  "suggestions": zod.array(zod.string()),
+  "problem": zod.string()
+})
+
+
+/**
  * @summary Fix the hours of a month and write them to the budget sheet
  */
 export const ApproveMonthParams = zod.object({

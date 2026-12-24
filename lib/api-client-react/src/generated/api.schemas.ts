@@ -1117,6 +1117,14 @@ export interface MonthRecipient {
   email: string;
 }
 
+export interface MonthReview {
+  lines: string[];
+  money: string[];
+  summary: string[];
+  suggestions: string[];
+  problem: string;
+}
+
 export type MonthPaySheetOnlyItem = {
   name: string;
   hours: number;

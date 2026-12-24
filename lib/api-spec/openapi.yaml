@@ -283,6 +283,19 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MonthPay" }
+  /hours/months/{month}/review:
+    post:
+      operationId: writeMonthReview
+      tags: [hours]
+      summary: Write up where the month's time and money went. Nothing is saved.
+      parameters:
+        - { in: path, name: month, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MonthReview" }
   /hours/months/{month}/approve:
     post:
       operationId: approveMonth
@@ -2262,6 +2275,15 @@ components:
         name: { type: string }
         email: { type: string }
       required: [name, email]
+    MonthReview:
+      type: object
+      properties:
+        lines: { type: array, items: { type: string } }
+        money: { type: array, items: { type: string } }
+        summary: { type: array, items: { type: string } }
+        suggestions: { type: array, items: { type: string } }
+        problem: { type: string }
+      required: [lines, money, summary, suggestions, problem]
     MonthPay:
       type: object
       properties:
