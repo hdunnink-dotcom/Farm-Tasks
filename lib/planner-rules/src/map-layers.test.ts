@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { cleanMapFeature, geometryBounds, jobMapView, MAP_LAYERS, mapFeatureShown } from "./map-layers";
+
+const view = (task: string, extra = {}) => jobMapView({ task, group: "", workType: "", ...extra }, "2026-12-24");
+
+describe("jobMapView", () => {
+  it.each([
+    ["Planting natives along the creek", { layers: ["planting", "gullies"], planting: { year: 2027, status: "Planned" } }],
+    ["Hand release 2025 zones", { layers: ["planting", "gullies"], planting: { year: 2025, status: "Planted" } }],
+    ["Hand release", { layers: ["planting", "gullies"], planting: { status: "Planted" } }],
+    ["Spray blackberry in Gully 3", { layers: ["gullies", "weeds"] }],
+    ["Fix leaking trough", { layers: ["troughs", "tanks", "pumps", "valves", "pipes"] }],
+    ["Repair fence by the yards", { layers: ["fences", "fence-work", "gates"] }],
+    ["Mow between the rows in the orchard", { layers: ["orchards", "biogro"] }],
+    ["Move the steers to the next break", { layers: ["gates", "connections", "troughs", "yards"] }],
+    ["Clear the culvert", { layers: ["culverts", "gullies", "tracks"] }],
+    ["Reply emails", { layers: [] }],
+  ])("%s", (task, expected) => expect(view(task)).toEqual(expected));
+
+  it("uses the category and type of work when the words say nothing", () => {
+    expect(view("Tuesday job", { group: "Orchards" }).layers).toEqual(["orchards", "biogro"]);
+    expect(view("Zone 4", { group: "Gullies & Natives", workType: "Hand release" })).toEqual({ layers: ["planting", "gullies"], planting: { status: "Planted" } });
+  });
+
+  it("takes next winter as the planting season", () => {
+    const task = { task: "Plant natives", group: "", workType: "" };
+    expect(jobMapView(task, "2027-06-01").planting?.year).toBe(2027);
+    expect(jobMapView(task, "2027-10-01").planting?.year).toBe(2028);
+  });
+});
+
+it("shows only the planting shapes a job needs", () => {
+  const shape = { year: 2025, status: "Planted" };
+  expect(mapFeatureShown("planting", shape, { year: 2025, status: "Planted" })).toBe(true);
+  expect(mapFeatureShown("planting", shape, { year: 2027, status: "Planned" })).toBe(false);
+  expect(mapFeatureShown("planting", shape)).toBe(true);
+  expect(mapFeatureShown("gullies", {}, { year: 2027 })).toBe(true);
+});
+
+describe("cleanMapFeature", () => {
+  const point = (coordinates: unknown) => ({ type: "Feature", geometry: { type: "Point", coordinates }, properties: {} });
+  it("keeps what the map shows, and rounds", () => {
+    expect(cleanMapFeature({ type: "Feature", geometry: { type: "Point", coordinates: [172.123456789, -41.987654321, 50] }, properties: { name: " Block A ", year: "2025", status: "Planted", owner: "Kit", ha: 1.234 } }))
+      .toEqual({ type: "Feature", geometry: { type: "Point", coordinates: [172.123457, -41.987654] }, properties: { name: "Block A", year: 2025, status: "Planted", ha: 1.23 } });
+  });
+  it("refuses shapes it can't draw", () => {
+    for (const wrong of [null, {}, point("x"), point([1]), point([500, 0]), point([172, NaN]), { type: "Feature", geometry: { type: "Circle", coordinates: [172, -41] } }, { type: "Feature", geometry: { type: "Polygon", coordinates: [172, -41] } }, { type: "Feature", geometry: { type: "LineString", coordinates: [] } }]) {
+      expect(cleanMapFeature(wrong)).toBeNull();
+    }
+  });
+});
+
+it("finds the box around shapes", () => {
+  expect(geometryBounds([{ type: "Point", coordinates: [172, -41] }, { type: "LineString", coordinates: [[172.1, -41.2], [172.3, -41.1]] }])).toEqual([172, -41.2, 172.3, -41]);
+  expect(geometryBounds([null])).toBeNull();
+});
+
+it("gives every layer its own key", () => {
+  expect(new Set(MAP_LAYERS.map((layer) => layer.key)).size).toBe(MAP_LAYERS.length);
+});

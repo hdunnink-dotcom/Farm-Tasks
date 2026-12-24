@@ -1142,6 +1142,41 @@ export interface PaySettingsInput {
   departments?: PaySettingsInputDepartments;
 }
 
+/**
+ * GeoJSON features per layer key.
+ */
+export type FarmMapLayersLayers = {[key: string]: unknown[]};
+
+export interface FarmMapLayers {
+  /** GeoJSON features per layer key. */
+  layers: FarmMapLayersLayers;
+  atlasLink: string;
+  updatedAt: string | null;
+}
+
+export type MapLayersInputLayers = {[key: string]: unknown[]};
+
+export interface MapLayersInput {
+  layers?: MapLayersInputLayers;
+  /** @maxLength 500 */
+  atlasLink?: string;
+}
+
+export type MapLayersResultLayersItem = {
+  key: string;
+  label: string;
+  before: number;
+  after: number;
+  changed: boolean;
+  /** Shapes in the file that can't be drawn. */
+  skipped: number;
+};
+
+export interface MapLayersResult {
+  saved: boolean;
+  layers: MapLayersResultLayersItem[];
+}
+
 export interface SubmitDayInput {
   /** Auckland date. */
   date: string;
@@ -1811,6 +1846,10 @@ all?: string;
  * Set to true to include each place's shape. Without it geometry is null.
  */
 shapes?: string;
+};
+
+export type LoadMapLayersParams = {
+dryRun?: string;
 };
 
 export type ImportPlacesParams = {

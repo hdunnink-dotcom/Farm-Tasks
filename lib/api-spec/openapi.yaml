@@ -876,6 +876,37 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Place" }
+  /map/layers:
+    get:
+      operationId: getMapLayers
+      tags: [places]
+      summary: The shapes on the farm map, for signed-in members
+      responses:
+        "200":
+          description: Shapes per layer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FarmMapLayers" }
+    post:
+      operationId: loadMapLayers
+      tags: [places]
+      summary: Load shapes from an Atlas file. Shows the changes unless dryRun is "false" (Harnold). Layers left out stay as they are.
+      parameters:
+        - in: query
+          name: dryRun
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MapLayersInput" }
+      responses:
+        "200":
+          description: What changed, or would change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MapLayersResult" }
   /places/import:
     post:
       operationId: importPlaces
@@ -2221,6 +2252,40 @@ components:
         writesToSheet: { type: boolean }
         employeeCodes: { type: object, additionalProperties: { type: string } }
         departments: { type: object, additionalProperties: { type: string } }
+    FarmMapLayers:
+      type: object
+      properties:
+        layers:
+          type: object
+          description: GeoJSON features per layer key.
+          additionalProperties: { type: array, items: {} }
+        atlasLink: { type: string }
+        updatedAt: { type: string, nullable: true }
+      required: [layers, atlasLink, updatedAt]
+    MapLayersInput:
+      type: object
+      properties:
+        layers:
+          type: object
+          additionalProperties: { type: array, items: {} }
+        atlasLink: { type: string, maxLength: 500 }
+    MapLayersResult:
+      type: object
+      properties:
+        saved: { type: boolean }
+        layers:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              label: { type: string }
+              before: { type: number }
+              after: { type: number }
+              changed: { type: boolean }
+              skipped: { type: number, description: Shapes in the file that can't be drawn. }
+            required: [key, label, before, after, changed, skipped]
+      required: [saved, layers]
     SubmitDayInput:
       type: object
       properties:

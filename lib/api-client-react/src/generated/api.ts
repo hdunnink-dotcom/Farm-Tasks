@@ -40,6 +40,7 @@ import type {
   DayOrderInput,
   DayOrderResult,
   FarmAttachment,
+  FarmMapLayers,
   FarmSettings,
   FarmSettingsUpdate,
   FarmTask,
@@ -58,6 +59,9 @@ import type {
   ListPlacesParams,
   ListSprayRecordsParams,
   ListTaskMovesParams,
+  LoadMapLayersParams,
+  MapLayersInput,
+  MapLayersResult,
   MonthCheck,
   MonthPay,
   MonthResult,
@@ -4297,6 +4301,162 @@ export const useUpdatePlace = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdatePlaceMutationOptions(options));
+    }
+
+export const getGetMapLayersUrl = () => {
+
+
+
+
+  return `/api/map/layers`
+}
+
+/**
+ * @summary The shapes on the farm map, for signed-in members
+ */
+export const getMapLayers = async ( options?: Parameters<typeof customFetch>[1]): Promise<FarmMapLayers> => {
+
+  return customFetch<FarmMapLayers>(getGetMapLayersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMapLayersQueryKey = () => {
+    return [
+    `/api/map/layers`
+    ] as const;
+    }
+
+
+export const getGetMapLayersQueryOptions = <TData = Awaited<ReturnType<typeof getMapLayers>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMapLayers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMapLayersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMapLayers>>> = ({ signal }) => getMapLayers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMapLayers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMapLayersQueryResult = NonNullable<Awaited<ReturnType<typeof getMapLayers>>>
+export type GetMapLayersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The shapes on the farm map, for signed-in members
+ */
+
+export function useGetMapLayers<TData = Awaited<ReturnType<typeof getMapLayers>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMapLayers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMapLayersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getLoadMapLayersUrl = (params?: LoadMapLayersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/map/layers?${stringifiedParams}` : `/api/map/layers`
+}
+
+/**
+ * @summary Load shapes from an Atlas file. Shows the changes unless dryRun is "false" (Harnold). Layers left out stay as they are.
+ */
+export const loadMapLayers = async (mapLayersInput: MapLayersInput,
+    params?: LoadMapLayersParams, options?: Parameters<typeof customFetch>[1]): Promise<MapLayersResult> => {
+
+  return customFetch<MapLayersResult>(getLoadMapLayersUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(mapLayersInput)
+  }
+);}
+
+
+
+
+
+export const getLoadMapLayersMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loadMapLayers>>, TError,{data: BodyType<MapLayersInput>;params?: LoadMapLayersParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof loadMapLayers>>, TError,{data: BodyType<MapLayersInput>;params?: LoadMapLayersParams}, TContext> => {
+
+const mutationKey = ['loadMapLayers'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loadMapLayers>>, {data: BodyType<MapLayersInput>;params?: LoadMapLayersParams}> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  loadMapLayers(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoadMapLayersMutationResult = NonNullable<Awaited<ReturnType<typeof loadMapLayers>>>
+    export type LoadMapLayersMutationBody = BodyType<MapLayersInput>
+    export type LoadMapLayersMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Load shapes from an Atlas file. Shows the changes unless dryRun is "false" (Harnold). Layers left out stay as they are.
+ */
+export const useLoadMapLayers = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loadMapLayers>>, TError,{data: BodyType<MapLayersInput>;params?: LoadMapLayersParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof loadMapLayers>>,
+        TError,
+        {data: BodyType<MapLayersInput>;params?: LoadMapLayersParams},
+        TContext
+      > => {
+      return useMutation(getLoadMapLayersMutationOptions(options));
     }
 
 export const getImportPlacesUrl = (params?: ImportPlacesParams,) => {

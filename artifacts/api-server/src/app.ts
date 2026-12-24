@@ -42,7 +42,7 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.use(compression());
 app.use(cors({ origin: true, credentials: true }));
 // The places import reads its own larger body after the sign-in check.
-app.use(jsonBodies(["/api/places/import"]));
+app.use(jsonBodies(["/api/places/import", "/api/map/layers"]));
 app.use(express.urlencoded({ extended: true }));
 app.use(
   clerkMiddleware((req) => ({

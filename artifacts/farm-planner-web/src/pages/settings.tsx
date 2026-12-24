@@ -7,6 +7,7 @@ import { ErrorState, PageHeader, PlannerShell, SourcePill, SyncNotice } from '@/
 import { resolveDefaultLocation } from '@/lib/farm-settings-options';
 import { isSafeExternalUrl } from '@/lib/task-map-links';
 import { CALENDAR_LINK_ON, DEFAULT_WORK_DAYS } from '@workspace/planner-rules';
+import { MapShapesPanel } from '@/components/settings/map-shapes-panel';
 import { PaySettingsPanel } from '@/components/settings/pay-settings-panel';
 import { WorkDaysRow, type WorkDaysChange } from '@/components/settings/work-days-row';
 
@@ -265,6 +266,7 @@ export default function SettingsPage() {
           {member && <Link href="/sprays" className="mb-6 flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 text-sm font-semibold text-[hsl(var(--primary))] hover:underline md:p-7" data-testid="link-sprays"><SprayCan size={18} />Spray list</Link>}
           {member?.role === 'master' && <Link href="/spray-setup" className="mb-6 flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 text-sm font-semibold text-[hsl(var(--primary))] hover:underline md:p-7" data-testid="link-spray-setup"><FlaskConical size={18} />Spray stock and rules</Link>}
           {member?.isHarnold && <PaySettingsPanel people={workers.filter((worker) => worker.status === 'active')} categories={groups} />}
+          {member?.isHarnold && <MapShapesPanel />}
           {member?.isManager && <section className="mb-6 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-7" data-testid="panel-farm-settings">
            <div><p className="font-mono text-[10px] uppercase tracking-[.15em] text-[hsl(var(--primary))]">Shared task options</p><h2 className="mt-2 font-serif text-3xl text-[hsl(var(--foreground))]">Farm defaults</h2><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">These categories, types of work, locations, and defaults are used by every planner and phone.</p></div>
             <div className="mt-5 grid gap-5 md:grid-cols-2">

@@ -53,3 +53,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Farm shapes from Atlas: this repo is public
+*.geojson
+farm-map*.json

@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap, Marker, Popup } from 'maplibre-gl';
+import { aucklandDate, MAP_LAYERS, type MapFeature, type MapFeatureInfo, type MapLayerKey } from '@workspace/planner-rules';
+import { MapLayersPanel } from '@/components/map-layers-panel';
 import { useMapConfig } from '@/hooks/use-map-config';
-import { FARM_BOUNDS, farmMapStyle } from '@/lib/farm-map-style';
+import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
+import { FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, plantingFilter, shapeLayers, START_LAYERS, type MapLook } from '@/lib/farm-map-style';
+import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
 import type { MapPin } from '@/lib/map-pins';
 
 export type FarmMapProps = {
@@ -12,7 +16,28 @@ export type FarmMapProps = {
   onPick?: (latitude: number, longitude: number) => void;
   height?: number;
   ariaLabel?: string;
+  /** The job the map is about: it opens with that job's layers and area. */
+  job?: MapJob;
 };
+
+const LOOK_KEY = 'farm-map-look';
+const NO_LAYERS: Record<string, unknown[]> = {};
+type ShapeData = Exclude<GeoJSONSourceSpecification['data'], string>;
+const collection = (features: unknown[]) => ({ type: 'FeatureCollection', features }) as ShapeData;
+
+function keptLook(): MapLook {
+  try {
+    return localStorage.getItem(LOOK_KEY) === 'aerial' ? 'aerial' : 'simple';
+  } catch {
+    return 'simple';
+  }
+}
+
+/** "Area 14, 2025, Planted, 0.07 ha" */
+export function shapeText(layer: string, info: MapFeatureInfo): string {
+  const label = MAP_LAYERS.find((item) => item.key === layer)?.label ?? '';
+  return [info.name || label, info.year, info.status, info.ha ? `${info.ha} ha` : ''].filter(Boolean).join(', ');
+}
 
 export function webglAvailable(): boolean {
   if (typeof WebGL2RenderingContext === 'undefined' && typeof WebGLRenderingContext === 'undefined') return false;
@@ -24,7 +49,7 @@ export function webglAvailable(): boolean {
   }
 }
 
-const frame = 'w-full overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]';
+const frame = 'relative w-full overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]';
 
 function pinElement(pin: MapPin, selected: boolean, onClick: () => void): HTMLElement {
   const holder = document.createElement('div');
@@ -50,11 +75,32 @@ function pinElement(pin: MapPin, selected: boolean, onClick: () => void): HTMLEl
   return holder;
 }
 
-function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLabel = 'Farm map' }: FarmMapProps) {
+/** The job's layers, area and box, once its shapes are here. */
+export function useJobFocus(job?: MapJob): { focus: JobFocus | null; layers: Record<string, unknown[]>; atlasLink: string } {
+  const shapes = useMapLayers().data;
+  const layers = shapes?.layers ?? NO_LAYERS;
+  const places = usePlaceShapes(Boolean(job?.placeIds?.length)).data;
+  const jobKey = job ? JSON.stringify([job.task, job.group, job.workType, job.placeIds, job.latitude, job.longitude]) : '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- jobKey stands for the parts of the job the map uses
+  const focus = useMemo(() => (job ? jobFocus(job, aucklandDate(new Date()), places ?? [], layers) : null), [jobKey, places, layers]);
+  return { focus, layers, atlasLink: shapes?.atlasLink ?? '' };
+}
+
+function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLabel = 'Farm map', job }: FarmMapProps) {
+  const { focus, layers, atlasLink } = useJobFocus(job);
+  const [look, setLook] = useState<MapLook>(keptLook);
+  const [panelOpen, setPanelOpen] = useState(false);
+  /** Layers turned on or off by hand; these win over the job's own. */
+  const [byHand, setByHand] = useState<Partial<Record<MapLayerKey, boolean>>>({});
+  const jobLayers = focus?.view.layers.join() ?? '';
+  const shown = useMemo(() => new Set<string>(MAP_LAYERS.map((layer) => layer.key).filter((key) => byHand[key] ?? (START_LAYERS.includes(key) || jobLayers.split(',').includes(key)))), [byHand, jobLayers]);
+  const available = useMemo(() => new Set(Object.keys(layers).filter((key) => layers[key]?.length)), [layers]);
   const config = useMapConfig();
   const ready = config.isSuccess || config.isError;
   const linzKey = config.data?.linzApiKey ?? null;
   const box = useRef<HTMLDivElement>(null);
+  const frameBox = useRef<HTMLDivElement>(null);
+  const popup = useRef<Popup | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
   const markers = useRef<Marker[]>([]);
@@ -81,7 +127,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
         maplibre.setWorkerUrl(worker.default);
         map = new maplibre.Map({
           container: box.current,
-          style: farmMapStyle(linzKey),
+          style: farmMapStyle(linzKey, keptLook()),
           bounds: FARM_BOUNDS,
           fitBoundsOptions: { padding: 8 },
           maxZoom: 19,
@@ -90,10 +136,29 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
         });
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
-        map.on('click', (event) => latest.current.onPick?.(event.lngLat.lat, event.lngLat.lng));
-        libRef.current = maplibre;
-        mapRef.current = map;
-        setLoaded(true);
+        map.addControl(new maplibre.FullscreenControl({ container: frameBox.current ?? undefined }), 'top-right');
+        const live = map;
+        live.on('click', (event) => {
+          popup.current?.remove();
+          if (latest.current.onPick) { latest.current.onPick(event.lngLat.lat, event.lngLat.lng); return; }
+          const near = 6;
+          const hit = live.queryRenderedFeatures([[event.point.x - near, event.point.y - near], [event.point.x + near, event.point.y + near]])
+            .find((feature) => String(feature.source).startsWith('farm-') && !['farm-boundary', 'farm-focus', 'farm-fade'].includes(String(feature.source)));
+          if (hit) popup.current = new maplibre.Popup({ closeButton: false, maxWidth: '220px' }).setLngLat(event.lngLat).setText(shapeText(String(hit.source).slice(5), hit.properties as MapFeatureInfo)).addTo(live);
+        });
+        live.on('load', () => {
+          if (cancelled) return;
+          for (const { key } of MAP_LAYERS) live.addSource(layerSource(key), { type: 'geojson', data: collection([]) });
+          live.addSource('farm-fade', { type: 'geojson', data: collection([]) });
+          live.addSource('farm-focus', { type: 'geojson', data: collection([]) });
+          MAP_LAYERS.forEach(({ key }) => shapeLayers(key).forEach((layer) => live.addLayer(layer)));
+          live.addLayer({ id: 'farm-fade', type: 'fill', source: 'farm-fade', paint: { 'fill-color': '#eef0e2', 'fill-opacity': 0.55, 'fill-antialias': false } });
+          live.addLayer({ id: 'farm-focus', type: 'line', source: 'farm-focus', paint: { 'line-color': '#1f3d2d', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
+          MAP_LAYERS.forEach(({ key }) => { const label = labelLayer(key); if (label) live.addLayer(label); });
+          libRef.current = maplibre;
+          mapRef.current = live;
+          setLoaded(true);
+        });
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -108,6 +173,41 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
     };
   }, [ready, linzKey]);
 
+  // The shapes, and which of them show.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!loaded || !map) return;
+    for (const { key } of MAP_LAYERS) (map.getSource(layerSource(key)) as GeoJSONSource | undefined)?.setData(collection(layers[key] ?? []));
+  }, [loaded, layers]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!loaded || !map) return;
+    for (const { key } of MAP_LAYERS) {
+      const visibility = shown.has(key) ? 'visible' : 'none';
+      [...shapeLayers(key), labelLayer(key)].forEach((layer) => { if (layer) map.setLayoutProperty(layer.id, 'visibility', visibility); });
+    }
+    if (map.getLayer('aerial')) map.setLayoutProperty('aerial', 'visibility', look === 'aerial' ? 'visible' : 'none');
+    map.setPaintProperty('farm-fade', 'fill-color', look === 'aerial' ? '#101a14' : '#eef0e2');
+  }, [loaded, shown, look]);
+
+  const planting = focus?.view.planting;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!loaded || !map) return;
+    // Switched on by hand, the planting layer shows every year.
+    const filter = byHand.planting ? null : plantingFilter(planting);
+    for (const part of ['fill', 'line', 'label']) map.setFilter(`${layerSource('planting')}:${part}`, filter);
+  }, [loaded, planting, byHand.planting]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!loaded || !map) return;
+    const shapes: MapFeature[] = focus?.shapes ?? [];
+    (map.getSource('farm-focus') as GeoJSONSource).setData(collection(shapes));
+    (map.getSource('farm-fade') as GeoJSONSource).setData(collection(fadeAround(shapes)));
+  }, [loaded, focus]);
+
   useEffect(() => {
     const map = mapRef.current;
     const lib = libRef.current;
@@ -117,14 +217,22 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
       element: pinElement(pin, pin.id === selectedId, () => latest.current.onSelect?.(pin.id)),
     }).setLngLat([pin.lng, pin.lat]).addTo(map));
     const selected = latest.current.pins.find((pin) => pin.id === selectedId);
-    if (selected) map.easeTo({ center: [selected.lng, selected.lat], zoom: Math.max(map.getZoom(), 17), duration: 400 });
+    if (focus?.shapes.length && focus.bounds) map.fitBounds(focus.bounds, { padding: 36, maxZoom: 18, duration: 400 });
+    else if (selected) map.easeTo({ center: [selected.lng, selected.lat], zoom: Math.max(map.getZoom(), 17), duration: 400 });
     else if (latest.current.pins.length === 1) map.easeTo({ center: [latest.current.pins[0].lng, latest.current.pins[0].lat], zoom: Math.max(map.getZoom(), 17), duration: 400 });
     else if (latest.current.pins.length > 1) {
       const lngs = latest.current.pins.map((pin) => pin.lng);
       const lats = latest.current.pins.map((pin) => pin.lat);
       map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 48, maxZoom: 17, duration: 400 });
-    }
-  }, [loaded, pinKey, selectedId]);
+    } else map.fitBounds(FARM_BOUNDS, { padding: 8, duration: 400 });
+  }, [loaded, pinKey, selectedId, focus]);
+
+  const switchLook = () => {
+    const next = look === 'simple' ? 'aerial' : 'simple';
+    setLook(next);
+    try { localStorage.setItem(LOOK_KEY, next); } catch { /* It just starts simple next time. */ }
+  };
+  const mapButton = 'min-h-9 rounded-lg bg-[hsl(var(--card))] px-3 text-xs font-semibold shadow';
 
   useEffect(() => {
     const map = mapRef.current;
@@ -133,8 +241,17 @@ function LiveFarmMap({ pins, selectedId, onSelect, onPick, height = 280, ariaLab
 
   if (failed) return <MapUnavailable height={height} />;
   return (
-    <div className={frame} style={{ height }} data-testid="farm-map">
+    <div ref={frameBox} className={frame} style={{ height }} data-testid="farm-map">
       <div ref={box} role="application" aria-label={ariaLabel} style={{ width: '100%', height: '100%' }} />
+      <div className="absolute left-2 top-2 flex gap-2">
+        <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen(!panelOpen)} className={mapButton}>Layers</button>
+        {linzKey && <button type="button" onClick={switchLook} className={mapButton}>{look === 'simple' ? 'Aerial' : 'Simple'}</button>}
+      </div>
+      {panelOpen && (
+        <div className="absolute bottom-2 left-2 top-14 flex items-start">
+          <MapLayersPanel available={available} shown={shown} atlasLink={atlasLink} onToggle={(key) => setByHand({ ...byHand, [key]: !shown.has(key) })} />
+        </div>
+      )}
     </div>
   );
 }
@@ -147,7 +264,20 @@ function MapUnavailable({ height }: { height: number }) {
   );
 }
 
-/** The farm map: LINZ aerial photos (when a key is set) with numbered task pins. */
+/** A job's own map on its card. Nothing when the job has no spot, or the phone can't draw maps. */
+export function JobMap({ job }: { job: MapJob & { id: string; done?: boolean } }) {
+  const [supported] = useState(webglAvailable);
+  return supported ? <LiveJobMap job={job} /> : null;
+}
+
+function LiveJobMap({ job }: { job: MapJob & { id: string; done?: boolean } }) {
+  const { focus } = useJobFocus(job);
+  if (!focus?.bounds) return null;
+  const pinned = typeof job.latitude === 'number' && typeof job.longitude === 'number';
+  return <LiveFarmMap job={job} height={240} ariaLabel="Map of this job" pins={pinned ? [{ id: job.id, lat: job.latitude as number, lng: job.longitude as number, label: job.task, number: 1, done: Boolean(job.done) }] : []} />;
+}
+
+/** The farm map: the farm's shapes, drawn simply or on the LINZ photo, with numbered task pins. */
 export function FarmMap(props: FarmMapProps) {
   const [supported] = useState(webglAvailable);
   if (!supported) return <MapUnavailable height={props.height ?? 280} />;

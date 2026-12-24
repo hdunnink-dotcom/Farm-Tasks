@@ -9,6 +9,7 @@ import dailyPlanRouter from "./daily-plan";
 import farmSettingsRouter from "./farm-settings";
 import weatherRouter from "./weather";
 import mapConfigRouter from "./map-config";
+import farmMapRouter from "./farm-map";
 import pinsRouter from "./pins";
 import hoursRouter from "./hours";
 import monthsRouter from "./months";
@@ -30,6 +31,7 @@ router.use(dailyPlanRouter);
 router.use(farmSettingsRouter);
 router.use(weatherRouter);
 router.use(mapConfigRouter);
+router.use(farmMapRouter);
 router.use(pinsRouter);
 // Before the hours routes, whose /hours/:memberId/:taskId would take these paths.
 router.use(monthsRouter);

@@ -2748,6 +2748,45 @@ export const UpdatePlaceResponse = zod.object({
 
 
 /**
+ * @summary The shapes on the farm map, for signed-in members
+ */
+export const GetMapLayersResponse = zod.object({
+  "layers": zod.record(zod.string(), zod.array(zod.unknown())).describe('GeoJSON features per layer key.'),
+  "atlasLink": zod.string(),
+  "updatedAt": zod.string().nullable()
+})
+
+
+/**
+ * @summary Load shapes from an Atlas file. Shows the changes unless dryRun is "false" (Harnold). Layers left out stay as they are.
+ */
+export const LoadMapLayersQueryParams = zod.object({
+  "dryRun": zod.coerce.string().optional()
+})
+
+export const loadMapLayersBodyAtlasLinkMax = 500;
+
+
+
+export const LoadMapLayersBody = zod.object({
+  "layers": zod.record(zod.string(), zod.array(zod.unknown())).optional(),
+  "atlasLink": zod.string().max(loadMapLayersBodyAtlasLinkMax).optional()
+})
+
+export const LoadMapLayersResponse = zod.object({
+  "saved": zod.boolean(),
+  "layers": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "before": zod.number(),
+  "after": zod.number(),
+  "changed": zod.boolean(),
+  "skipped": zod.number().describe('Shapes in the file that can\'t be drawn.')
+}))
+})
+
+
+/**
  * @summary Load places from Atlas. Shows the changes unless dryRun is "false" (Harnold).
  */
 export const ImportPlacesQueryParams = zod.object({

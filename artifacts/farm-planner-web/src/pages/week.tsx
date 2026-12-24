@@ -183,7 +183,7 @@ export default function WeekPage() {
         {syncFeedback && <div className="mb-5 rounded-xl border border-[hsl(var(--accent)/.45)] bg-[hsl(var(--accent)/.12)] px-4 py-3 text-xs font-medium text-[hsl(var(--accent-foreground))]" role="status" data-testid="status-sync-feedback-week">{syncFeedback}</div>}
 
         <section id="week-map" className="mb-6 print:hidden" aria-label="Map of this week's tasks" data-testid="week-map">
-          <FarmMap pins={weekPins} selectedId={mapTask ? mapTask.id : null} onSelect={setMapTaskId} height={300} ariaLabel="Map of this week's tasks" />
+          <FarmMap pins={weekPins} job={mapTask} selectedId={mapTask ? mapTask.id : null} onSelect={setMapTaskId} height={300} ariaLabel="Map of this week's tasks" />
           {mapTask ? (
             <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-[hsl(var(--muted)/.5)] px-3 py-2 text-sm" data-testid="week-map-selected">
               <span className="min-w-0 truncate font-medium">{pinNumbers[mapTask.id]}. {mapTask.task}{mapTask.location ? ` · ${mapTask.location}` : ''}</span>
