@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap, Marker } from 'maplibre-gl';
-import { aucklandDate, type MapFeature } from '@workspace/planner-rules';
+import { aucklandDate, geometryBounds, type MapFeature } from '@workspace/planner-rules';
 import { MapCard } from '@/components/map-card';
 import { MapLayersPanel } from '@/components/map-layers-panel';
 import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
@@ -27,6 +27,8 @@ export type FarmMapProps = {
   ariaLabel?: string;
   /** The job the map is about: it opens with that job's layers and area. */
   job?: MapJob;
+  /** The map is the page: one finger moves it, a pin always shows its card, and it only moves to go to a place. */
+  page?: boolean;
 };
 
 const LOOK_KEY = 'farm-map-look';
@@ -79,7 +81,7 @@ function pinElement(pin: MapPin, selected: boolean, onClick: () => void): HTMLEl
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = String(pin.number);
-  button.setAttribute('aria-label', `Task ${pin.number}: ${pin.label}`);
+  button.setAttribute('aria-label', pin.jobs ? pin.label : `Task ${pin.number}: ${pin.label}`);
   const size = selected ? 36 : 28;
   Object.assign(button.style, {
     width: `${size}px`,
@@ -110,9 +112,11 @@ export function useJobFocus(job?: MapJob): { focus: JobFocus | null; layers: Rec
 }
 
 /** After a tap the map stays where it is; a place picked from the list is brought into view. */
+/** The width under which the app uses its phone layout. */
+const PHONE = '(max-width: 1023px)';
 const TAP_SETTLES_MS = 600;
 
-function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pickedIds, height = 280, ariaLabel = 'Farm map', job }: FarmMapProps) {
+function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false }: FarmMapProps) {
   const picking = Boolean(onPick);
   const { focus, layers, atlasLink } = useJobFocus(picking ? { task: '', placeIds: pickedIds ?? [] } : job);
   const areas = usePlaceShapes(picking).data;
@@ -132,8 +136,8 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
   };
   const available = useMemo(() => new Set(Object.keys(shapes)), [shapes]);
   const planting = useMemo(() => plantingLegend(shapes), [shapes]);
-  /** What was tapped: shapes on one spot, or a job's pin. */
-  const [tapped, setTapped] = useState<{ shapes: Array<{ key: ShownKey; index: number }>; at: number } | { pin: string } | null>(null);
+  /** What was tapped: shapes on one spot, or a pin with its jobs. */
+  const [tapped, setTapped] = useState<{ shapes: Array<{ key: ShownKey; index: number }>; at: number } | { pin: string; at: number } | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
   const shapesQuery = useMapLayers();
   const box = useRef<HTMLDivElement>(null);
@@ -141,8 +145,12 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
   const markers = useRef<Marker[]>([]);
-  const latest = useRef({ pins, onSelect, onPick, areas, fullScreen: false });
-  latest.current = { pins, onSelect, onPick, areas, fullScreen };
+  const latest = useRef({ pins, onSelect, onPick, areas, large: page, cards: page });
+  /** Nothing about the job shows beside the map, so its card shows on it. */
+  const large = page || fullScreen;
+  /** On a phone the card would cover a small map, so it waits for full screen. */
+  const showCards = large || !window.matchMedia?.(PHONE).matches;
+  latest.current = { pins, onSelect, onPick, areas, large, cards: showCards };
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const pinKey = pins.map((pin) => `${pin.id}:${pin.lat}:${pin.lng}:${pin.number}:${pin.done}`).join('|');
@@ -169,14 +177,14 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
           fitBoundsOptions: { padding: 8 },
           maxZoom: 19,
           // While picking on a phone one finger moves the map. With a mouse the wheel still scrolls the form.
-          cooperativeGestures: !(latest.current.onPick && window.matchMedia?.('(pointer: coarse)').matches),
+          cooperativeGestures: !page && !(latest.current.onPick && window.matchMedia?.('(pointer: coarse)').matches),
           attributionControl: { compact: true },
         });
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
         const full = new maplibre.FullscreenControl({ container: frameBox.current ?? undefined });
         full.on('fullscreenstart', () => setFullScreen(true));
-        full.on('fullscreenend', () => setFullScreen(false));
+        full.on('fullscreenend', () => { setFullScreen(false); if (!page && window.matchMedia?.(PHONE).matches) setTapped(null); });
         map.addControl(full, 'top-right');
         const live = map;
         // Full screen shows the same piece of farm, larger.
@@ -194,11 +202,11 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
             latest.current.onPick(lat, lng, placeAt(latest.current.areas ?? [], lat, lng)?.id ?? null);
             return;
           }
-          const hits = tappedShapes(live, event.point);
+          const hits = latest.current.cards ? tappedShapes(live, event.point) : [];
           setTapped(hits.length ? { shapes: hits, at: 0 } : null);
           if (hits.length) setPanelOpen(false);
           // In full screen a tap beside the pins lets go of the job, and the map stays where it is.
-          if (latest.current.fullScreen) { tappedAt.current = Date.now(); latest.current.onSelect?.(null); }
+          if (latest.current.large) { tappedAt.current = Date.now(); latest.current.onSelect?.(null); }
         });
         live.on('load', () => {
           if (cancelled) return;
@@ -244,8 +252,11 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
   const spot = tapped && 'shapes' in tapped ? tapped.shapes[tapped.at] : undefined;
   const tappedShape = spot && shown.has(spot.key) ? shapes[spot.key]?.[spot.index] : undefined;
   useEffect(() => {
-    if (loaded) (mapRef.current?.getSource('farm-tapped') as GeoJSONSource | undefined)?.setData(collection(tappedShape ? [{ ...tappedShape, properties: {} }] : []));
-  }, [loaded, tappedShape]);
+    // A place without a shape gets a ring on its spot.
+    const spot = page && focus?.bounds && !focus.shapes.length ? { type: 'Feature', geometry: { type: 'Point', coordinates: focus.bounds.slice(0, 2) } } : undefined;
+    const marked = tappedShape ?? spot;
+    if (loaded) (mapRef.current?.getSource('farm-tapped') as GeoJSONSource | undefined)?.setData(collection(marked ? [{ ...marked, properties: {} }] : []));
+  }, [loaded, tappedShape, page, focus]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -269,14 +280,24 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
     map.setPaintProperty('farm-picked', 'fill-opacity', picking ? 0.45 : 0);
   }, [loaded, focus, picking]);
 
+  const lit = selectedId ?? (page && tapped && 'pin' in tapped ? tapped.pin : null);
+  const wentTo = useRef<JobFocus | 'farm' | null>(null);
   useEffect(() => {
     const map = mapRef.current;
     const lib = libRef.current;
     if (!loaded || !map || !lib) return;
     markers.current.forEach((marker) => marker.remove());
     markers.current = latest.current.pins.map((pin) => new lib.Marker({
-      element: pinElement(pin, pin.id === selectedId, () => { setTapped({ pin: pin.id }); setPanelOpen(false); latest.current.onSelect?.(pin.id); }),
+      element: pinElement(pin, pin.id === lit, () => { setTapped({ pin: pin.id, at: 0 }); setPanelOpen(false); latest.current.onSelect?.(pin.id); }),
     }).setLngLat([pin.lng, pin.lat]).addTo(map));
+    if (page) {
+      const farm = geometryBounds(((shapes[ALWAYS_ON] ?? []) as MapFeature[]).map((shape) => shape.geometry));
+      if (focus?.bounds && wentTo.current !== focus) { setTapped(null); map.fitBounds(focus.bounds, { padding: 48, maxZoom: 18, duration: 400 }); }
+      // It opens on the whole farm, as large as it goes.
+      else if (!wentTo.current && farm) map.fitBounds(farm, { padding: 24, duration: 0 });
+      wentTo.current = focus ?? (wentTo.current || (farm ? 'farm' : null));
+      return;
+    }
     if (Date.now() - tappedAt.current < TAP_SETTLES_MS) return;
     const selected = latest.current.pins.find((pin) => pin.id === selectedId);
     if (focus?.shapes.length && focus.bounds) map.fitBounds(focus.bounds, { padding: 36, maxZoom: 18, duration: 400 });
@@ -287,7 +308,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
       const lats = latest.current.pins.map((pin) => pin.lat);
       map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 48, maxZoom: 17, duration: 400 });
     } else map.fitBounds(FARM_BOUNDS, { padding: 8, duration: 400 });
-  }, [loaded, pinKey, selectedId, focus]);
+  }, [loaded, pinKey, lit, focus, page, shapes]);
 
   const switchLook = () => {
     const next = look === 'simple' ? 'aerial' : 'simple';
@@ -295,13 +316,15 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
     try { localStorage.setItem(LOOK_KEY, next); } catch { /* It just starts simple next time. */ }
   };
   // Outside full screen the page itself shows the job of a pin, under the map.
-  const pin = tapped && 'pin' in tapped && fullScreen ? pins.find((item) => item.id === tapped.pin) : undefined;
-  const cards: CardInfo[] = pin ? [{ title: pin.label, kind: 'Job', rows: pin.rows ?? [], place: '' }]
+  const pin = tapped && 'pin' in tapped && large ? pins.find((item) => item.id === tapped.pin) : undefined;
+  const jobs = pin ? pin.jobs ?? [{ id: pin.id, title: pin.label, rows: pin.rows ?? [] }] : [];
+  const cards: CardInfo[] = pin ? jobs.map(({ title, rows }) => ({ title, kind: 'Job', rows, place: '' }))
     : tapped && 'shapes' in tapped && tappedShape ? tapped.shapes.map(({ key, index }) => cardOf(key, shapes[key]?.[index]?.properties ?? {})) : [];
   const openPin = () => {
     // The job opens over the page, which full screen hides.
     frameBox.current?.querySelector<HTMLButtonElement>('.maplibregl-ctrl-shrink')?.click();
-    if (pin) onOpen?.(pin.id);
+    const opened = jobs[tapped?.at ?? 0];
+    if (opened) onOpen?.(opened.id);
   };
   const photoOn = look === 'aerial';
   const note = mapNote(shapesQuery, available.has(ALWAYS_ON));
@@ -327,8 +350,8 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
         </div>
       )}
       <MapCard
-        cards={cards} at={tapped && 'shapes' in tapped ? tapped.at : 0} workLinks={workLinks}
-        onPick={(at) => setTapped(tapped && 'shapes' in tapped ? { ...tapped, at } : tapped)}
+        cards={cards} at={tapped?.at ?? 0} workLinks={workLinks}
+        onPick={(at) => setTapped(tapped && { ...tapped, at })}
         onClose={() => { setTapped(null); if (pin) onSelect?.(null); }}
         onOpen={pin && onOpen ? openPin : undefined}
       />

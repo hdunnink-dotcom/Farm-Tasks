@@ -11,6 +11,8 @@ export type MapPin = {
   done: boolean;
   /** What the pin's card says about the job. */
   rows?: Array<[label: string, value: string]>;
+  /** When several jobs share the spot: one card for each. */
+  jobs?: Array<{ id: string; title: string; rows: Array<[label: string, value: string]> }>;
 };
 
 export function pinRows(task: Partial<FarmTask>): Array<[label: string, value: string]> {

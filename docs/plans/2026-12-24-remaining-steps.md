@@ -49,3 +49,25 @@ Built on `claude/admiring-pasteur-n2vo2t`, one step at a time. Nothing goes to m
 
 - Leave days for employees: annual, sick, public holiday, alternative day.
 - The Smartly file has the same layout as now. Codes are kept in the app's settings, not in the repo. Alex hasn't been asked yet; nothing is sent to Smartly without Harnold.
+
+## Added 24 Dec (evening)
+
+Steps 1 to 4 and 6 to 9 are live. Still to build:
+
+### Map from anywhere
+
+- A map button in the phone's top bar and in the PC menu, on every page. It opens `/map`: the farm map over the whole page.
+- Pins: today, this week, all open jobs, or none. A pin shows its card, and opens the job.
+- "Go to" picks a place and zooms to it.
+
+### Step 5: compare with Jibble
+
+- While Jibble fills the budget sheet, the month check can compare the app's hours with the sheet's rows for that month, per person and per day.
+- It only reads the sheet. Yurts hours are left out on both sides. Days that differ by less than a quarter hour count as the same.
+
+### Step 10: tick lists
+
+- Harnold makes lists in Settings: a name, weekly or monthly, the lines, and who it is for (everyone, or picked people).
+- They show on Today. A tick is shared: it says who ticked it and when. Ticks wait on the phone when there is no signal.
+- A weekly list starts again on Monday, a monthly list on the 1st. Harnold sees what was left open last time.
+- Ticks are not hours.

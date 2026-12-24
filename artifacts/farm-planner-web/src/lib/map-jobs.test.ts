@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { testJob } from '@/components/plan/plan-test-data';
+import { mapJobs, spotPins } from './map-jobs';
+
+const at = (id: string, over = {}) => testJob(id, { latitude: -41.21, longitude: 172.9, ...over });
+const ids = (jobs: Array<{ id: string }>) => jobs.map((job) => job.id).join(' ');
+
+describe('jobs on the map page', () => {
+  // A Thursday.
+  const today = '2026-12-24';
+  const jobs = [
+    at('now', { scheduledDates: ['2026-12-23', today] }), at('sunday', { scheduledDates: ['2026-12-27'] }), at('monday', { scheduledDates: ['2026-12-28'] }),
+    at('late', { scheduledDates: ['2026-12-01'] }), at('no-day', { scheduledDates: [], calendarStart: '' }), at('done', { scheduledDates: [today], done: true }),
+  ];
+  it('shows today, this week up to Sunday, or everything still open', () => {
+    expect(ids(mapJobs(jobs, 'today', today))).toBe('now');
+    expect(ids(mapJobs(jobs, 'week', today))).toBe('now sunday');
+    expect(ids(mapJobs(jobs, 'open', today))).toBe('now sunday monday late no-day');
+    expect(mapJobs(jobs, 'none', today)).toEqual([]);
+  });
+
+  it('puts jobs on the same spot under one pin that says how many', () => {
+    const pins = spotPins([at('a', { task: 'Mow' }), at('b', { task: 'Prune' }), at('c', { latitude: -41.2 }), at('d', { latitude: null })]);
+    expect(pins.map(({ id, number, label }) => ({ id, number, label }))).toEqual([{ id: 'a', number: 2, label: '2 jobs here' }, { id: 'c', number: 1, label: expect.any(String) }]);
+    expect(pins[0]!.jobs!.map((job) => job.title)).toEqual(['Mow', 'Prune']);
+  });
+});

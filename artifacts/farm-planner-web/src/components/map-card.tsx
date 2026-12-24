@@ -31,7 +31,7 @@ export function MapCard({ cards, at, onPick, onClose, onOpen, workLinks }: {
           {cards.map((item, index) => (
             <button
               key={index} type="button" aria-pressed={index === at} aria-label={[item.short ?? item.title, item.kind].filter(Boolean).join(', ')} onClick={() => onPick(index)}
-              className={`min-h-9 rounded-lg border px-2.5 text-xs font-semibold ${index === at ? 'border-transparent bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border-[hsl(var(--border))]'}`}
+              className={`min-h-9 max-w-full truncate rounded-lg border px-2.5 text-xs font-semibold ${index === at ? 'border-transparent bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border-[hsl(var(--border))]'}`}
             >{item.short ?? item.title}</button>
           ))}
         </div>

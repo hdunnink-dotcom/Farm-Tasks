@@ -35,6 +35,7 @@ import {
   CalendarRange,
   Inbox,
   Clock,
+  Route,
 } from 'lucide-react';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { getListFarmTasksQueryKey, type FarmTask, useListFarmTasks } from '@workspace/api-client-react';
@@ -77,7 +78,8 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
     ...(me?.isHarnold ? [{ href: '/needs-you', label: 'Needs you', mobileLabel: 'Needs you', icon: Inbox, harnoldDesktopOnly: true, badge: needsYou }] : []),
     // Phones have it at the top of the screen.
     { href: '/find', label: 'Find', mobileLabel: 'Find', icon: Search, desktopOnly: true },
-    { href: '/week', label: 'Weekly route', mobileLabel: 'Week', icon: Map },
+    { href: '/map', label: 'Farm map', mobileLabel: 'Map', icon: Map, desktopOnly: true },
+    { href: '/week', label: 'Weekly route', mobileLabel: 'Week', icon: Route },
     { href: '/tasks', label: 'All tasks', mobileLabel: 'Tasks', icon: ClipboardList },
     ...(me ? [{ href: '/hours', label: 'Hours', mobileLabel: 'Hours', icon: Clock }] : []),
     ...(me ? [{ href: '/crew-plan', label: 'Crew plan', mobileLabel: 'Crew', icon: Users, managerOnlyOnDesktop: true }] : []),
@@ -212,13 +214,16 @@ export function PlannerShell({
       <main className="planner-main">
         <header className="mobile-topbar items-center justify-between border-b border-[hsl(var(--border))] bg-[hsl(42_45%_97%/.92)] px-5 py-4 backdrop-blur-md">
           <Link href="/" data-testid="link-mobile-brand"><FieldMark compact /></Link>
-          <div className="flex items-center gap-4">
-            <div className="flex max-w-[11rem] items-center gap-2 font-mono text-[9px] uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]" aria-live="polite" data-testid="mobile-sync-status">
+          <div className="flex min-w-0 items-center gap-1">
+            <div className="mr-2 flex min-w-0 max-w-[11rem] items-center gap-2 font-mono text-[9px] uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]" aria-live="polite" data-testid="mobile-sync-status">
               <span className={`size-2 shrink-0 rounded-full ${statusNeedsAttention ? 'bg-[hsl(var(--accent))]' : 'bg-[hsl(76_44%_45%)]'}`} />
               <span className="truncate">{statusLabel}</span>
             </div>
             {isLoaded && isSignedIn && (
-              <Link href="/find" aria-label="Find jobs" data-testid="link-mobile-find" className="flex size-11 items-center justify-center rounded-full text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Search size={21} aria-hidden="true" /></Link>
+              <>
+                <Link href="/map" aria-label="Farm map" data-testid="link-mobile-map" className="flex size-11 shrink-0 items-center justify-center rounded-full text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Map size={21} aria-hidden="true" /></Link>
+                <Link href="/find" aria-label="Find jobs" data-testid="link-mobile-find" className="mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Search size={21} aria-hidden="true" /></Link>
+              </>
             )}
             {isLoaded && isSignedIn && <UserButton />}
             {isLoaded && !isSignedIn && (
