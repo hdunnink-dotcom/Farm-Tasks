@@ -1,24 +1,33 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MAP_LAYERS } from '@workspace/planner-rules';
-import { FARM_BOUNDS, LINZ_ATTRIBUTION, farmMapStyle, labelLayer, linzAerialTiles, plantingFilter, shapeLayers } from './farm-map-style';
+import { areaShade, FARM_BOUNDS, LINZ_ATTRIBUTION, PHOTO_FOLDER, farmMapStyle, labelLayer, plantingFilter, shapeLayers } from './farm-map-style';
 
 describe('farmMapStyle', () => {
-  it('uses LINZ aerial photos with attribution when a key is set', () => {
-    const style = farmMapStyle('abc123');
-    const aerial = style.sources.aerial;
-    expect(aerial).toMatchObject({ type: 'raster', tileSize: 256, attribution: LINZ_ATTRIBUTION });
-    expect((aerial as { tiles: string[] }).tiles[0]).toBe('https://basemaps.linz.govt.nz/v1/tiles/tasman-2024-2025-0.25m/WebMercatorQuad/{z}/{x}/{y}.webp?api=abc123');
+  it("uses the app's own copy of the 2024 photo, with attribution", () => {
+    const style = farmMapStyle('https://farm.example/');
+    expect(style.sources.aerial).toMatchObject({
+      type: 'raster', tiles: ['https://farm.example/farm-photo-2024/{z}/{x}/{y}.webp'], bounds: FARM_BOUNDS, attribution: LINZ_ATTRIBUTION,
+    });
     expect(style.layers.map((layer) => layer.id)).toEqual(['land', 'aerial']);
   });
 
-  it('falls back to a plain background without a key', () => {
-    const style = farmMapStyle(null);
-    expect(style.sources).toEqual({});
-    expect(style.layers.map((layer) => layer.id)).toEqual(['land']);
-  });
-
-  it('escapes the key inside the tile address', () => {
-    expect(linzAerialTiles('a&b=c')).toContain('?api=a%26b%3Dc');
+  it('has a photo file for every part of the farm the map can ask for', () => {
+    const [west, south, east, north] = FARM_BOUNDS;
+    const { minzoom, maxzoom } = farmMapStyle('/').sources.aerial as { minzoom: number; maxzoom: number };
+    const y = (lat: number, zoom: number) => Math.floor((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2 * 2 ** zoom);
+    const x = (lng: number, zoom: number) => Math.floor((lng + 180) / 360 * 2 ** zoom);
+    const missing: string[] = [];
+    for (let zoom = minzoom; zoom <= maxzoom; zoom += 1) {
+      for (let column = x(west, zoom); column <= x(east, zoom); column += 1) {
+        for (let row = y(north, zoom); row <= y(south, zoom); row += 1) {
+          const file = `${PHOTO_FOLDER}/${zoom}/${column}/${row}.webp`;
+          if (!existsSync(path.resolve(import.meta.dirname, '../../public', file))) missing.push(file);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 
   it('frames the Ngātīmoti farm', () => {
@@ -32,9 +41,13 @@ describe('farmMapStyle', () => {
 
 describe('the shapes', () => {
   it('opens simple, with the photo ready underneath', () => {
-    const photo = (look?: 'simple' | 'aerial') => farmMapStyle('key', look).layers.find((layer) => layer.id === 'aerial')?.layout;
+    const photo = (look?: 'simple' | 'aerial') => farmMapStyle('/', look).layers.find((layer) => layer.id === 'aerial')?.layout;
     expect(photo()).toEqual({ visibility: 'none' });
     expect(photo('aerial')).toEqual({ visibility: 'visible' });
+  });
+  it('shades areas lightly on the photo, so the ground shows', () => {
+    expect(areaShade('gullies', 'simple')).toBeCloseTo(0.28);
+    expect(areaShade('gullies', 'aerial')).toBeCloseTo(0.07);
   });
   it('draws every layer, each part with its own id', () => {
     const ids = MAP_LAYERS.flatMap(({ key }) => [...shapeLayers(key), labelLayer(key)]).filter((layer) => layer !== null).map((layer) => layer.id);

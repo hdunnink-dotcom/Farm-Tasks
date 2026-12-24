@@ -77,7 +77,8 @@ if (staticDir) {
   app.use(express.static(root, {
     index: false,
     setHeaders: (res, filePath) => {
-      if (filePath.includes(`${path.sep}assets${path.sep}`)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      // Built files and the farm photo never change under the same name.
+      if (/[\\/](assets|farm-photo-\d+)[\\/]/.test(filePath)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     },
   }));
   app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {

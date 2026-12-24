@@ -210,7 +210,7 @@ Two levels, decided 12 Dec.
 - PR #9 `claude/farm-map` (open) adds a map with aerial photos inside the app.
   - It puts numbered task pins on the week page.
   - It adds "Pick on map" to the task form.
-  - The LINZ key is set on Cloud Run as `LINZ_BASEMAPS_API_KEY`. Never commit it.
+  - No LINZ key is needed: the app carries its own cut of the free 2024 LINZ photo (`scripts/farm-photo.py`).
 - PR #8 `claude/location-picker` (open) adds quick add with a location field and current position. Harnold hasn't decided on it yet.
 - How the map ties into this plan:
   - Every job gets a pin or an area, so new crew can find the job. This is the guidance they need because they don't know the property yet.
@@ -262,11 +262,11 @@ One "Where" section, the same on quick add and the full form. It combines PR #8 
   - Stock: paddock connections, routes to yards, troughs by paddock, yards.
   - BioGro: non-productive zone and quarantine zone.
   - Wet ground.
-- Never include Gary's farm plan layers, the boundary adjustment, solar, or the aerial photo files. LINZ tiles cover the photos.
+- Never include Gary's farm plan layers, the boundary adjustment, solar, or the aerial photo files. The app's own cut of the LINZ photo covers it.
 - Two looks, one tap apart. The **Simple** look opens by default (decided 12 Dec):
   - It's in the style of the map mockup: a flat app-green background with no photo, and soft outlines for paddocks and blocks with their names.
   - Orchards are dotted, gullies are green bands, job areas have dashed outlines, and pins are numbered and turn grey when done.
-  - The **Aerial** look puts the same shapes over the LINZ photo.
+  - The **Aerial** look puts the same shapes over the 2024 LINZ photo.
 - Labels only for paddocks and blocks. They hide as you zoom out. Small items such as troughs, valves and gates only show when you zoom in or turn their layer on.
 - Tapping a job zooms to its area and fades the rest.
 - A Layers button lets anyone turn layers on and off.

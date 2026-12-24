@@ -6,34 +6,33 @@ export const FARM_BOUNDS: [number, number, number, number] = [172.8935, -41.2195
 
 export const LINZ_ATTRIBUTION = 'Sourced from LINZ. CC BY 4.0';
 
-/** The photo set flown over the farm between December 2024 and March 2025, at 25 cm. */
-export const PHOTO_2024 = 'tasman-2024-2025-0.25m';
+/** The farm cut out of the LINZ photo flown between December 2024 and March 2025, at 25 cm. Made by scripts/farm-photo.py. */
+export const PHOTO_FOLDER = 'farm-photo-2024';
 
-/** Simple is a flat drawing that needs no photo; Aerial puts the same shapes on the 2024 LINZ photo. */
+/** Simple is a flat drawing; Aerial puts the same shapes on the 2024 photo. */
 export type MapLook = 'simple' | 'aerial';
 
-export function linzAerialTiles(apiKey: string): string {
-  return `https://basemaps.linz.govt.nz/v1/tiles/${PHOTO_2024}/WebMercatorQuad/{z}/{x}/{y}.webp?api=${encodeURIComponent(apiKey)}`;
-}
-
-/** The background: flat green, with the 2024 LINZ photo ready on top when a key is set. */
-export function farmMapStyle(apiKey: string | null, look: MapLook = 'simple'): StyleSpecification {
-  const style: StyleSpecification = {
+/** The background: flat green, with the 2024 photo ready on top. `base` is the web app's own address. */
+export function farmMapStyle(base: string, look: MapLook = 'simple'): StyleSpecification {
+  return {
     version: 8,
-    sources: {},
-    layers: [{ id: 'land', type: 'background', paint: { 'background-color': '#eef0e2' } }],
+    sources: {
+      aerial: {
+        type: 'raster',
+        tiles: [`${base}${PHOTO_FOLDER}/{z}/{x}/{y}.webp`],
+        tileSize: 256,
+        minzoom: 13,
+        maxzoom: 19,
+        // Nothing outside the cut is asked for: the server answers a missing file with the app's page.
+        bounds: FARM_BOUNDS,
+        attribution: LINZ_ATTRIBUTION,
+      },
+    },
+    layers: [
+      { id: 'land', type: 'background', paint: { 'background-color': '#eef0e2' } },
+      { id: 'aerial', type: 'raster', source: 'aerial', layout: { visibility: look === 'aerial' ? 'visible' : 'none' } },
+    ],
   };
-  if (apiKey) {
-    style.sources.aerial = {
-      type: 'raster',
-      tiles: [linzAerialTiles(apiKey)],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: LINZ_ATTRIBUTION,
-    };
-    style.layers.push({ id: 'aerial', type: 'raster', source: 'aerial', layout: { visibility: look === 'aerial' ? 'visible' : 'none' } });
-  }
-  return style;
 }
 
 /** How a layer is drawn: an area, a line, a point, or lines with points. */
@@ -65,6 +64,9 @@ const DRAWINGS: Record<MapLayerKey, Drawing> = {
   connections: { kind: 'line', color: '#805ad5', width: 2, dash: [1, 1] },
   yards: { kind: 'point', color: '#4a5568', labelFrom: 14 },
 };
+
+/** How strongly an area is shaded: light on the photo, so the ground shows through. */
+export const areaShade = (key: MapLayerKey, look: MapLook): number => (DRAWINGS[key].fill ?? 0) * (look === 'aerial' ? 0.25 : 1);
 
 export const layerSource = (key: string): string => `farm-${key}`;
 
