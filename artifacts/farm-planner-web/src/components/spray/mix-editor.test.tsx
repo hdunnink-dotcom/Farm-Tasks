@@ -48,6 +48,20 @@ describe('MixEditor', () => {
     expect(screen.queryByTestId('stock-list')).toBeNull();
   });
 
+  it('marks in the list what can go in with the rest of the mix', () => {
+    render(<Harness start={[testLine('m1', 'p2', 'Fish brew', 1, 'L')]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
+    expect(screen.getByRole('button', { name: /^Sulphur dust/ }).textContent).toContain('Keep apart');
+    expect(screen.getByRole('button', { name: /^Sea tonic/ }).textContent).toContain('Can go in');
+    expect(screen.getByRole('button', { name: /^Copper powder/ }).textContent).toContain('Check first');
+  });
+
+  it('gives no advice against the line being changed itself', () => {
+    render(<Harness start={[testLine('m1', 'p2', 'Fish brew', 1, 'L')]} />);
+    fireEvent.focus(screen.getByLabelText('Product 1'));
+    expect(within(screen.getByTestId('stock-list')).getByRole('button', { name: /^Fish brew/ }).textContent).not.toContain('Check first');
+  });
+
   it('narrows the stock while typing and closes at the amount', () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Add product' }));

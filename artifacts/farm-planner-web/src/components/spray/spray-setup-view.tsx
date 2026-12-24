@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import type { SprayImportResult, SprayProduct, SprayRule } from '@workspace/api-client-react';
-import { parseRates, ruleLevel } from '@workspace/planner-rules';
+import { formatPh, parsePh, parseRates, ruleLevel } from '@workspace/planner-rules';
 
-type ProductRow = SprayProduct & { tagsText: string; copperText: string; ratesText: string };
+type ProductRow = SprayProduct & { tagsText: string; copperText: string; ratesText: string; phText: string };
 type RuleRow = SprayRule & { tagsAText: string; tagsBText: string; placesText: string };
 
 const KINDS: Array<{ value: SprayRule['kind']; label: string }> = [
@@ -21,9 +21,12 @@ const MONTH_DAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 /** One rate per line, as "2 L/100 L olives". */
 const ratesText = (product: SprayProduct) => (product.rates ?? []).map((rate) => `${rate.amount} ${rate.unit}/100 L${rate.label ? ` ${rate.label}` : ''}`).join('\n');
 
+/** "3.5 to 4.5", as it is typed. */
+const phText = (product: SprayProduct) => formatPh(product.phLow, product.phHigh).replace(/^pH /, '');
+
 const words = (text: string) => text.split(',').map((word) => word.trim()).filter(Boolean);
 const toProductRow = (product: SprayProduct): ProductRow => ({
-  ...product, tagsText: product.tags.join(', '), ratesText: ratesText(product), copperText: product.copperFraction === null ? '' : String(Number((product.copperFraction * 100).toPrecision(4))),
+  ...product, tagsText: product.tags.join(', '), ratesText: ratesText(product), phText: phText(product), copperText: product.copperFraction === null ? '' : String(Number((product.copperFraction * 100).toPrecision(4))),
 });
 const toRuleRow = (rule: SprayRule): RuleRow => ({ ...rule, level: ruleLevel(rule), tagsAText: rule.tagsA.join(', '), tagsBText: rule.tagsB.join(', '), placesText: rule.places.join(', ') });
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -57,9 +60,10 @@ export function SpraySetupView({ products, rules, onSaveProducts, onSaveRules, o
   };
 
   const saveStock = () => run('stock', async () => {
-    await onSaveProducts(stock.filter((row) => row.name.trim()).map(({ tagsText, copperText, ratesText: rates, ...product }) => {
+    await onSaveProducts(stock.filter((row) => row.name.trim()).map(({ tagsText, copperText, ratesText: rates, phText: ph, ...product }) => {
       const percent = Number(copperText);
-      return { ...product, name: product.name.trim(), tags: words(tagsText), rates: parseRates(rates.split('\n').join(';')).slice(0, 12), copperFraction: copperText.trim() && Number.isFinite(percent) ? Math.min(1, Math.max(0, percent / 100)) : null };
+      const typedPh = ph.trim() !== phText(product);
+      return { ...product, ...(typedPh ? { ...parsePh(ph), phNote: ph.trim() ? 'Filled in on the farm.' : '' } : {}), name: product.name.trim(), tags: words(tagsText), rates: parseRates(rates.split('\n').join(';')).slice(0, 12), copperFraction: copperText.trim() && Number.isFinite(percent) ? Math.min(1, Math.max(0, percent / 100)) : null };
     }));
     return 'Stock list saved.';
   });
@@ -110,6 +114,12 @@ export function SpraySetupView({ products, rules, onSaveProducts, onSaveRules, o
                 <label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" aria-label={`Hide ${name}`} checked={row.hidden} onChange={(event) => editProduct(index, { hidden: event.target.checked })} className="size-5" />Hide</label>
                 <textarea aria-label={`Rates for ${name}`} value={row.ratesText} rows={Math.max(1, row.ratesText.split('\n').length)} placeholder="Farm rates, one per line: 2 L/100 L olives"
                   onChange={(event) => editProduct(index, { ratesText: event.target.value })} className={`${field} py-2 sm:col-span-6`} />
+                <label className="flex items-center gap-2 text-xs sm:col-span-6">pH
+                  <input aria-label={`pH of ${name}`} value={row.phText} maxLength={20} placeholder="Not known" onChange={(event) => editProduct(index, { phText: event.target.value })} className={`${field} w-28`} />
+                  <span className="text-[hsl(var(--muted-foreground))]">{row.phNote}</span>
+                </label>
+                <textarea aria-label={`How to use ${name}`} value={row.howTo ?? ''} rows={Math.min(8, Math.max(1, (row.howTo ?? '').split('\n').length))} maxLength={2000} placeholder="How to mix and use it, for the crew"
+                  onChange={(event) => editProduct(index, { howTo: event.target.value })} className={`${field} py-2 sm:col-span-6`} />
               </li>
             );
           })}

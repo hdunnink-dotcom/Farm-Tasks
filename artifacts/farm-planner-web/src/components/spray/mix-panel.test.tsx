@@ -37,6 +37,30 @@ describe('MixPanel', () => {
     expect(box.value).toBe('3');
   });
 
+  it('says whether a product can go in before it is added, with its instructions', () => {
+    const humate = testProduct('k1', 'Test K-humate', ['humate', 'k-humate'], { unit: 'kg', phLow: 11.4, phHigh: 11.4, phNote: 'Safety sheet', howTo: 'Sprinkle it in slowly.\nWear gloves.' });
+    const acid = testProduct('f1', 'Test fulvic', ['humate'], { phLow: 3.5, phHigh: 4.5 });
+    render(<MixPanel task={job({ placeIds: ['o2'], mix: [testLine('m1', 'f1', 'Test fulvic', 320, 'mL')] })} setup={{ ...TEST_SETUP, products: [...TEST_STOCK, humate, acid] }} places={places} today="2026-12-17" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add from stock' }));
+    fireEvent.change(screen.getByLabelText('Product'), { target: { value: 'k1' } });
+    const fit = screen.getByTestId('mix-fit');
+    expect(fit.getAttribute('data-level')).toBe('no');
+    expect(fit.textContent).toContain('Keep apart');
+    expect(screen.getByTestId('product-notes').textContent).toContain('pH 11.4');
+    expect(screen.getByTestId('product-notes').textContent).toContain('Sprinkle it in slowly.');
+    fireEvent.change(screen.getByLabelText('Product'), { target: { value: 'p1' } });
+    expect(screen.getByTestId('mix-fit').getAttribute('data-level')).toBe('ok');
+  });
+
+  it('lists how to mix each product and the amounts for a 1 L jar test', () => {
+    show();
+    const guide = screen.getByTestId('mix-guide');
+    expect(guide.textContent).toContain('How to mix, pH and jar test');
+    expect(guide.textContent).toContain('Sea tonic20 mL');
+    expect(guide.textContent).toContain('Copper powder0.9 g');
+    expect(guide.textContent).toContain('pH not known');
+  });
+
   it('links to stock for Running low', () => {
     show();
     expect(screen.getByRole('link', { name: 'Running low on something?' }).getAttribute('href')).toBe('/stock');

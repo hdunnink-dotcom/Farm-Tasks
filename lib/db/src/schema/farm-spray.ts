@@ -12,6 +12,12 @@ export const farmSprayProducts = pgTable("farm_spray_products", {
   hidden: boolean("hidden").notNull().default(false),
   /** Rates per 100 L from the Inputs tab "Rate in use". */
   rates: jsonb("rates").$type<Array<{ label: string; amount: number; unit: string }>>().notNull().default([]),
+  /** pH in water; with ph_note null the published figure is shown (planner-rules product facts). */
+  phLow: numeric("ph_low"),
+  phHigh: numeric("ph_high"),
+  phNote: text("ph_note"),
+  /** How to mix and use it; null shows the published instructions. */
+  howTo: text("how_to"),
   source: text("source").notNull().default("manual"),
   position: integer("position").notNull().default(0),
   /** On hand in the product unit; null until Harnold counts it. */

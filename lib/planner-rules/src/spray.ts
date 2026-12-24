@@ -1,4 +1,5 @@
 /** Spray mixes: amounts for a tank, and warnings from the farm's own mixing rules. */
+import { formatPh, isAcid, isStronglyAlkaline, type PhRange } from "./ph";
 
 export type SprayUnit = "L" | "mL" | "kg" | "g";
 
@@ -17,6 +18,13 @@ export type SprayProduct = {
   hidden: boolean;
   /** The farm's rates per 100 L, from the Inputs tab. Empty means check the label. */
   rates?: SprayRate[];
+  /** pH in water, from the safety sheet or measured here. Null when not known. */
+  phLow?: number | null;
+  phHigh?: number | null;
+  /** Where the pH comes from. */
+  phNote?: string;
+  /** How to mix and use it, for the crew. */
+  howTo?: string;
 };
 
 /** One rate per 100 L, with when or where it applies, e.g. "olives" or "Pink bud 210 to 230 g". */
@@ -225,9 +233,40 @@ function inWindow(day: string, from: string, to: string): boolean {
 
 const has = (tags: string[], wanted: string[]) => tags.some((tag) => wanted.includes(tag));
 
+/** A product in a mix, as the warnings see it. */
+export type MixPart = { name: string; tags: string[]; approved: boolean; productId?: string } & Partial<PhRange>;
+
+/**
+ * Clashes the pH gives. A strongly alkaline product with an acid one is a stop,
+ * unless a farm rule already stops that pair. K-humate with anything else needs
+ * a jar test: its maker says the mix must not go below pH 6.
+ */
+function phWarnings(items: MixPart[], rules: SprayRule[]): MixWarning[] {
+  const stopped = (a: MixPart, b: MixPart) => rules.some((rule) => rule.on && rule.kind === "never-mix" && ruleLevel(rule) === "danger"
+    && ((has(a.tags, rule.tagsA) && has(b.tags, rule.tagsB)) || (has(b.tags, rule.tagsA) && has(a.tags, rule.tagsB))));
+  const label = (item: MixPart) => `${item.name.trim()} (${formatPh(item.phLow, item.phHigh)})`;
+  const warnings: MixWarning[] = [];
+  const clashes = (item: MixPart) => items.some((other) => other !== item
+    && (stopped(item, other) || (isStronglyAlkaline(item) && isAcid(other))));
+  for (const alkaline of items.filter(isStronglyAlkaline)) {
+    for (const acid of items.filter(isAcid)) {
+      if (stopped(alkaline, acid)) continue;
+      warnings.push({
+        ruleId: `ph:${alkaline.name}:${acid.name}`, level: "danger",
+        message: `Keep ${label(alkaline)} and ${label(acid)} in separate tanks: ${alkaline.tags.includes("lime-sulphur") ? "together they give off poisonous gas" : "alkaline and acid can turn to sludge"}.`,
+      });
+    }
+  }
+  const humate = items.find((item) => item.tags.includes("k-humate"));
+  if (humate && items.length > 1 && !clashes(humate)) {
+    warnings.push({ ruleId: "k-humate-ph", level: "caution", message: "K-humate with other products: jar test first, and check with a pH strip that the mix stays at pH 6 or higher." });
+  }
+  return warnings;
+}
+
 /** Warnings for a mix on these places on this day. Each rule gives one warning at most. */
 export function mixWarnings(input: {
-  items: Array<{ name: string; tags: string[]; approved: boolean; productId?: string }>;
+  items: MixPart[];
   places: Array<{ id: string; name: string; group: string }>;
   date: string;
   recent: RecentSpray[];
@@ -279,6 +318,7 @@ export function mixWarnings(input: {
     }
     if (fires) warnings.push({ ruleId: current.id, message: current.message, level: ruleLevel(current) });
   }
+  warnings.push(...phWarnings(items, input.rules));
   const key = (name: string) => name.trim().toLowerCase();
   const same = (a: (typeof items)[number], b: (typeof items)[number]) =>
     (Boolean(a.productId) && a.productId === b.productId) || key(a.name) === key(b.name);

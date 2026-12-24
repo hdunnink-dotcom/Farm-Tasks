@@ -92,6 +92,7 @@ export function firstEmptyRun(rows: string[][], count: number): number {
 export type StoredProduct = {
   id: string; name: string; unit: "L" | "kg"; tags: string[]; approved: boolean; approvalNote: string;
   copperFraction: number | null; hidden: boolean; source: string; rates?: SprayRate[];
+  phLow?: number | null; phHigh?: number | null; phNote?: string; howTo?: string;
 };
 
 const words = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);

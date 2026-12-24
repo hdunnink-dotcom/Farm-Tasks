@@ -32,4 +32,25 @@ export interface SprayProduct {
      * @maxItems 12
      */
   rates?: SprayRate[];
+  /**
+     * pH in water. Null when not known.
+     * @minimum 0
+     * @maximum 14
+     */
+  phLow?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 14
+     */
+  phHigh?: number | null;
+  /**
+     * Where the pH comes from.
+     * @maxLength 300
+     */
+  phNote?: string;
+  /**
+     * How to mix and use it.
+     * @maxLength 2000
+     */
+  howTo?: string;
 }

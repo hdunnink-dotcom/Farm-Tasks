@@ -2005,6 +2005,10 @@ components:
           maxItems: 12
           items: { $ref: "#/components/schemas/SprayRate" }
           description: The farm's rates per 100 L from the Inputs tab. Empty means check the label.
+        phLow: { type: number, nullable: true, minimum: 0, maximum: 14, description: pH in water. Null when not known. }
+        phHigh: { type: number, nullable: true, minimum: 0, maximum: 14 }
+        phNote: { type: string, maxLength: 300, description: Where the pH comes from. }
+        howTo: { type: string, maxLength: 2000, description: How to mix and use it. }
       required: [id, name, unit, tags, approved, approvalNote, copperFraction, hidden]
     SprayRate:
       type: object

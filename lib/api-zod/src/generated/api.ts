@@ -1863,6 +1863,16 @@ export const getSpraySetupResponseProductsItemRatesItemAmountMax = 100000;
 
 export const getSpraySetupResponseProductsItemRatesMax = 12;
 
+export const getSpraySetupResponseProductsItemPhLowMin = 0;
+export const getSpraySetupResponseProductsItemPhLowMax = 14;
+
+export const getSpraySetupResponseProductsItemPhHighMin = 0;
+export const getSpraySetupResponseProductsItemPhHighMax = 14;
+
+export const getSpraySetupResponseProductsItemPhNoteMax = 300;
+
+export const getSpraySetupResponseProductsItemHowToMax = 2000;
+
 export const getSpraySetupResponseRulesItemTagsAItemMax = 40;
 
 export const getSpraySetupResponseRulesItemTagsAMax = 20;
@@ -1904,7 +1914,11 @@ export const GetSpraySetupResponse = zod.object({
   "label": zod.string().max(getSpraySetupResponseProductsItemRatesItemLabelMax).describe('When or where the rate applies.'),
   "amount": zod.number().min(getSpraySetupResponseProductsItemRatesItemAmountMin).max(getSpraySetupResponseProductsItemRatesItemAmountMax),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
-})).max(getSpraySetupResponseProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.')
+})).max(getSpraySetupResponseProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.'),
+  "phLow": zod.number().min(getSpraySetupResponseProductsItemPhLowMin).max(getSpraySetupResponseProductsItemPhLowMax).nullish().describe('pH in water. Null when not known.'),
+  "phHigh": zod.number().min(getSpraySetupResponseProductsItemPhHighMin).max(getSpraySetupResponseProductsItemPhHighMax).nullish(),
+  "phNote": zod.string().max(getSpraySetupResponseProductsItemPhNoteMax).optional().describe('Where the pH comes from.'),
+  "howTo": zod.string().max(getSpraySetupResponseProductsItemHowToMax).optional().describe('How to mix and use it.')
 })),
   "rules": zod.array(zod.object({
   "id": zod.string(),
@@ -2192,6 +2206,16 @@ export const setSprayProductsBodyProductsItemRatesItemAmountMax = 100000;
 
 export const setSprayProductsBodyProductsItemRatesMax = 12;
 
+export const setSprayProductsBodyProductsItemPhLowMin = 0;
+export const setSprayProductsBodyProductsItemPhLowMax = 14;
+
+export const setSprayProductsBodyProductsItemPhHighMin = 0;
+export const setSprayProductsBodyProductsItemPhHighMax = 14;
+
+export const setSprayProductsBodyProductsItemPhNoteMax = 300;
+
+export const setSprayProductsBodyProductsItemHowToMax = 2000;
+
 export const setSprayProductsBodyProductsMax = 300;
 
 
@@ -2210,7 +2234,11 @@ export const SetSprayProductsBody = zod.object({
   "label": zod.string().max(setSprayProductsBodyProductsItemRatesItemLabelMax).describe('When or where the rate applies.'),
   "amount": zod.number().min(setSprayProductsBodyProductsItemRatesItemAmountMin).max(setSprayProductsBodyProductsItemRatesItemAmountMax),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
-})).max(setSprayProductsBodyProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.')
+})).max(setSprayProductsBodyProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.'),
+  "phLow": zod.number().min(setSprayProductsBodyProductsItemPhLowMin).max(setSprayProductsBodyProductsItemPhLowMax).nullish().describe('pH in water. Null when not known.'),
+  "phHigh": zod.number().min(setSprayProductsBodyProductsItemPhHighMin).max(setSprayProductsBodyProductsItemPhHighMax).nullish(),
+  "phNote": zod.string().max(setSprayProductsBodyProductsItemPhNoteMax).optional().describe('Where the pH comes from.'),
+  "howTo": zod.string().max(setSprayProductsBodyProductsItemHowToMax).optional().describe('How to mix and use it.')
 })).max(setSprayProductsBodyProductsMax)
 })
 
@@ -2232,6 +2260,16 @@ export const setSprayProductsResponseProductsItemRatesItemAmountMax = 100000;
 
 export const setSprayProductsResponseProductsItemRatesMax = 12;
 
+export const setSprayProductsResponseProductsItemPhLowMin = 0;
+export const setSprayProductsResponseProductsItemPhLowMax = 14;
+
+export const setSprayProductsResponseProductsItemPhHighMin = 0;
+export const setSprayProductsResponseProductsItemPhHighMax = 14;
+
+export const setSprayProductsResponseProductsItemPhNoteMax = 300;
+
+export const setSprayProductsResponseProductsItemHowToMax = 2000;
+
 export const setSprayProductsResponseProductsMax = 300;
 
 
@@ -2250,7 +2288,11 @@ export const SetSprayProductsResponse = zod.object({
   "label": zod.string().max(setSprayProductsResponseProductsItemRatesItemLabelMax).describe('When or where the rate applies.'),
   "amount": zod.number().min(setSprayProductsResponseProductsItemRatesItemAmountMin).max(setSprayProductsResponseProductsItemRatesItemAmountMax),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
-})).max(setSprayProductsResponseProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.')
+})).max(setSprayProductsResponseProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.'),
+  "phLow": zod.number().min(setSprayProductsResponseProductsItemPhLowMin).max(setSprayProductsResponseProductsItemPhLowMax).nullish().describe('pH in water. Null when not known.'),
+  "phHigh": zod.number().min(setSprayProductsResponseProductsItemPhHighMin).max(setSprayProductsResponseProductsItemPhHighMax).nullish(),
+  "phNote": zod.string().max(setSprayProductsResponseProductsItemPhNoteMax).optional().describe('Where the pH comes from.'),
+  "howTo": zod.string().max(setSprayProductsResponseProductsItemHowToMax).optional().describe('How to mix and use it.')
 })).max(setSprayProductsResponseProductsMax)
 })
 
@@ -2276,6 +2318,16 @@ export const importSprayProductsResponseProductsItemRatesItemAmountMax = 100000;
 
 export const importSprayProductsResponseProductsItemRatesMax = 12;
 
+export const importSprayProductsResponseProductsItemPhLowMin = 0;
+export const importSprayProductsResponseProductsItemPhLowMax = 14;
+
+export const importSprayProductsResponseProductsItemPhHighMin = 0;
+export const importSprayProductsResponseProductsItemPhHighMax = 14;
+
+export const importSprayProductsResponseProductsItemPhNoteMax = 300;
+
+export const importSprayProductsResponseProductsItemHowToMax = 2000;
+
 
 
 export const ImportSprayProductsResponse = zod.object({
@@ -2294,7 +2346,11 @@ export const ImportSprayProductsResponse = zod.object({
   "label": zod.string().max(importSprayProductsResponseProductsItemRatesItemLabelMax).describe('When or where the rate applies.'),
   "amount": zod.number().min(importSprayProductsResponseProductsItemRatesItemAmountMin).max(importSprayProductsResponseProductsItemRatesItemAmountMax),
   "unit": zod.enum(['L', 'mL', 'kg', 'g'])
-})).max(importSprayProductsResponseProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.')
+})).max(importSprayProductsResponseProductsItemRatesMax).optional().describe('The farm\'s rates per 100 L from the Inputs tab. Empty means check the label.'),
+  "phLow": zod.number().min(importSprayProductsResponseProductsItemPhLowMin).max(importSprayProductsResponseProductsItemPhLowMax).nullish().describe('pH in water. Null when not known.'),
+  "phHigh": zod.number().min(importSprayProductsResponseProductsItemPhHighMin).max(importSprayProductsResponseProductsItemPhHighMax).nullish(),
+  "phNote": zod.string().max(importSprayProductsResponseProductsItemPhNoteMax).optional().describe('Where the pH comes from.'),
+  "howTo": zod.string().max(importSprayProductsResponseProductsItemHowToMax).optional().describe('How to mix and use it.')
 }))
 })
 

@@ -4,7 +4,8 @@ import { Link } from 'wouter';
 import type { FarmTask, MixItem, Place, SpraySetup } from '@workspace/api-client-react';
 import { formatAmount, pickRate, scaleAmount, type SprayUnit } from '@workspace/planner-rules';
 import { nextTank, readSprayProgress, saveSprayProgress, type SprayProgress } from '@/lib/spray-progress';
-import { jobPlaces, orderedMix, warningsForMix } from '@/lib/spray-mix';
+import { jobPlaces, orderedMix, productFit, warningsForMix } from '@/lib/spray-mix';
+import { FitBox, MixGuide, ProductNotes } from './product-notes';
 import { WarningLines } from './warning-lines';
 
 export const TANK_SIZES = [2, 20, 40, 100, 300] as const;
@@ -58,13 +59,14 @@ export function MixPanel({ task, setup, places, today }: { task: FarmTask; setup
         ))}
       </ol>
       <p className="text-xs text-[hsl(var(--muted-foreground))]">Amounts are for a {progress.tankLitres} L tank. Put them in from the top down.</p>
+      <MixGuide items={items} products={setup.products} />
       <WarningLines testId="mix-warnings" warnings={warnings}>
         <label className="flex min-h-11 items-center gap-3 font-semibold">
           <input type="checkbox" checked={progress.checked} disabled={readOnly} onChange={(event) => update({ ...progress, checked: event.target.checked })} className="size-5 accent-amber-600" />Checked with Harnold
         </label>
       </WarningLines>
       {!readOnly && (adding
-        ? <AddFromStock setup={setup} placeNames={jobPlaces(task, places).map((place) => place.name)} onCancel={() => setAdding(false)} onAdd={(item) => { update({ ...progress, extras: [...progress.extras, item] }); setAdding(false); }} />
+        ? <AddFromStock setup={setup} items={items} places={jobPlaces(task, places)} today={today} onCancel={() => setAdding(false)} onAdd={(item) => { update({ ...progress, extras: [...progress.extras, item] }); setAdding(false); }} />
         : <div className="flex flex-wrap gap-2">
             <button type="button" className={button} onClick={() => update(nextTank(progress))}>Next tank</button>
             <button type="button" className={button} onClick={() => setAdding(true)}><Plus size={15} aria-hidden="true" />Add from stock</button>
@@ -77,8 +79,9 @@ export function MixPanel({ task, setup, places, today }: { task: FarmTask; setup
   );
 }
 
-function AddFromStock({ setup, placeNames, onAdd, onCancel }: { setup: SpraySetup; placeNames: string[]; onAdd: (item: MixItem) => void; onCancel: () => void }) {
+function AddFromStock({ setup, items, places, today, onAdd, onCancel }: { setup: SpraySetup; items: MixItem[]; places: Place[]; today: string; onAdd: (item: MixItem) => void; onCancel: () => void }) {
   const stock = setup.products.filter((product) => !product.hidden);
+  const placeNames = places.map((place) => place.name);
   const rateFor = (id: string) => pickRate(stock.find((item) => item.id === id)?.rates, placeNames);
   const [productId, setProductId] = useState(stock[0]?.id ?? '');
   const [amount, setAmount] = useState(() => String(rateFor(stock[0]?.id ?? '')?.amount ?? ''));
@@ -100,6 +103,8 @@ function AddFromStock({ setup, placeNames, onAdd, onCancel }: { setup: SpraySetu
           {stock.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
+      {product && <FitBox fit={productFit(product, items, { places, date: today, recent: setup.recent, rules: setup.rules }, setup.products)} />}
+      {product && <ProductNotes testId="product-notes" product={product} />}
       <div className="flex gap-2">
         <label className="flex-1 text-sm font-semibold">Amount per 100 L
           <input type="number" inputMode="decimal" min={0} value={amount} onChange={(event) => setAmount(event.target.value)} className={`${field} mt-1 block w-full`} />

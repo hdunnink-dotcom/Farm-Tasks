@@ -1,16 +1,17 @@
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, farmSprayBlocks, farmSprayMixes, farmSprayProducts, farmSprayRecords, farmSprayRules, type FarmSprayRecord } from "@workspace/db";
-import { defaultSprayRules, type SprayRate, type SprayRule, type SprayUnit } from "@workspace/planner-rules";
+import { defaultSprayRules, withFacts, type SprayRate, type SprayRule, type SprayUnit } from "@workspace/planner-rules";
 import type { MixLine, StoredProduct } from "./spray-records";
 
 const num = (value: string | null): number | null => (value === null || value === undefined ? null : Number(value));
 
 export async function getProducts(): Promise<StoredProduct[]> {
   const rows = await db.select().from(farmSprayProducts).orderBy(farmSprayProducts.position, farmSprayProducts.name);
-  return rows.map((row) => ({
-    id: row.id, name: row.name, unit: row.unit === "kg" ? "kg" : "L", tags: row.tags ?? [], approved: row.approved,
+  return rows.map((row) => withFacts({
+    id: row.id, name: row.name, unit: row.unit === "kg" ? "kg" as const : "L" as const, tags: row.tags ?? [], approved: row.approved,
     approvalNote: row.approvalNote, copperFraction: num(row.copperFraction), hidden: row.hidden, source: row.source,
     rates: (row.rates ?? []).map((rate) => ({ label: rate.label, amount: rate.amount, unit: rate.unit as SprayUnit })),
+    phLow: num(row.phLow), phHigh: num(row.phHigh), phNote: row.phNote, howTo: row.howTo,
   }));
 }
 
@@ -24,16 +25,37 @@ export function keepCounts<T extends { id: string }>(rows: T[], before: Counts[]
   });
 }
 
+type Facts = { id: string; phLow: string | null; phHigh: string | null; phNote: string | null; howTo: string | null };
+
+/**
+ * The pH and instructions to store. A figure that is just the published one is
+ * left empty, so a later correction in the app still reaches it. A phone on an
+ * older version sends none: what is stored stays.
+ */
+export function factsToStore(product: StoredProduct, before: Facts[]): Omit<Facts, "id"> {
+  const old = before.find((row) => row.id === product.id);
+  const published = withFacts({ name: product.name });
+  const text = (value: number | null | undefined) => (value === null || value === undefined ? null : String(value));
+  const ownPh = product.phNote === undefined
+    ? { phLow: old?.phLow ?? null, phHigh: old?.phHigh ?? null, phNote: old?.phNote ?? null }
+    : (product.phLow ?? null) === published.phLow && (product.phHigh ?? null) === published.phHigh && product.phNote === published.phNote
+      ? { phLow: null, phHigh: null, phNote: null }
+      : { phLow: text(product.phLow), phHigh: text(product.phHigh), phNote: product.phNote };
+  const howTo = product.howTo === undefined ? old?.howTo ?? null : product.howTo === published.howTo ? null : product.howTo;
+  return { ...ownPh, howTo };
+}
+
 /** Replaces the stock list, keeping counts. */
 export async function saveProducts(products: StoredProduct[]): Promise<StoredProduct[]> {
   await db.transaction(async (tx) => {
-    const before = await tx.select({ id: farmSprayProducts.id, onHand: farmSprayProducts.onHand, lowAt: farmSprayProducts.lowAt }).from(farmSprayProducts);
+    const before = await tx.select({ id: farmSprayProducts.id, onHand: farmSprayProducts.onHand, lowAt: farmSprayProducts.lowAt,
+      phLow: farmSprayProducts.phLow, phHigh: farmSprayProducts.phHigh, phNote: farmSprayProducts.phNote, howTo: farmSprayProducts.howTo }).from(farmSprayProducts);
     await tx.delete(farmSprayProducts);
     if (products.length) {
       await tx.insert(farmSprayProducts).values(keepCounts(products.map((product, position) => ({
         id: product.id, name: product.name.trim(), unit: product.unit, tags: product.tags, approved: product.approved,
         approvalNote: product.approvalNote, copperFraction: product.copperFraction === null ? null : String(product.copperFraction),
-        hidden: product.hidden, source: product.source ?? "manual", rates: product.rates ?? [], position, updatedAt: new Date(),
+        hidden: product.hidden, source: product.source ?? "manual", rates: product.rates ?? [], ...factsToStore(product, before), position, updatedAt: new Date(),
       })), before));
     }
   });

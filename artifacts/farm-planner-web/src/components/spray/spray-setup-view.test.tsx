@@ -31,6 +31,17 @@ describe('SpraySetupView', () => {
     expect(saved.find((product: { id: string }) => product.id === 'p2')).toMatchObject({ hidden: true });
   });
 
+  it('sets a pH measured on the farm and the instructions', async () => {
+    const props = show();
+    fireEvent.change(screen.getByLabelText('pH of Sea tonic'), { target: { value: '4 to 5' } });
+    fireEvent.change(screen.getByLabelText('How to use Sea tonic'), { target: { value: 'Shake first.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save stock list' }));
+    await waitFor(() => expect(props.onSaveProducts).toHaveBeenCalled());
+    const saved = vi.mocked(props.onSaveProducts).mock.calls[0][0];
+    expect(saved[0]).toMatchObject({ phLow: 4, phHigh: 5, phNote: 'Filled in on the farm.', howTo: 'Shake first.' });
+    expect(saved[1].phNote).toBeUndefined();
+  });
+
   it('adds a product by hand', async () => {
     const props = show();
     fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
