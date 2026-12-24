@@ -14,6 +14,7 @@ import jobDraftRouter from "./job-draft";
 import pinsRouter from "./pins";
 import hoursRouter from "./hours";
 import monthsRouter from "./months";
+import tickListsRouter from "./tick-lists";
 import sprayRouter from "./spray";
 import stockRouter from "./stock";
 import placesRouter from "./places";
@@ -37,6 +38,7 @@ router.use(jobDraftRouter);
 router.use(pinsRouter);
 // Before the hours routes, whose /hours/:memberId/:taskId would take these paths.
 router.use(monthsRouter);
+router.use(tickListsRouter);
 router.use(hoursRouter);
 router.use(sprayRouter);
 router.use(stockRouter);

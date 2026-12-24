@@ -1121,6 +1121,66 @@ export interface MonthRecipient {
   email: string;
 }
 
+export type TickListEvery = typeof TickListEvery[keyof typeof TickListEvery];
+
+
+export const TickListEvery = {
+  week: 'week',
+  month: 'month',
+} as const;
+
+export type TickListLinesItem = {
+  id: string;
+  text: string;
+  /** Name of who did it this period. Null is still open. */
+  tickedBy: string | null;
+  tickedAt: string | null;
+};
+
+export interface TickList {
+  id: string;
+  name: string;
+  every: TickListEvery;
+  /** Who ticks it. Empty is everyone. */
+  memberIds: string[];
+  /** The Monday of this week */
+  period: string;
+  lines: TickListLinesItem[];
+  /** What was left open last period. Only filled for Harnold. */
+  missed: string[];
+}
+
+export type TickListInputEvery = typeof TickListInputEvery[keyof typeof TickListInputEvery];
+
+
+export const TickListInputEvery = {
+  week: 'week',
+  month: 'month',
+} as const;
+
+export interface TickListInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  every: TickListInputEvery;
+  /**
+     * @minItems 1
+     * @maxItems 60
+     * @items.maxLength 200
+     */
+  lines: string[];
+  memberIds: string[];
+}
+
+export interface TickInput {
+  period: string;
+  done: boolean;
+  /** When it was ticked */
+  at?: string;
+}
+
 export type MonthComparePeopleItemDaysItem = {
   date: string;
   appHours: number;
@@ -1928,6 +1988,10 @@ export type ListHoursParams = {
 from: string;
 to: string;
 memberId?: string;
+};
+
+export type ListTickLists200 = {
+  lists: TickList[];
 };
 
 export type ListLeaveParams = {

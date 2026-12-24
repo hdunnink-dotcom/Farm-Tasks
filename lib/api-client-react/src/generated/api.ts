@@ -66,6 +66,7 @@ import type {
   ListPlacesParams,
   ListSprayRecordsParams,
   ListTaskMovesParams,
+  ListTickLists200,
   LoadMapLayersParams,
   MapLayersInput,
   MapLayersResult,
@@ -118,6 +119,8 @@ import type {
   TaskReview,
   TaskSummary,
   TaskUpdate,
+  TickInput,
+  TickListInput,
   WorkTypes,
   WorkedHours
 } from './api.schemas';
@@ -1362,6 +1365,300 @@ export function useGetMonthPay<TData = Awaited<ReturnType<typeof getMonthPay>>, 
 
 
 
+
+export const getListTickListsUrl = () => {
+
+
+
+
+  return `/api/lists`
+}
+
+/**
+ * @summary The weekly and monthly lists for the person signed in, with this period's ticks. Harnold sees them all.
+ */
+export const listTickLists = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListTickLists200> => {
+
+  return customFetch<ListTickLists200>(getListTickListsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTickListsQueryKey = () => {
+    return [
+    `/api/lists`
+    ] as const;
+    }
+
+
+export const getListTickListsQueryOptions = <TData = Awaited<ReturnType<typeof listTickLists>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTickLists>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTickListsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTickLists>>> = ({ signal }) => listTickLists({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTickLists>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListTickListsQueryResult = NonNullable<Awaited<ReturnType<typeof listTickLists>>>
+export type ListTickListsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The weekly and monthly lists for the person signed in, with this period's ticks. Harnold sees them all.
+ */
+
+export function useListTickLists<TData = Awaited<ReturnType<typeof listTickLists>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTickLists>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListTickListsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveTickListUrl = (listId: string,) => {
+
+
+
+
+  return `/api/lists/${listId}`
+}
+
+/**
+ * @summary Make or change a list. Harnold only.
+ */
+export const saveTickList = async (listId: string,
+    tickListInput: TickListInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getSaveTickListUrl(listId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(tickListInput)
+  }
+);}
+
+
+
+
+
+export const getSaveTickListMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveTickList>>, TError,{listId: string;data: BodyType<TickListInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveTickList>>, TError,{listId: string;data: BodyType<TickListInput>}, TContext> => {
+
+const mutationKey = ['saveTickList'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveTickList>>, {listId: string;data: BodyType<TickListInput>}> = (props) => {
+          const {listId,data} = props ?? {};
+
+          return  saveTickList(listId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveTickListMutationResult = NonNullable<Awaited<ReturnType<typeof saveTickList>>>
+    export type SaveTickListMutationBody = BodyType<TickListInput>
+    export type SaveTickListMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Make or change a list. Harnold only.
+ */
+export const useSaveTickList = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveTickList>>, TError,{listId: string;data: BodyType<TickListInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveTickList>>,
+        TError,
+        {listId: string;data: BodyType<TickListInput>},
+        TContext
+      > => {
+      return useMutation(getSaveTickListMutationOptions(options));
+    }
+
+export const getDeleteTickListUrl = (listId: string,) => {
+
+
+
+
+  return `/api/lists/${listId}`
+}
+
+/**
+ * @summary Remove a list and its ticks. Harnold only.
+ */
+export const deleteTickList = async (listId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteTickListUrl(listId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteTickListMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTickList>>, TError,{listId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteTickList>>, TError,{listId: string}, TContext> => {
+
+const mutationKey = ['deleteTickList'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteTickList>>, {listId: string}> = (props) => {
+          const {listId} = props ?? {};
+
+          return  deleteTickList(listId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteTickListMutationResult = NonNullable<Awaited<ReturnType<typeof deleteTickList>>>
+
+    export type DeleteTickListMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove a list and its ticks. Harnold only.
+ */
+export const useDeleteTickList = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTickList>>, TError,{listId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteTickList>>,
+        TError,
+        {listId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteTickListMutationOptions(options));
+    }
+
+export const getSetTickUrl = (listId: string,
+    lineId: string,) => {
+
+
+
+
+  return `/api/lists/${listId}/lines/${lineId}/tick`
+}
+
+/**
+ * @summary Tick a line for the whole crew, or take the tick off.
+ */
+export const setTick = async (listId: string,
+    lineId: string,
+    tickInput: TickInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getSetTickUrl(listId,lineId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(tickInput)
+  }
+);}
+
+
+
+
+
+export const getSetTickMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTick>>, TError,{listId: string;lineId: string;data: BodyType<TickInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setTick>>, TError,{listId: string;lineId: string;data: BodyType<TickInput>}, TContext> => {
+
+const mutationKey = ['setTick'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTick>>, {listId: string;lineId: string;data: BodyType<TickInput>}> = (props) => {
+          const {listId,lineId,data} = props ?? {};
+
+          return  setTick(listId,lineId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetTickMutationResult = NonNullable<Awaited<ReturnType<typeof setTick>>>
+    export type SetTickMutationBody = BodyType<TickInput>
+    export type SetTickMutationError = ErrorType<void>
+
+    /**
+ * @summary Tick a line for the whole crew, or take the tick off.
+ */
+export const useSetTick = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTick>>, TError,{listId: string;lineId: string;data: BodyType<TickInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setTick>>,
+        TError,
+        {listId: string;lineId: string;data: BodyType<TickInput>},
+        TContext
+      > => {
+      return useMutation(getSetTickMutationOptions(options));
+    }
 
 export const getGetMonthCompareUrl = (month: string,) => {
 

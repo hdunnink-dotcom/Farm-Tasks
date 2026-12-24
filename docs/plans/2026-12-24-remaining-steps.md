@@ -52,6 +52,8 @@ Built on `claude/admiring-pasteur-n2vo2t`, one step at a time. Nothing goes to m
 
 ## Added 24 Dec (evening)
 
+Built on 25 Dec, on the branch. On a phone the small map no longer shows the details card; it shows in full screen and on the map page.
+
 Steps 1 to 4 and 6 to 9 are live. Still to build:
 
 ### Map from anywhere

@@ -283,6 +283,59 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MonthPay" }
+  /lists:
+    get:
+      operationId: listTickLists
+      tags: [lists]
+      summary: The weekly and monthly lists for the person signed in, with this period's ticks. Harnold sees them all.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lists: { type: array, items: { $ref: "#/components/schemas/TickList" } }
+                required: [lists]
+  /lists/{listId}:
+    put:
+      operationId: saveTickList
+      tags: [lists]
+      summary: Make or change a list. Harnold only.
+      parameters:
+        - { in: path, name: listId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TickListInput" }
+      responses:
+        "204": { description: Saved }
+    delete:
+      operationId: deleteTickList
+      tags: [lists]
+      summary: Remove a list and its ticks. Harnold only.
+      parameters:
+        - { in: path, name: listId, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Removed }
+  /lists/{listId}/lines/{lineId}/tick:
+    put:
+      operationId: setTick
+      tags: [lists]
+      summary: Tick a line for the whole crew, or take the tick off.
+      parameters:
+        - { in: path, name: listId, required: true, schema: { type: string } }
+        - { in: path, name: lineId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TickInput" }
+      responses:
+        "204": { description: Saved }
+        "410": { description: The list or the line is gone }
   /hours/months/{month}/compare:
     get:
       operationId: getMonthCompare
@@ -2324,6 +2377,41 @@ components:
         name: { type: string }
         email: { type: string }
       required: [name, email]
+    TickList:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        every: { type: string, enum: [week, month] }
+        memberIds: { type: array, items: { type: string }, description: Who ticks it. Empty is everyone. }
+        period: { type: string, description: The Monday of this week, or this month as 2026-12. }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              text: { type: string }
+              tickedBy: { type: string, nullable: true, description: Name of who did it this period. Null is still open. }
+              tickedAt: { type: string, nullable: true }
+            required: [id, text, tickedBy, tickedAt]
+        missed: { type: array, items: { type: string }, description: What was left open last period. Only filled for Harnold. }
+      required: [id, name, every, memberIds, period, lines, missed]
+    TickListInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        every: { type: string, enum: [week, month] }
+        lines: { type: array, minItems: 1, maxItems: 60, items: { type: string, maxLength: 200 } }
+        memberIds: { type: array, items: { type: string } }
+      required: [name, every, lines, memberIds]
+    TickInput:
+      type: object
+      properties:
+        period: { type: string }
+        done: { type: boolean }
+        at: { type: string, description: When it was ticked, for a tick that waited for signal. }
+      required: [period, done]
     MonthCompare:
       type: object
       properties:

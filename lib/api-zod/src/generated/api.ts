@@ -1217,6 +1217,79 @@ export const GetMonthPayResponse = zod.object({
 
 
 /**
+ * @summary The weekly and monthly lists for the person signed in, with this period's ticks. Harnold sees them all.
+ */
+export const ListTickListsResponse = zod.object({
+  "lists": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "every": zod.enum(['week', 'month']),
+  "memberIds": zod.array(zod.string()).describe('Who ticks it. Empty is everyone.'),
+  "period": zod.string().describe('The Monday of this week'),
+  "lines": zod.array(zod.object({
+  "id": zod.string(),
+  "text": zod.string(),
+  "tickedBy": zod.string().nullable().describe('Name of who did it this period. Null is still open.'),
+  "tickedAt": zod.string().nullable()
+})),
+  "missed": zod.array(zod.string()).describe('What was left open last period. Only filled for Harnold.')
+}))
+})
+
+
+/**
+ * @summary Make or change a list. Harnold only.
+ */
+export const SaveTickListParams = zod.object({
+  "listId": zod.coerce.string()
+})
+
+export const saveTickListBodyNameMax = 80;
+
+export const saveTickListBodyLinesItemMax = 200;
+
+export const saveTickListBodyLinesMax = 60;
+
+
+
+export const SaveTickListBody = zod.object({
+  "name": zod.string().min(1).max(saveTickListBodyNameMax),
+  "every": zod.enum(['week', 'month']),
+  "lines": zod.array(zod.string().max(saveTickListBodyLinesItemMax)).min(1).max(saveTickListBodyLinesMax),
+  "memberIds": zod.array(zod.string())
+})
+
+export const SaveTickListResponse = zod.void()
+
+
+/**
+ * @summary Remove a list and its ticks. Harnold only.
+ */
+export const DeleteTickListParams = zod.object({
+  "listId": zod.coerce.string()
+})
+
+export const DeleteTickListResponse = zod.void()
+
+
+/**
+ * @summary Tick a line for the whole crew, or take the tick off.
+ */
+export const SetTickParams = zod.object({
+  "listId": zod.coerce.string(),
+  "lineId": zod.coerce.string()
+})
+
+export const SetTickBody = zod.object({
+  "period": zod.string(),
+  "done": zod.boolean(),
+  "at": zod.string().optional().describe('When it was ticked')
+})
+
+export const SetTickResponse = zod.void()
+
+
+/**
  * @summary The app's hours beside the budget sheet's, which Jibble fills. Reads only.
  */
 export const GetMonthCompareParams = zod.object({

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { addCrewNote, setMyTaskHours } from '@workspace/api-client-react';
+import { addCrewNote, setMyTaskHours, setTick } from '@workspace/api-client-react';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { refusedHours, setRefusedHours } from '@/lib/hours-outbox';
 import { dayLabel } from '@/lib/month-check';
 import { refusedNotes, setRefusedNotes } from '@/lib/notes-outbox';
 import { REFUSED_EVENT } from '@/lib/outbox';
+import { refusedTicks, setRefusedTicks } from '@/lib/ticks-outbox';
 
 type Line = { key: string; what: string; text?: string; message: string; send: () => Promise<unknown>; set: (message?: string) => void };
 
@@ -18,10 +19,14 @@ function lines(scope: string): Line[] {
       key: note.id, what: `Note on ${note.title ?? 'a job'}`, text: note.text, message: note.message,
       send: () => addCrewNote(note.taskId, { id: note.id, text: note.text, writtenAt: new Date(note.queuedAt).toISOString() }), set: (message) => setRefusedNotes(scope, note, message),
     })),
+    ...refusedTicks(scope).map((entry): Line => ({
+      key: `${entry.listId}|${entry.taskId}|${entry.period}`, what: `${entry.done ? 'Tick' : 'Tick taken off'}, ${entry.title}`, message: entry.message,
+      send: () => setTick(entry.listId, entry.taskId, { period: entry.period, done: entry.done, at: new Date(entry.queuedAt).toISOString() }), set: (message) => setRefusedTicks(scope, entry, message),
+    })),
   ];
 }
 
-/** Hours and notes the server refused, such as hours for a month approved before the phone had signal. Kept until dealt with. */
+/** Hours, notes and ticks the server refused, such as hours for a month approved before the phone had signal. Kept until dealt with. */
 export function NotSaved({ scope }: { scope: string }) {
   const [, redraw] = useState(0);
   const [busy, setBusy] = useState('');

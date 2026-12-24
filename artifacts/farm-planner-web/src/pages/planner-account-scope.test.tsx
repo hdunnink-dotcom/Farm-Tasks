@@ -129,6 +129,7 @@ vi.mock('@/components/compact-task-create', () => ({
   CompactTaskCreate: () => null,
 }));
 
+vi.mock('@/components/tick-lists', () => ({ TickLists: () => null }));
 vi.mock('@/components/monthly-overview', () => ({
   MonthlyOverview: () => null,
 }));

@@ -9,6 +9,7 @@ import { isSafeExternalUrl } from '@/lib/task-map-links';
 import { CALENDAR_LINK_ON, DEFAULT_WORK_DAYS } from '@workspace/planner-rules';
 import { MapShapesPanel } from '@/components/settings/map-shapes-panel';
 import { PaySettingsPanel } from '@/components/settings/pay-settings-panel';
+import { TickListsPanel } from '@/components/settings/tick-lists-panel';
 import { WorkDaysRow, type WorkDaysChange } from '@/components/settings/work-days-row';
 
 const PREF_KEY = 'fieldbook-preferences';
@@ -265,6 +266,7 @@ export default function SettingsPage() {
           {member && <Link href="/stock" className="mb-6 flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 text-sm font-semibold text-[hsl(var(--primary))] hover:underline md:p-7" data-testid="link-stock"><Boxes size={18} />Stock</Link>}
           {member && <Link href="/sprays" className="mb-6 flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 text-sm font-semibold text-[hsl(var(--primary))] hover:underline md:p-7" data-testid="link-sprays"><SprayCan size={18} />Spray list</Link>}
           {member?.role === 'master' && <Link href="/spray-setup" className="mb-6 flex items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 text-sm font-semibold text-[hsl(var(--primary))] hover:underline md:p-7" data-testid="link-spray-setup"><FlaskConical size={18} />Spray stock and rules</Link>}
+          {member?.isHarnold && <TickListsPanel people={workers.filter((worker) => worker.status === 'active')} />}
           {member?.isHarnold && <PaySettingsPanel people={workers.filter((worker) => worker.status === 'active')} categories={groups} />}
           {member?.isHarnold && <MapShapesPanel />}
           {member?.isManager && <section className="mb-6 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-7" data-testid="panel-farm-settings">

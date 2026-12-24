@@ -284,3 +284,29 @@ export const farmPaySettings = pgTable("farm_pay_settings", {
 });
 
 export type FarmPaySettings = typeof farmPaySettings.$inferSelect;
+
+/** A list the crew ticks off every week or month, such as machine checks. */
+export const farmLists = pgTable("farm_lists", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  /** week or month */
+  every: text("every").notNull(),
+  items: jsonb("items").$type<Array<{ id: string; text: string; addedOn: string }>>().notNull().default([]),
+  /** Who ticks it. Empty is everyone. */
+  memberIds: jsonb("member_ids").$type<string[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One line done in one week or month. One tick counts for the whole crew. */
+export const farmListTicks = pgTable("farm_list_ticks", {
+  /** listId|itemId|period, so a line is ticked once. */
+  id: text("id").primaryKey(),
+  listId: text("list_id").notNull(),
+  itemId: text("item_id").notNull(),
+  /** The Monday of the week, or the month as 2026-12. */
+  period: text("period").notNull(),
+  memberId: text("member_id").notNull(),
+  memberName: text("member_name").notNull().default(""),
+  tickedAt: timestamp("ticked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("farm_list_ticks_list_period_idx").on(table.listId, table.period)]);
