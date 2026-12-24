@@ -811,6 +811,10 @@ export interface SpraySetup {
   blocks: SprayBlockInfo[];
 }
 
+export interface FarmJobs {
+  tasks: FarmTask[];
+}
+
 export interface SprayPlan {
   tasks: FarmTask[];
 }

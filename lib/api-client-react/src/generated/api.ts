@@ -43,6 +43,7 @@ import type {
   DayOrderResult,
   FarmAttachment,
   FarmEventInput,
+  FarmJobs,
   FarmMapLayers,
   FarmSettings,
   FarmSettingsUpdate,
@@ -2906,6 +2907,83 @@ export function useListSprayPlan<TData = Awaited<ReturnType<typeof listSprayPlan
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListSprayPlanQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListFarmJobsUrl = () => {
+
+
+
+
+  return `/api/farm-jobs`
+}
+
+/**
+ * @summary The whole farm's jobs to search through
+ */
+export const listFarmJobs = async ( options?: Parameters<typeof customFetch>[1]): Promise<FarmJobs> => {
+
+  return customFetch<FarmJobs>(getListFarmJobsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFarmJobsQueryKey = () => {
+    return [
+    `/api/farm-jobs`
+    ] as const;
+    }
+
+
+export const getListFarmJobsQueryOptions = <TData = Awaited<ReturnType<typeof listFarmJobs>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFarmJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFarmJobsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFarmJobs>>> = ({ signal }) => listFarmJobs({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFarmJobs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListFarmJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listFarmJobs>>>
+export type ListFarmJobsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The whole farm's jobs to search through
+ */
+
+export function useListFarmJobs<TData = Awaited<ReturnType<typeof listFarmJobs>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFarmJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListFarmJobsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

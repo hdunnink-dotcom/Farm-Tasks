@@ -31,7 +31,7 @@ import {
   X,
   Maximize2,
   Users,
-  Pencil,
+  Pencil, Search,
   CalendarRange,
   Inbox,
   Clock,
@@ -70,11 +70,13 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
   const { data: me } = useMe(Boolean(isLoaded && isSignedIn));
   const needsYou = useNeedsYouCount(Boolean(me?.isHarnold));
 
-  const items: Array<{ href: string; label: string; mobileLabel: string; icon: typeof Sunrise; managerOnlyOnDesktop?: boolean; harnoldDesktopOnly?: boolean; badge?: number }> = [
+  const items: Array<{ href: string; label: string; mobileLabel: string; icon: typeof Sunrise; desktopOnly?: boolean; managerOnlyOnDesktop?: boolean; harnoldDesktopOnly?: boolean; badge?: number }> = [
     { href: '/', label: 'Today', mobileLabel: 'Today', icon: Sunrise },
     // On phones the Needs you count rides on the Plan tab; the page opens from the Plan screen.
     { href: '/plan', label: 'Plan', mobileLabel: 'Plan', icon: CalendarRange, badge: mobile ? needsYou : 0 },
     ...(me?.isHarnold ? [{ href: '/needs-you', label: 'Needs you', mobileLabel: 'Needs you', icon: Inbox, harnoldDesktopOnly: true, badge: needsYou }] : []),
+    // Phones have it at the top of the screen.
+    { href: '/find', label: 'Find', mobileLabel: 'Find', icon: Search, desktopOnly: true },
     { href: '/week', label: 'Weekly route', mobileLabel: 'Week', icon: Map },
     { href: '/tasks', label: 'All tasks', mobileLabel: 'Tasks', icon: ClipboardList },
     ...(me ? [{ href: '/hours', label: 'Hours', mobileLabel: 'Hours', icon: Clock }] : []),
@@ -86,9 +88,9 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
   return (
     <nav className={mobile ? 'mobile-nav fixed bottom-0 left-0 right-0 z-40 border-t border-[hsl(var(--border))] bg-[hsl(42_45%_97%/.96)] px-2 pb-[max(.65rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md' : 'mt-14 space-y-2'} aria-label="Main navigation">
       <div className={mobile ? 'mx-auto flex w-full max-w-md items-center justify-around' : 'space-y-2'}>
-        {items.map(({ href, label, mobileLabel, icon: Icon, managerOnlyOnDesktop, harnoldDesktopOnly, badge }) => {
+        {items.map(({ href, label, mobileLabel, icon: Icon, desktopOnly, managerOnlyOnDesktop, harnoldDesktopOnly, badge }) => {
           if (!mobile && managerOnlyOnDesktop && !me?.isHarnold) return null;
-          if (mobile && harnoldDesktopOnly) return null;
+          if (mobile && (desktopOnly || harnoldDesktopOnly)) return null;
           const active = href === '/' ? location === '/' : location.startsWith(href);
           return (
             <Link
@@ -215,6 +217,9 @@ export function PlannerShell({
               <span className={`size-2 shrink-0 rounded-full ${statusNeedsAttention ? 'bg-[hsl(var(--accent))]' : 'bg-[hsl(76_44%_45%)]'}`} />
               <span className="truncate">{statusLabel}</span>
             </div>
+            {isLoaded && isSignedIn && (
+              <Link href="/find" aria-label="Find jobs" data-testid="link-mobile-find" className="flex size-11 items-center justify-center rounded-full text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Search size={21} aria-hidden="true" /></Link>
+            )}
             {isLoaded && isSignedIn && <UserButton />}
             {isLoaded && !isSignedIn && (
               <Link href="/sign-in" className="text-xs font-semibold text-[hsl(var(--primary))]" data-testid="link-mobile-sign-in">

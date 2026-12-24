@@ -161,6 +161,54 @@ const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master", st
 const KIT = { clerkId: "kit", displayName: "Kit", role: "worker", status: "active" };
 const line = { id: "m1", productId: "p1", name: "Sea tonic", amount: 2, unit: "L" };
 
+describe("GET /farm-jobs", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.tasks = [
+      { ...task("lous", "lou", "approved", "Release gully 1"), group: "Gullies & Natives", notes: "Ask sam@example.com for the map" },
+      { ...task("wait", "lou", "pending", "Mow the orchard") },
+      { ...task("mine", "kit", "approved", "Email the crew"), group: "Farm management", notes: "kit@example.com" },
+      { ...task("office", "harnold", "approved", "Staff agreement"), group: "Farm management" },
+      { ...task("old-office", "harnold", "approved", "Payroll"), group: "Admin" },
+      { ...task("yurt", "harnold", "approved", "Workshop"), group: "Yurts" },
+      { ...task("yurt-words", "harnold", "approved", "Design follow-up"), group: "Projects", notes: "Yurt size 6 m" },
+      { ...task("gcal-primary-1", "", "approved", "Lunch"), group: "Others", calendarEventId: "primary:1" },
+      { ...task("gcal-me@example.com-2", "", "approved", "Dinner"), group: "Others" },
+      { ...task("gcal-abc@group.calendar.google.com-3", "", "approved", "Mow the olives"), calendarEventId: "abc@group.calendar.google.com:3" },
+    ];
+    state.listTasks.mockImplementation(async () => state.tasks);
+    state.listAttachments.mockResolvedValue(new Map([["lous", [{ id: "p1", taskId: "lous", name: "photo.jpg", contentType: "image/jpeg", size: 1, downloadUrl: "/x" }]]]));
+    state.listMoves.mockResolvedValue([]);
+    state.hours.mockResolvedValue(new Map(["lous", "mine"].map((id) => [id, [{ memberId: id === "mine" ? "kit" : "lou", memberName: id === "mine" ? "Kit" : "Lou", date: "2026-12-16", hours: 2.5 }]])));
+    state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
+  });
+
+  type Job = { id: string; notes: string; attachments: unknown[]; workedHours: Array<{ memberName: string; hours: number }> };
+  const jobs = async () => (await request("GET", "/farm-jobs")).body.tasks as Job[];
+
+  it("gives crew the approved farm jobs, never yurts, office or personal calendar jobs of others", async () => {
+    state.requireMember.mockResolvedValue(KIT);
+    expect((await jobs()).map((job) => job.id)).toEqual(["lous", "mine", "gcal-abc@group.calendar.google.com-3"]);
+  });
+
+  it("keeps other people's hours, photos and email addresses out", async () => {
+    state.requireMember.mockResolvedValue(KIT);
+    const [other, own] = await jobs();
+    expect(other).toMatchObject({ notes: "Ask (email left out) for the map", attachments: [], workedHours: [{ memberName: "Lou", hours: 0 }] });
+    expect(own).toMatchObject({ notes: "kit@example.com", workedHours: [{ hours: 2.5 }] });
+  });
+
+  it("gives managers everything", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    expect(await jobs()).toHaveLength(10);
+  });
+
+  it("needs a member", async () => {
+    state.requireMember.mockImplementation(async (_req: unknown, res: { status: (code: number) => { json: (body: object) => void } }) => { res.status(401).json({}); return null; });
+    expect((await request("GET", "/farm-jobs")).status).toBe(401);
+  });
+});
+
 describe("GET /spray-plan", () => {
   beforeEach(() => {
     vi.clearAllMocks();

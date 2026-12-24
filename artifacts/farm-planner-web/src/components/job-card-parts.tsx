@@ -81,6 +81,8 @@ export function JobCardWorked({ task }: { task: FarmTask }) {
   }
   if (!totals.size) return null;
   const people = [...totals.values()];
+  // Crew see who worked on somebody else's job, not for how long.
+  if (people.every((person) => !person.hours)) return <p data-testid="job-card-worked" className="text-sm">Worked on by: {people.map((person) => person.name).join(', ')}</p>;
   return (
     <p data-testid="job-card-worked" className="text-sm">
       Hours worked:{' '}

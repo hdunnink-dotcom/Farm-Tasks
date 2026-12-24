@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { listCrewNotes, saveCrewNote, type CrewNoteRecord } from "../lib/crew-notes";
-import { taskAssignedTo, workerSees } from "../lib/task-access";
+import { crewMayFind, taskAssignedTo, withoutEmails, workerSees } from "../lib/task-access";
 import { resolveTaskId } from "../lib/task-id-param";
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
+  ListFarmJobsResponse,
   ListSprayPlanResponse,
   CreateFarmTaskBody,
   CreateFarmTaskResponse,
@@ -429,6 +430,30 @@ router.get("/spray-plan", async (req, res): Promise<void> => {
     workedHours: task.workedHours.map((entry) => ({ memberId: entry.memberId, memberName: entry.memberName, date: entry.date, hours: 0 })),
   }));
   res.json(ListSprayPlanResponse.parse({ tasks: shown }));
+});
+
+/** Every farm job to search through. What crew may read of other people's jobs is decided here, not on the phone. */
+router.get("/farm-jobs", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  try {
+    const all = await listSheetTasks();
+    const master = isMaster(member);
+    const own = new Set(all.filter((task) => workerSees(task, member.clerkId)).map((task) => task.id));
+    const tasks = await withAttachments(master ? all : all.filter((task) => own.has(task.id) || crewMayFind(task)));
+    const shown = master ? tasks : tasks.map((task) => own.has(task.id) ? task : {
+      ...task,
+      task: withoutEmails(task.task), notes: withoutEmails(task.notes), location: withoutEmails(task.location),
+      subtasks: task.subtasks.map((step) => ({ ...step, title: withoutEmails(step.title) })),
+      attachments: [], crewNotes: [], pendingMove: null, reviewNote: "", calendarEventId: "", calendarRecurringEventId: "",
+      workedHours: task.workedHours.map((entry) => ({ memberId: entry.memberId, memberName: entry.memberName, date: entry.date, hours: 0 })),
+    });
+    res.set("Cache-Control", "no-store");
+    res.json(ListFarmJobsResponse.parse({ tasks: shown }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not list the farm's jobs");
+    res.status(502).json({ error: "Could not load the farm's jobs." });
+  }
 });
 
 router.get("/tasks", async (req, res): Promise<void> => {

@@ -56,6 +56,7 @@ export * from './dayOrderInput';
 export * from './dayOrderResult';
 export * from './farmAttachment';
 export * from './farmEventInput';
+export * from './farmJobs';
 export * from './farmMapLayers';
 export * from './farmMapLayersLayers';
 export * from './farmSettings';

@@ -73,6 +73,9 @@ const starts = (pattern: string) => new RegExp(`^(?:${pattern})\\b`, "i");
 const ORDERING = starts("order|re-?order|buy|purchase");
 const OFFICE = starts("send|reply|replay|email|e-?mail|call|phone|ring|book|confirm|draft|ask|contact|arrange|schedule|finali[sz]e|research|check ?-?in with|print|make (?:a |the )?(?:\\w+ )?plan|record|follow up");
 
+/** Whether words are about the yurt business, which is not the farm's. */
+export const aboutYurts = (text: string): boolean => /yurt/i.test(text);
+
 /** Read top to bottom; the first match gives the category when none is picked. */
 const CATEGORY_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
   [word("yurts?|lattice|rafters?"), "Yurts"],

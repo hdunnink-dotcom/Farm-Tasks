@@ -596,6 +596,17 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SprayPlan" }
+  /farm-jobs:
+    get:
+      operationId: listFarmJobs
+      tags: [tasks]
+      summary: The whole farm's jobs to search through
+      responses:
+        "200":
+          description: Managers get every job. Crew get approved farm jobs, without yurts, office or personal calendar jobs, and without other people's hours, photos or email addresses.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FarmJobs" }
   /spray/products:
     put:
       operationId: setSprayProducts
@@ -2067,6 +2078,11 @@ components:
         recent: { type: array, items: { $ref: "#/components/schemas/RecentSpray" } }
         blocks: { type: array, items: { $ref: "#/components/schemas/SprayBlockInfo" } }
       required: [products, rules, recent, blocks]
+    FarmJobs:
+      type: object
+      properties:
+        tasks: { type: array, items: { $ref: "#/components/schemas/FarmTask" } }
+      required: [tasks]
     SprayPlan:
       type: object
       properties:
