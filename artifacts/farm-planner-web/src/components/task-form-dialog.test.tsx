@@ -296,6 +296,7 @@ describe('TaskFormDialog schedule', () => {
     render(<TaskFormDialog open onClose={vi.fn()} onSave={onSave} initialDraft={{ task: 'Check traps', calendarStart: '2026-09-14', repeatWeekly: true }} />);
     expect(screen.getByTestId('select-task-recurrence').getAttribute('role')).toBe('combobox');
     fireEvent.click(screen.getByTestId('select-task-recurrence'));
+    expect(screen.getByRole('option', { name: 'Every 6 months' })).toBeTruthy();
     fireEvent.click(screen.getByRole('option', { name: 'Every 3 months' }));
     fireEvent.submit(screen.getByTestId('button-save-task').closest('form')!);
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({

@@ -87,7 +87,7 @@ const COMPLETION_HEADERS = [
 ];
 
 export type SheetSubtask = { id: string; title: string; done: boolean };
-export const TASK_RECURRENCES = ["none", "weekly", "biweekly", "every4weeks", "monthly", "quarterly", "yearly"] as const;
+export const TASK_RECURRENCES = ["none", "weekly", "biweekly", "every4weeks", "monthly", "quarterly", "halfyearly", "yearly"] as const;
 export type TaskRecurrence = typeof TASK_RECURRENCES[number];
 
 export type SheetTask = {

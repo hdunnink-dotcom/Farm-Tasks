@@ -12,7 +12,7 @@ import { taskAssignedTo } from "./task-access";
 import { getCrewPlanWeather } from "./weather-forecast";
 
 const URGENCY = ["Urgent", "High", "Medium", "Low"] as const;
-const RECURRENCE = ["none", "weekly", "biweekly", "every4weeks", "monthly", "quarterly", "yearly"] as const;
+const RECURRENCE = ["none", "weekly", "biweekly", "every4weeks", "monthly", "quarterly", "halfyearly", "yearly"] as const;
 const WEATHER = ["", "dry", "calm", "evening"] as const;
 
 const answerSchema = z.object({

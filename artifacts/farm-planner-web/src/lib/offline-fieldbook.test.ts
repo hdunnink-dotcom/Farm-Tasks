@@ -85,15 +85,15 @@ afterEach(() => {
 });
 
 describe('useOfflineFieldbook', () => {
-  it('keeps recurrence values in local tasks and queued create requests', async () => {
+  it.each(['quarterly', 'halfyearly'] as const)('keeps %s repeats in local tasks and queued create requests', async (recurrence) => {
     const result = await loadHook();
     const created = await result.result.current.saveTask(undefined, {
-      task: 'Quarterly water check',
+      task: 'Water check',
       calendarStart: '2026-09-14',
-      recurrence: 'quarterly',
+      recurrence,
     });
-    expect(created).toEqual(expect.objectContaining({ recurrence: 'quarterly', repeatWeekly: false }));
-    expect(storedState().mutations[0].data).toEqual(expect.objectContaining({ recurrence: 'quarterly' }));
+    expect(created).toEqual(expect.objectContaining({ recurrence, repeatWeekly: false }));
+    expect(storedState().mutations[0].data).toEqual(expect.objectContaining({ recurrence }));
   });
 
   it('loads a cached snapshot and pending edits while offline, including after reload', async () => {

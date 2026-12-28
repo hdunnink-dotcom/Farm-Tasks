@@ -71,6 +71,7 @@ export const TaskRecurrence = {
   every4weeks: 'every4weeks',
   monthly: 'monthly',
   quarterly: 'quarterly',
+  halfyearly: 'halfyearly',
   yearly: 'yearly',
 } as const;
 
@@ -1501,6 +1502,7 @@ export const CompletionRecordRecurrence = {
   every4weeks: 'every4weeks',
   monthly: 'monthly',
   quarterly: 'quarterly',
+  halfyearly: 'halfyearly',
   yearly: 'yearly',
 } as const;
 
@@ -1942,6 +1944,7 @@ export const AssistantTaskRequestInputRecurrence = {
   every4weeks: 'every4weeks',
   monthly: 'monthly',
   quarterly: 'quarterly',
+  halfyearly: 'halfyearly',
   yearly: 'yearly',
 } as const;
 

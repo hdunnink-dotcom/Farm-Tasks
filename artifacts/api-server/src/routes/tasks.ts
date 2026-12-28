@@ -107,7 +107,7 @@ function addCalendarUnits(parts: AucklandParts, recurrence: TaskRecurrence): Auc
     const date = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + days));
     return { ...parts, year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
   }
-  const months = recurrence === "monthly" ? 1 : recurrence === "quarterly" ? 3 : recurrence === "yearly" ? 12 : 0;
+  const months = recurrence === "monthly" ? 1 : recurrence === "quarterly" ? 3 : recurrence === "halfyearly" ? 6 : recurrence === "yearly" ? 12 : 0;
   if (!months) return parts;
   const totalMonths = parts.year * 12 + parts.month - 1 + months;
   const year = Math.floor(totalMonths / 12);
@@ -202,7 +202,7 @@ export function nextAucklandWeek(calendarStart: string): string {
   return nextAucklandOccurrence(calendarStart, "weekly");
 }
 
-const OCCURRENCE_SUFFIX = /--(?:weekly|biweekly|every4weeks|monthly|quarterly|yearly)-\d{4}-\d{2}-\d{2}$/;
+const OCCURRENCE_SUFFIX = /--(?:weekly|biweekly|every4weeks|monthly|quarterly|halfyearly|yearly)-\d{4}-\d{2}-\d{2}$/;
 
 /** Sheet-only recovery for a completed routine whose follow-up write failed. */
 export async function ensureNextOccurrence(task: SheetTask): Promise<void> {

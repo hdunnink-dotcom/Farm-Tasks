@@ -17,7 +17,7 @@ export type RawJobDraft = {
   daysNeeded: number;
   hoursPerDay: number | null;
   urgency: "Urgent" | "High" | "Medium" | "Low";
-  recurrence: "none" | "weekly" | "biweekly" | "every4weeks" | "monthly" | "quarterly" | "yearly";
+  recurrence: "none" | "weekly" | "biweekly" | "every4weeks" | "monthly" | "quarterly" | "halfyearly" | "yearly";
   steps: string[];
   notes: string;
   weatherNeed: "" | "dry" | "calm" | "evening";

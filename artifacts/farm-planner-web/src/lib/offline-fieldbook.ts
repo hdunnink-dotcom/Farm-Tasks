@@ -137,7 +137,7 @@ function normalizeScheduledDates(value: unknown, calendarStart: unknown): string
   return Array.from(new Set([...dates, ...(legacy ? [legacy] : [])])).sort();
 }
 
-const recurrenceValues = new Set(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'yearly']);
+const recurrenceValues = new Set(['none', 'weekly', 'biweekly', 'every4weeks', 'monthly', 'quarterly', 'halfyearly', 'yearly']);
 
 /** A task save, with the skip reason and Partly done parts the server reads. */
 export type TaskSave = TaskInput & { skipReason?: string; partlyDone?: { day: string; carryOn: string; note?: string; next?: boolean } };
@@ -183,6 +183,7 @@ function normalizeCachedTask(value: unknown): FarmTask | null {
     || task.recurrence === 'every4weeks'
     || task.recurrence === 'monthly'
     || task.recurrence === 'quarterly'
+    || task.recurrence === 'halfyearly'
     || task.recurrence === 'yearly'
     ? task.recurrence
     : task.repeatWeekly

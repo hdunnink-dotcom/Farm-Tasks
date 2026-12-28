@@ -38,6 +38,7 @@ describe("recurring task completion", () => {
     ["every4weeks", "2026-09-14", "2026-10-12"],
     ["monthly", "2026-01-31", "2026-02-28"],
     ["quarterly", "2026-11-30", "2027-02-28"],
+    ["halfyearly", "2026-08-31", "2027-02-28"],
     ["yearly", "2024-02-29", "2025-02-28"],
   ] as const)("advances %s date-only schedules with calendar clamping", async (recurrence, start, expected) => {
     const { nextAucklandOccurrence } = await import("./tasks");

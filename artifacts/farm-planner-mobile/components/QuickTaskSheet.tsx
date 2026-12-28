@@ -237,6 +237,7 @@ export function QuickTaskSheet({ visible, saving, onClose, onCreate, onUpdate, t
               ['every4weeks', 'Every 4 weeks'],
               ['monthly', 'Every month'],
               ['quarterly', 'Every 3 months'],
+              ['halfyearly', 'Every 6 months'],
               ['yearly', 'Every year'],
             ] as const).map(([value, label]) => (
               <Pressable

@@ -39,7 +39,7 @@ describe("normalizeSheetTaskInput", () => {
   });
 
   it("normalizes every recurrence value while retaining the weekly compatibility field", () => {
-    for (const recurrence of ["none", "weekly", "biweekly", "every4weeks", "monthly", "quarterly", "yearly"] as const) {
+    for (const recurrence of ["none", "weekly", "biweekly", "every4weeks", "monthly", "quarterly", "halfyearly", "yearly"] as const) {
       expect(normalizeSheetTaskInput({ task: "Routine", calendarStart: recurrence === "none" ? "" : "2026-09-14", recurrence }))
         .toMatchObject({ recurrence, repeatWeekly: recurrence === "weekly" });
     }

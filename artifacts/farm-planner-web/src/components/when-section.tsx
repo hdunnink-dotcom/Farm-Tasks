@@ -10,7 +10,7 @@ import { shownMonth, whenWarning, withDoBy, withMonth, withPlannedDay, withRepea
 
 const REPEATS: Array<[TaskRecurrence, string]> = [
   ['none', 'Does not repeat'], ['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['every4weeks', 'Every 4 weeks'],
-  ['monthly', 'Every month'], ['quarterly', 'Every 3 months'], ['yearly', 'Every year'],
+  ['monthly', 'Every month'], ['quarterly', 'Every 3 months'], ['halfyearly', 'Every 6 months'], ['yearly', 'Every year'],
 ];
 
 const dayText = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
