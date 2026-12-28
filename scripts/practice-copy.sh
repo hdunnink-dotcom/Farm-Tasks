@@ -2,8 +2,8 @@
 # Makes or renews the practice copy of the app, for the crew to try things in.
 # Run it in Google Cloud Shell. It only reads the live service, never changes it.
 #   bash <(curl -fsSL <address of this file>) <Neon endpoint of the practice database, ep-...>
-# The first time it asks for the practice database address. Later runs only move
-# the copy to the version that is live now.
+# The first time it works out the practice database address from the live one, and
+# asks for it only when it can't. Later runs only move the copy to the live version.
 set -euo pipefail
 
 ENDPOINT="${1:-}"
@@ -17,15 +17,39 @@ case "$ENDPOINT" in ep-*) ;; *) echo "Give the endpoint of the practice database
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+live_endpoint_guard() { case "$(cat "$work/live.json")" in *"$ENDPOINT"*) echo "That endpoint belongs to the live app. Nothing was changed."; exit 1 ;; esac; }
 run() { gcloud "$@" --project="$PROJECT" --quiet; }
 
 run run services describe "$LIVE" --region="$REGION" --format=json > "$work/live.json"
+live_endpoint_guard
 
 if run secrets versions access latest --secret="$SECRET" > "$work/address" 2>/dev/null && grep -q "$ENDPOINT" "$work/address"; then
   echo "The practice database address is already saved."
 else
-  read -rsp "Paste the practice database address from Neon and press Enter (it stays hidden): " address
-  echo
+  # A copied Neon database keeps the sign-in of the live one, so only the endpoint in the address differs.
+  live_address() {
+    local where
+    where="$(python3 - "$work/live.json" <<'PY'
+import json, sys
+env = json.load(open(sys.argv[1]))["spec"]["template"]["spec"]["containers"][0].get("env", [])
+item = next((e for e in env if e["name"] == "DATABASE_URL"), {})
+ref = item.get("valueFrom", {}).get("secretKeyRef")
+print(f"secret {ref['name']} {ref['key']}" if ref else f"value {item.get('value', '')}")
+PY
+)"
+    case "$where" in
+      "secret "*) set -- $where; run secrets versions access "$3" --secret="$2" ;;
+      *) printf %s "${where#value }" ;;
+    esac
+  }
+  address="$(live_address 2>/dev/null | sed -E "s/@ep-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+/@$ENDPOINT/" || true)"
+  case "$address" in
+    postgres*"@$ENDPOINT"[.-]*) echo "Made the practice database address from the live one." ;;
+    *)
+      read -rsp "Paste the practice database address from Neon and press Enter (it stays hidden): " address
+      echo
+      ;;
+  esac
   case "$address" in
     postgres*"$ENDPOINT"*) ;;
     *) echo "That is not the address of the practice database. Nothing was changed. Run the same line again."; exit 1 ;;
