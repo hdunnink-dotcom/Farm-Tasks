@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { testJob } from '@/components/plan/plan-test-data';
-import { mapJobs, spotPins } from './map-jobs';
+import { mapJobs, movedJobs, spotPins } from './map-jobs';
 
 const at = (id: string, over = {}) => testJob(id, { latitude: -41.21, longitude: 172.9, ...over });
 const ids = (jobs: Array<{ id: string }>) => jobs.map((job) => job.id).join(' ');
@@ -42,6 +42,14 @@ describe('jobs on the map page', () => {
     const pins = spotPins([at('a', { task: 'Mow' }), at('b', { task: 'Prune' }), at('c', { latitude: -41.2 }), at('d', { latitude: null })]);
     expect(pins.map(({ id, number, label }) => ({ id, number, label }))).toEqual([{ id: 'a', number: 2, label: '2 jobs here' }, { id: 'c', number: 1, label: expect.any(String) }]);
     expect(pins[0]!.jobs!.map((job) => job.title)).toEqual(['Mow', 'Prune']);
+  });
+
+  it('moves every job on a pin, and only the marker that stood there', () => {
+    const jobs = [at('a', { markers: [{ id: 'm2', latitude: -41.3, longitude: 172.8 }] }), at('b', { latitude: -41.3, longitude: 172.8 }), at('c', { latitude: -41.4 })];
+    const shared = spotPins(jobs)[1]!.id;
+    const moved = movedJobs(jobs, { [shared]: { latitude: -41.35, longitude: 172.85 } }, 'now');
+    expect(moved.map(({ task, spots }) => [task.id, spots.latitude, spots.markers.map((marker) => marker.latitude).join()])).toEqual([['a', -41.21, '-41.35'], ['b', -41.35, '']]);
+    expect(movedJobs(jobs, {}, 'now')).toEqual([]);
   });
 
   it('shows every marker of a job, each pin with its own id', () => {

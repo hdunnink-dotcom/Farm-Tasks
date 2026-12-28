@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { areaShade, FARM_BOUNDS, LINZ_ATTRIBUTION, PHOTO_FOLDER, farmMapStyle, labelLayer, shapeLayers } from './farm-map-style';
+import { areaShade, FARM_BOUNDS, LINZ_ATTRIBUTION, PHOTO_FOLDER, farmMapStyle, labelLayer, layerColor, shapeLayers } from './farm-map-style';
 import { SHOWN_LAYERS } from './shown-layers';
 
 describe('farmMapStyle', () => {
@@ -57,5 +57,13 @@ describe('the shapes', () => {
   it('dashes the edge of planting still to come, and keeps its colours on the photo', () => {
     expect(shapeLayers('planting-2027').map((layer) => [layer.id, 'line-dasharray' in (layer.paint ?? {})])).toEqual([['farm-planting-2027:fill', false], ['farm-planting-2027:line', false], ['farm-planting-2027:planned', true]]);
     expect(areaShade('planting-2027', 'aerial')).toBeCloseTo(0.3);
+  });
+  it('draws ponds with a fill and dams as points, and says a stream along its line', () => {
+    expect(shapeLayers('ponds').map((layer) => [layer.id, layer.type])).toEqual([['farm-ponds:fill', 'fill'], ['farm-ponds:line', 'line'], ['farm-ponds:point', 'circle']]);
+    expect(labelLayer('streams')?.layout).toMatchObject({ 'symbol-placement': 'line' });
+  });
+  it('gives digger jobs a colour per priority', () => {
+    expect(JSON.stringify(shapeLayers('digger')[0]!.paint)).toContain('Priority 5');
+    expect(layerColor('digger')).toMatch(/^#/);
   });
 });

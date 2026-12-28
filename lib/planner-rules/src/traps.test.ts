@@ -18,6 +18,8 @@ describe("traps", () => {
   it("offers what each kind of trap can catch, and always something else", () => {
     expect(catchesFor("Codling moth trap")[0]).toBe("Codling moth");
     expect(catchesFor("Rat and stoat trap")).toContain("Stoat");
+    expect(TRAP_KINDS.find(({ kind }) => kind === "Goodnature trap")?.everyDays).toBe(30);
+    expect(catchesFor("Goodnature trap")).toContain("Stoat");
     expect(catchesFor("Made up")).toContain("Rat");
     for (const { kind } of TRAP_KINDS) expect(catchesFor(kind).at(-1)).toBe("Something else");
   });

@@ -112,13 +112,25 @@ export function detailMaker(sources: AtlasSources): (key: string, properties: Pr
     biogro: (_, geometry) => [["Size", sizeText(areaOf(geometry))]],
     weeds: (_, geometry) => [["Size", sizeText(areaOf(geometry))]],
     culverts: (p) => [["Note", text(p.Notes)]],
+    digger: (p) => [["Priority", text(p.Priority)], ["Note", text(p.Notes)]],
+    ponds: (p) => [["Where", text(p.Where)], ["Size", sizeText(Number(p["Size m2"]))], ["Note", text(p.Note)]],
+    streams: (_, geometry) => [["Length", metres(lengthOf(geometry))]],
+    floods: (p) => [["Flow", text(p["Flow size"]).replace(/^\d\s*/, "")], ["Water comes from", p["Catchment (ha)"] ? `${text(p["Catchment (ha)"])} ha` : ""]],
+    wetland: (p) => {
+      const when = p.Site ? "2027" : text(p["Priority year"] ?? p["Year in the dam plan"]);
+      return [
+        ["To build", /20\d\d/.test(when) ? when : "No year yet"], ["Where", text(p.Where)], ["Type", text(p.Structure) || text(p.Type)], ["Gully", text(p["Gully block"])], ["Height", text(p.Height)],
+        ["Wet area", sizeText(Number(p["Expected wet area m2"]))], ["Wet after", sizeText(Number(p["Wet after m2"]))], ["Pond behind it", sizeText(Number(p["Pond area (m2)"]))], ["Water held", Number(p["Water held m3"]) > 0 ? `${text(p["Water held m3"])} m³` : ""],
+        ["What to build", text(p["What to build"])], ["Materials", text(p.Materials)], ["Planting here", text(p["Planting link"])], ["Check first", text(p["Check first"]) || text(p["Field check"])],
+      ];
+    },
     tracks: (p, geometry) => [["Type", text(p.Type)], ["Length", metres(p["Length m"] || lengthOf(geometry))], ["Steepest part", text(p["Steepest 20 m"])], ["Grade", text(p["Grade class"])]],
     buildings: (p, geometry) => [["Type", text(p.Type)], ["Floor on the map", sizeText(areaOf(geometry))], ["Services", text(p.Services)], ["Note", text(p.Notes)]],
     gates: (p) => [["Between", text(p.Paddocks)], ["For", text(p.Category)], ["Note", text(p.Note)]],
     connections: (p) => [["Gate", text(p.Gate)]],
   };
   const line = (p: Properties, geometry: AtlasGeometry): Rows => [["Length", metres(lengthOf(geometry))], ["Note", plainNote(p.description)]];
-  for (const key of ["pipes", "fences", "fence-work"]) makers[key] = line;
+  for (const key of ["pipes", "fences", "fence-work", "power"]) makers[key] = line;
   for (const key of ["troughs", "tanks", "pumps", "valves"]) makers[key] = (p) => [["Note", plainNote(p.description)]];
 
   /** The card lines of one shape, without the empty ones. */

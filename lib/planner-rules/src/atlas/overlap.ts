@@ -89,3 +89,20 @@ export function sharesOf(points: Point[], features: AtlasShape[], labelOf: (prop
   }
   return [...counts].map(([label, count]): [string, number] => [label, count / points.length]).sort((a, b) => b[1] - a[1]);
 }
+
+/** Points along a line, no more than five metres apart. */
+export function pointsAlong(geometry: AtlasGeometry | null): Point[] {
+  const lines = geometry?.type === "LineString" ? [geometry.coordinates as Ring] : geometry?.type === "MultiLineString" ? (geometry.coordinates as Ring[]) : [];
+  return lines.flatMap((line) => line.flatMap((to, i): Point[] => {
+    const from = line[i - 1];
+    if (!from) return [to];
+    const steps = Math.ceil(lengthOf({ type: "LineString", coordinates: [from, to] }) / 5) || 1;
+    return Array.from({ length: steps }, (_, n): Point => [from[0] + ((to[0] - from[0]) * (n + 1)) / steps, from[1] + ((to[1] - from[1]) * (n + 1)) / steps]);
+  }));
+}
+
+/** Inside a shape, or within about this many metres of it. */
+export const closeTo = (geometry: AtlasGeometry | null, [x, y]: Point, metres: number): boolean => {
+  const up = metres / METRES;
+  return [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => inside(geometry, [x + (a * up) / squeeze(y), y + b * up])));
+};

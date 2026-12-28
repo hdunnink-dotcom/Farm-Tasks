@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FarmMap, mapNote, tappedShapes } from './farm-map';
 import { NOTHING_CHOSEN } from '@/lib/map-layer-choice';
@@ -23,7 +23,9 @@ describe('finding your way on the map', () => {
   });
 
   it('keeps the farm boundary on', () => {
-    render(<MapLayersPanel available={new Set(['boundary', 'gates'])} choice={NOTHING_CHOSEN} atlasLink="" onTick={() => undefined} onSwitchGroup={() => undefined} />);
+    render(<MapLayersPanel available={new Set(['boundary', 'gates'])} choice={NOTHING_CHOSEN} atlasLink="" onTick={() => undefined} onSwitchGroup={() => undefined} onView={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: /Farm/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Fences/ }));
     expect(screen.getByLabelText<HTMLInputElement>('Farm boundary')).toMatchObject({ checked: true, disabled: true });
     expect(screen.getByLabelText<HTMLInputElement>('Gates').disabled).toBe(false);
   });

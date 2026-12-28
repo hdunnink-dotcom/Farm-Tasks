@@ -3,6 +3,7 @@ import type { Trap, TrapCheckInput, TrapInput } from '@workspace/api-client-reac
 import { catchCounts, catchesFor, TRAP_KINDS, trapState } from '@workspace/planner-rules';
 import { FarmMap } from '@/components/farm-map';
 import { useTraps } from '@/hooks/use-field-log';
+import { usePinMover } from '@/components/pin-mover';
 import { getCurrentPosition } from '@/lib/current-position';
 import type { MapPin } from '@/lib/map-pins';
 import { dayText } from '@/lib/planting-areas';
@@ -16,7 +17,7 @@ const SHOWN_CHECKS = 5;
 /** A trap being set, changed or moved. A new one has no spot until the map is tapped. */
 type Draft = { id: string | null; name: string; kind: string; everyDays: string; note: string; setDay: string; spot: { latitude: number; longitude: number } | null };
 
-function TrapForm({ draft, onChange, onSave, onCancel }: { draft: Draft; onChange: (change: Partial<Draft>) => void; onSave: () => void; onCancel: () => void }) {
+function TrapForm({ draft, onChange, onSave, onCancel }: { draft: Draft; onChange: (change: Partial<Draft>) => void; onSave: (addNext?: boolean) => void; onCancel: () => void }) {
   const [status, setStatus] = useState('');
   const days = Number(draft.everyDays);
   const ready = draft.name.trim() && draft.spot && Number.isInteger(days) && days >= 1 && days <= 365;
@@ -43,8 +44,9 @@ function TrapForm({ draft, onChange, onSave, onCancel }: { draft: Draft; onChang
         {[...new Set([...TRAP_KINDS.map(({ kind }) => kind), draft.kind])].map((kind) => <option key={kind}>{kind}</option>)}
       </select></label>
       <label className={label}>Note, such as where it is hidden<input value={draft.note} maxLength={300} onChange={(event) => onChange({ note: event.target.value })} className={input} /></label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={!ready} className={mainButton}>Save trap</button>
+        {!draft.id && <button type="button" disabled={!ready} className={button} onClick={() => onSave(true)}>Save and add next</button>}
         <button type="button" onClick={onCancel} className={button}>Cancel</button>
       </div>
     </form>
@@ -129,24 +131,32 @@ export function TrapsView({ scope, myName, isManager, height, today }: { scope: 
   const year = today.slice(0, 4);
   // What a trap caught still counts after it is taken away.
   const caught = catchCounts(traps.flatMap(({ checks }) => checks), `${year}-01-01`);
-  const pins: MapPin[] = set.filter(({ trap }) => trap.id !== draft?.id).map(({ trap, due: late }, i) => ({ id: trap.id, lat: trap.latitude, lng: trap.longitude, label: `Trap ${trap.name}`, number: i + 1, text: trap.name, color: late ? DUE : IN_TIME, done: false }));
+  const pins: MapPin[] = set.filter(({ trap }) => trap.id !== draft?.id).map(({ trap, due: late }, i) => ({ id: trap.id, lat: trap.latitude, lng: trap.longitude, label: `Trap ${trap.name}`, number: i + 1, text: trap.name, color: late ? DUE : IN_TIME, done: false, fixed: !isManager && trap.byId !== scope }));
   if (draft?.spot) pins.push({ id: NEW_ID, lat: draft.spot.latitude, lng: draft.spot.longitude, label: 'This trap', number: 0, text: draft.name, color: '#d53f8c', done: false });
 
-  const add = () => {
-    const highest = Math.max(0, ...traps.map(({ name }) => Number(/\d+/.exec(name)?.[0] ?? 0)));
-    const { kind, everyDays } = TRAP_KINDS[0]!;
+  const numberIn = (name: string) => Number(/\d+/.exec(name)?.[0] ?? 0);
+  const add = (last?: Draft) => {
+    const highest = Math.max(0, numberIn(last?.name ?? ''), ...traps.map(({ name }) => numberIn(name)));
+    const { kind, everyDays } = last ?? TRAP_KINDS[0]!;
     setOpenId(null);
     setDraft({ id: null, name: String(highest + 1), kind, everyDays: String(everyDays), note: '', setDay: today, spot: null });
   };
   const change = ({ id, name, kind, everyDays, note, setDay, latitude, longitude }: Trap) => setDraft({ id, name, kind, everyDays: String(everyDays), note, setDay, spot: { latitude, longitude } });
-  const saveDraft = () => {
+  const saveDraft = (addNext = false) => {
     if (!draft?.spot) return;
     const id = draft.id ?? crypto.randomUUID();
     const values: TrapInput = { name: draft.name.trim(), kind: draft.kind, ...draft.spot, everyDays: Number(draft.everyDays), note: draft.note.trim(), setDay: draft.setDay };
     save(id, values);
+    if (addNext) return add(draft);
     setDraft(null);
     setOpenId(id);
   };
+  const mover = usePinMover({
+    pins, allowed: !draft,
+    onSave: (moves) => {
+      for (const { id, name, kind, everyDays, note, setDay } of traps) if (moves[id]) save(id, { name, kind, ...moves[id], everyDays, note, setDay });
+    },
+  });
   const form = draft && <TrapForm draft={draft} onChange={(values) => setDraft((now) => now && { ...now, ...values })} onSave={saveDraft} onCancel={() => setDraft(null)} />;
   const details = (trap: Trap) => (
     <TrapDetails key={trap.id} trap={trap} today={today} scope={scope} isManager={isManager} isWaiting={isWaiting}
@@ -158,15 +168,15 @@ export function TrapsView({ scope, myName, isManager, height, today }: { scope: 
 
   return (
     <FieldLayout height={height} map={(
-      <FarmMap page fill pins={pins} selectedId={openId} onSelect={(id) => { if (id !== NEW_ID && !draft) setOpenId(id); }} ariaLabel={draft ? 'Tap the map where the trap is' : 'Trap map'}
+      <FarmMap page fill selectedId={openId} onSelect={(id) => { if (id !== NEW_ID && !draft) setOpenId(id); }} {...mover.map} ariaLabel={draft ? 'Tap the map where the trap is' : 'Trap map'}
         onAdd={draft ? (latitude, longitude) => setDraft((now) => now && { ...now, spot: { latitude, longitude } }) : undefined}
-        field={{ goTo, card: form ? { title: 'Trap', content: form } : open && { title: `Trap ${open.name}`, content: details(open) } }} />
+        field={{ goTo, action: draft || mover.moving ? undefined : { label: 'Add a trap', onClick: () => add() }, card: form ? { title: 'Trap', content: form } : mover.moving ? undefined : open && { title: `Trap ${open.name}`, content: details(open) } }} />
     )}>
       <div data-testid="field-summary" className="py-2 text-sm">
         <p className="font-semibold">{due} of {set.length} {set.length === 1 ? 'trap' : 'traps'} to check</p>
         {caught.length > 0 && <p>Caught in {year}: {caught.map(([name, count]) => `${name} ${count}`).join(', ')}</p>}
         {failed && <p role="status" className="mt-1">Could not load the traps. Try again with signal.</p>}
-        {!draft && <button type="button" onClick={add} className={`mt-2 ${mainButton}`}>Add a trap</button>}
+        {!draft && <button type="button" onClick={() => add()} className={`mt-2 ${mainButton}`}>Add a trap</button>}
       </div>
       {form}
       {!set.length && !draft && <p className="text-sm">No traps on the map yet. Add the first one.</p>}

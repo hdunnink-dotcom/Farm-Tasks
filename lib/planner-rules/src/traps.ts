@@ -4,6 +4,8 @@ const PREDATORS = ["Rat", "Mouse", "Stoat", "Weasel", "Ferret", "Hedgehog", "Pos
 /** Kinds of trap to pick from, with how often each is usually checked. Every trap can have its own number of days. */
 export const TRAP_KINDS: Array<{ kind: string; everyDays: number; catches: string[] }> = [
   { kind: "Rat and stoat trap", everyDays: 14, catches: PREDATORS },
+  // Resets itself, so it only needs a look now and then.
+  { kind: "Goodnature trap", everyDays: 30, catches: PREDATORS },
   { kind: "Possum trap", everyDays: 14, catches: ["Possum", ...PREDATORS.filter((name) => name !== "Possum")] },
   { kind: "Codling moth trap", everyDays: 7, catches: ["Codling moth"] },
   { kind: "TPP trap", everyDays: 7, catches: ["TPP"] },

@@ -1,17 +1,17 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { memoryLocation } from 'wouter/memory-location';
 import { Router } from 'wouter';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aucklandDate } from '@workspace/planner-rules';
 import { testJob } from '@/components/plan/plan-test-data';
 
-const shown = vi.hoisted(() => ({ map: {} as Record<string, any>, field: {} as Record<string, any>, tasks: [] as unknown[] }));
+const shown = vi.hoisted(() => ({ map: {} as Record<string, any>, field: {} as Record<string, any>, tasks: [] as unknown[], role: 'worker', saveTask: vi.fn() }));
 vi.mock('@clerk/react', () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: 'kit' }) }));
-vi.mock('@/hooks/use-me', () => ({ useMe: () => ({ data: { clerkId: 'kit', role: 'worker', isManager: false } }) }));
+vi.mock('@/hooks/use-me', () => ({ useMe: () => ({ data: { clerkId: 'kit', role: shown.role } }) }));
 vi.mock('@/hooks/use-places', () => ({ usePlaces: () => ({ data: [
   { id: 'p1', name: 'Pear block', group: 'Orchards', latitude: -41.2, longitude: 172.9 }, { id: 'p2', name: 'Somewhere', group: 'Other', latitude: null, longitude: null },
 ] }) }));
-vi.mock('@/lib/offline-fieldbook', () => ({ useOfflineFieldbook: () => ({ tasks: shown.tasks, readyForScope: true }) }));
+vi.mock('@/lib/offline-fieldbook', () => ({ useOfflineFieldbook: () => ({ tasks: shown.tasks, readyForScope: true, saveTask: shown.saveTask }) }));
 vi.mock('@/components/farm-map', () => ({ FarmMap: (props: Record<string, any>) => { shown.map = props; return null; } }));
 vi.mock('@/components/farm-planner', () => ({
   PlannerShell: ({ children }: { children: React.ReactNode }) => children,
@@ -43,6 +43,38 @@ describe('the map page', () => {
     expect(shown.map.pins[0].number).toBe(2);
     shown.map.onOpen('a');
     return screen.findByText('Open: Mow');
+  });
+
+  it('lets a manager move pins and save them together, or leave them where they were', async () => {
+    const today = aucklandDate(new Date());
+    shown.tasks = [testJob('a', { task: 'Mow', scheduledDates: [today], latitude: -41.2, longitude: 172.9 }), testJob('b', { task: 'Prune', scheduledDates: [today], latitude: -41.3, longitude: 172.9 })];
+    shown.role = 'worker';
+    show();
+    expect(shown.map.overlay).toBeUndefined();
+    cleanup();
+    shown.role = 'master';
+    shown.saveTask.mockResolvedValue(undefined);
+    show();
+    // The button sits on the map, so it is there in full screen too.
+    const onMap = () => { cleanupMap?.unmount(); cleanupMap = render(<>{shown.map.overlay}</>); };
+    let cleanupMap: ReturnType<typeof render> | undefined;
+    onMap();
+    expect(shown.map.onMovePin).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Move pins' }));
+    act(() => shown.map.onMovePin('a', -41.25, 172.95));
+    expect(shown.map.pins[0]).toMatchObject({ id: 'a', lat: -41.25, lng: 172.95 });
+    onMap();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(shown.map.pins[0]).toMatchObject({ lat: -41.2 });
+    onMap();
+    fireEvent.click(screen.getByRole('button', { name: 'Move pins' }));
+    act(() => shown.map.onMovePin('a', -41.25, 172.95));
+    onMap();
+    fireEvent.click(screen.getByRole('button', { name: 'Save pins' }));
+    await waitFor(() => expect(shown.map.onMovePin).toBeUndefined());
+    expect(shown.saveTask).toHaveBeenCalledTimes(1);
+    expect(shown.saveTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), expect.objectContaining({ task: 'Mow', latitude: -41.25, longitude: 172.95 }));
+    shown.role = 'worker';
   });
 
   it('goes to a place, also from a link', () => {

@@ -15,6 +15,8 @@ export type MapPin = {
   /** In place of the number and the usual green, for pins that are not jobs. */
   text?: string;
   color?: string;
+  /** Stays put while the other pins are moved around. */
+  fixed?: boolean;
   /** What the pin's card says about the job. */
   rows?: Array<[label: string, value: string]>;
   /** When several jobs share the spot: one card for each. */

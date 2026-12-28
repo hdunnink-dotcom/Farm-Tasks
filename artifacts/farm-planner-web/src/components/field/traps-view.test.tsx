@@ -96,6 +96,21 @@ describe('traps on the map', () => {
     expect(screen.getByText('Trap 4')).toBeTruthy();
   });
 
+  it('adds traps one after the other from the full screen map', async () => {
+    show();
+    await screen.findByTestId('trap-t2');
+    expect(shown.map.field.action.label).toBe('Add a trap');
+    act(() => shown.map.field.action.onClick());
+    expect(shown.map.field.action).toBeUndefined();
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'Goodnature trap' } });
+    act(() => shown.map.onAdd(-41.25, 172.95));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and add next' }));
+    await waitFor(() => expect(api.saveTrap).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ name: '4', kind: 'Goodnature trap', everyDays: 30 })));
+    expect(screen.getByLabelText<HTMLInputElement>('Name or number').value).toBe('5');
+    expect(screen.getByLabelText<HTMLSelectElement>('Kind').value).toBe('Goodnature trap');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save trap' }).disabled).toBe(true);
+  });
+
   it('lets the crew add traps, and change or take away only their own', async () => {
     show(false);
     fireEvent.click(await screen.findByRole('button', { name: /Trap 2/ }));
@@ -106,6 +121,20 @@ describe('traps on the map', () => {
     await waitFor(() => expect(api.saveTrap).toHaveBeenCalled());
     expect(screen.getByRole('button', { name: 'Change or move' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Take away' })).toBeTruthy();
+  });
+
+  it('moves traps around on the map, for the crew only their own', async () => {
+    api.listTraps.mockResolvedValue({ traps: [trap('t1', '1', { byId: 'kit' }), trap('t2', '2')] });
+    show(false);
+    await screen.findByTestId('trap-t2');
+    const onMap = render(<>{shown.map.overlay}</>);
+    fireEvent.click(screen.getByRole('button', { name: 'Move pins' }));
+    expect(shown.map.pins.filter((pin: { fixed?: boolean }) => !pin.fixed).map((pin: { id: string }) => pin.id)).toEqual(['t1']);
+    act(() => shown.map.onMovePin('t1', -41.21, 172.91));
+    onMap.rerender(<>{shown.map.overlay}</>);
+    fireEvent.click(screen.getByRole('button', { name: 'Save pins' }));
+    await waitFor(() => expect(api.saveTrap).toHaveBeenCalledWith('t1', { name: '1', kind: 'Rat and stoat trap', latitude: -41.21, longitude: 172.91, everyDays: 14, note: '', setDay: '2026-11-01' }));
+    expect(api.saveTrap).toHaveBeenCalledTimes(1);
   });
 
   it('moves, changes and takes away a trap', async () => {

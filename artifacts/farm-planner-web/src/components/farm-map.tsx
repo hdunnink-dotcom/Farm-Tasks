@@ -4,9 +4,10 @@ import { aucklandDate, geometryBounds, type MapFeature } from '@workspace/planne
 import { MapCard } from '@/components/map-card';
 import { MapLayersPanel } from '@/components/map-layers-panel';
 import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
+import { backCloses } from '@/lib/back-closes';
 import { ALWAYS_ON, areaLayers, AREAS_SOURCE, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, shapeKind, shapeLayers, type MapLook } from '@/lib/farm-map-style';
 import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
-import { joinChoice, keepChoice, keptChoice, NOTHING_CHOSEN, openingChoice, shownLayers, switchGroup, tickLayer, type LayerChoice } from '@/lib/map-layer-choice';
+import { joinChoice, keepChoice, keptChoice, NOTHING_CHOSEN, openingChoice, quickView, shownLayers, switchGroup, tickLayer, type LayerChoice } from '@/lib/map-layer-choice';
 import type { MapPin } from '@/lib/map-pins';
 import { cardOf, isPlanting, jobLayers, plantingLegend, SHOWN_LAYERS, shownShapes, type CardInfo, type ShownKey } from '@/lib/shown-layers';
 import { placeAt } from '@/lib/where-rules';
@@ -52,6 +53,8 @@ export type FieldOverview = {
   goTo: [number, number, number, number] | null;
   /** The open one's details, for full screen, where the list can't be seen. */
   card?: { title: string; content: ReactNode };
+  /** A button on the full screen map, where the one next to the list can't be reached. */
+  action?: { label: string; onClick: () => void };
 };
 export type FieldArea = { id: string; name: string; color: string; shapes: MapFeature[] };
 
@@ -98,7 +101,8 @@ export function webglAvailable(): boolean {
   }
 }
 
-const frame = 'relative w-full overflow-hidden rounded-xl [&:fullscreen]:rounded-none border border-[hsl(var(--border))] bg-[hsl(var(--muted))]';
+/** Never changes while the map is open: the map library adds its own class to it for full screen. */
+const frame = 'relative w-full overflow-hidden rounded-xl [&:fullscreen]:rounded-none [&.maplibregl-pseudo-fullscreen]:rounded-none border border-[hsl(var(--border))] bg-[hsl(var(--muted))]';
 
 function pinElement(pin: MapPin, selected: boolean, movable: boolean, onClick: () => void): HTMLElement {
   const holder = document.createElement('div');
@@ -137,10 +141,15 @@ export function useJobFocus(job?: MapJob): { focus: JobFocus | null; layers: Rec
   return { focus, layers, atlasLink: shapes?.atlasLink ?? '' };
 }
 
-/** After a tap the map stays where it is; a place picked from the list is brought into view. */
 /** The width under which the app uses its phone layout. */
 const PHONE = '(max-width: 1023px)';
 const TAP_SETTLES_MS = 600;
+
+/** Puts the map above everything else in the app, also when it sits inside a job's window. */
+function onTop(map: HTMLElement | null, on: boolean) {
+  if (!map?.showPopover) return;
+  if (on) { map.popover = 'manual'; map.showPopover(); } else map.removeAttribute('popover');
+}
 
 function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, onAdd, onMovePin, still = false, overlay, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false, fill = false, field }: FarmMapProps) {
   const picking = Boolean(onPick);
@@ -183,12 +192,13 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
   const tapping = Boolean(onPick || onAdd);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const pinKey = pins.map((pin) => `${pin.id}:${pin.lat}:${pin.lng}:${pin.number}:${pin.done}:${pin.text ?? ''}:${pin.color ?? ''}`).join('|');
+  const pinKey = pins.map((pin) => `${pin.id}:${pin.lat}:${pin.lng}:${pin.number}:${pin.done}:${pin.text ?? ''}:${pin.color ?? ''}:${pin.fixed ?? ''}`).join('|');
 
   useEffect(() => {
     if (!box.current) return;
     let cancelled = false;
     let map: MapLibreMap | null = null;
+    let leave = () => {};
     void (async () => {
       try {
         const [lib, worker] = await Promise.all([
@@ -210,9 +220,14 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
         });
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
         map.addControl(new maplibre.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), 'top-right');
-        const full = new maplibre.FullscreenControl({ container: frameBox.current ?? undefined });
-        full.on('fullscreenstart', () => setFullScreen(true));
-        full.on('fullscreenend', () => { setFullScreen(false); if (!page && window.matchMedia?.(PHONE).matches) setTapped(null); });
+        // On a phone the map fills the app instead of the screen: Chrome lays its own message over a page that takes the screen.
+        const inApp = window.matchMedia?.(PHONE).matches ?? false;
+        const whole = frameBox.current;
+        const back = backCloses(() => whole?.querySelector<HTMLButtonElement>('.maplibregl-ctrl-shrink')?.click());
+        const full = new maplibre.FullscreenControl({ container: whole ?? undefined, pseudo: inApp });
+        full.on('fullscreenstart', () => { setFullScreen(true); if (inApp) { onTop(whole, true); back.opened(); } });
+        full.on('fullscreenend', () => { setFullScreen(false); if (inApp) { onTop(whole, false); back.closed(); } if (!page && window.matchMedia?.(PHONE).matches) setTapped(null); });
+        leave = () => back.closed();
         map.addControl(full, 'top-right');
         const live = map;
         // Full screen shows the same piece of farm, larger.
@@ -232,6 +247,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
             onPick?.(lat, lng, placeAt(latest.current.areas ?? [], lat, lng)?.id ?? null);
             return;
           }
+          if (latest.current.onMovePin) return;
           const overview = latest.current.field;
           if (overview) {
             const id = overview.areas ? live.queryRenderedFeatures(event.point).find((hit) => hit.source === AREAS_SOURCE)?.properties.place : undefined;
@@ -273,6 +289,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
     })();
     return () => {
       cancelled = true;
+      leave();
       markers.current.forEach((marker) => marker.remove());
       markers.current = [];
       map?.remove();
@@ -346,11 +363,12 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
     if (!loaded || !map || !lib) return;
     markers.current.forEach((marker) => marker.remove());
     markers.current = latest.current.pins.map((pin) => {
-      const element = pinElement(pin, pin.id === lit, movable, () => {
+      const drags = movable && !pin.fixed;
+      const element = pinElement(pin, pin.id === lit, drags, () => {
         if (!movable && !latest.current.field) { setTapped({ pin: pin.id, at: 0 }); setPanelOpen(false); }
         latest.current.onSelect?.(pin.id);
       });
-      const marker = new lib.Marker({ element, draggable: movable }).setLngLat([pin.lng, pin.lat]).addTo(map);
+      const marker = new lib.Marker({ element, draggable: drags }).setLngLat([pin.lng, pin.lat]).addTo(map);
       marker.on('dragend', () => {
         const { lat, lng } = marker.getLngLat();
         tappedAt.current = Date.now();
@@ -405,14 +423,15 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
     const map = mapRef.current;
     if (!loaded || !map) return;
     map.getCanvas().style.cursor = tapping ? 'crosshair' : '';
-    if (tapping) setTapped(null);
+    if (tapping || movable) setTapped(null);
     // While tapping spots on a phone one finger moves the map. With a mouse the wheel still scrolls the form.
     if (page || (tapping && window.matchMedia?.('(pointer: coarse)').matches)) map.cooperativeGestures.disable();
     else map.cooperativeGestures.enable();
-  }, [loaded, tapping, page]);
+  }, [loaded, tapping, movable, page]);
 
   const size = fill ? '100%' : height;
   const fieldCard = fullScreen ? field?.card : undefined;
+  const fieldAction = fullScreen && !panelOpen ? field?.action : undefined;
   if (failed) return <MapUnavailable height={size} />;
   return (
     <div ref={frameBox} className={frame} style={{ height: size }} data-testid="farm-map">
@@ -424,10 +443,11 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
       {note && !panelOpen && <p role="status" data-testid="map-note" className="pointer-events-none absolute left-2 right-14 top-14 rounded-lg bg-[hsl(var(--card))] p-2 text-xs shadow">{note}</p>}
       {panelOpen && (
         <div className="absolute bottom-2 left-2 top-14 flex items-start">
-          <MapLayersPanel available={available} choice={choice} planting={planting} atlasLink={atlasLink} onTick={(key) => choose(tickLayer(choice, key))} onSwitchGroup={(group) => choose(switchGroup(choice, group, available))} />
+          <MapLayersPanel available={available} choice={choice} planting={planting} atlasLink={atlasLink} onTick={(key) => choose(tickLayer(choice, key))} onSwitchGroup={(group) => choose(switchGroup(choice, group, available))} onView={(name) => choose(quickView(name, available))} />
         </div>
       )}
-      {!panelOpen && !cards.length && overlay}
+      {fieldAction && <button type="button" onClick={fieldAction.onClick} className={`${mapButton} absolute left-2 top-14 min-h-11 bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`}>{fieldAction.label}</button>}
+      {!panelOpen && !cards.length && !fieldCard && overlay}
       {fieldCard && !panelOpen && (
         <section aria-label={fieldCard.title} data-testid="field-card" className="absolute bottom-9 left-2 right-2 max-h-[55%] overflow-y-auto overscroll-contain rounded-lg bg-[hsl(var(--card))] p-3 shadow-lg sm:left-auto sm:right-14 sm:max-h-[75%] sm:w-96">
           <h3 className="mb-1 text-base font-semibold">{fieldCard.title}</h3>

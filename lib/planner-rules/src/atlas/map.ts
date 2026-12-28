@@ -3,13 +3,14 @@
  * Only names of layers and columns are here. The shapes are the farm's own: never commit them.
  */
 import { detailMaker, plantType } from "./details";
+import { closeTo, inside, pointsAlong } from "./overlap";
 import { isLeftOut, plantingYear, type AtlasGeometry, type AtlasSources } from "./shapes";
 
 export type { AtlasSources } from "./shapes";
 
 type Properties = Record<string, unknown>;
 type Kept = { name?: string; year?: number; ha?: number; status?: string; kind?: string };
-type Source = [layer: string, keep: (properties: Properties) => Kept | null];
+type Source = [layer: string, keep: (properties: Properties, geometry: AtlasGeometry, sources: AtlasSources) => Kept | null];
 type MapShape = { type: "Feature"; geometry: AtlasGeometry; properties: Kept & { details?: Array<[string, string]> } };
 export type AtlasPlace = { atlasRef: string; name: string; group: string; subgroup: string; geometry: AtlasGeometry };
 export type AtlasMap = { layers: Record<string, MapShape[]>; places: AtlasPlace[]; unknown: string[]; missing: string[] };
@@ -18,6 +19,30 @@ const text = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim()
 const named = (key: string) => (p: Properties): Kept => ({ name: /^untitled/i.test(text(p[key])) ? "" : text(p[key]) });
 const none = (): Kept => ({});
 const plantingOf = (year: number) => (p: Properties): Kept | null => (isLeftOut(p.Status) ? null : { name: text(p["Planting area"]), year, status: text(p.Status), kind: plantType(p["Plant category"]) });
+/** The number in "2 Medium (5-10 ha)" is only there to sort by. */
+const flowSize = (value: unknown) => /^\d*\s*(\w+)/.exec(text(value))?.[1] ?? "";
+const firstYear = (value: unknown) => Number(/20\d\d/.exec(text(value))?.[0]) || undefined;
+const planned = (name: string, year?: number): Kept => ({ name, status: "Planned", ...(year ? { year } : {}) });
+
+/** Streams have no name of their own, so they get the one of the gully they run through. Those off the farm are left out. */
+function streamOf(p: Properties, geometry: AtlasGeometry, sources: AtlasSources): Kept | null {
+  const farm = sources["35_75_Boundary"] ?? [];
+  if (geometry.type === "Point") {
+    const site = /\d+$/.exec(text(p.name))?.[0] ?? "";
+    // The test sites are measured by phone, at the road.
+    return farm.length && !farm.some((part) => closeTo(part.geometry, geometry.coordinates as [number, number], 30)) ? null : { name: `Water test site ${site}`.trim(), kind: "Water test site" };
+  }
+  const points = pointsAlong(geometry).filter((point) => !farm.length || farm.some((part) => inside(part.geometry, point)));
+  if (!points.length) return null;
+  const [most] = (sources.Gullies ?? []).map((gully) => ({ name: text(gully.properties?.name), share: points.filter((point) => inside(gully.geometry, point)).length / points.length })).sort((a, b) => b.share - a.share);
+  if (!most?.name || most.share < 0.3) return { name: "" };
+  return { name: `${most.name === most.name.toUpperCase() && /^[A-Z]+$/.test(most.name) ? most.name.charAt(0) + most.name.slice(1).toLowerCase() : most.name} stream` };
+}
+/** The first culverts were copied to the digger jobs, with a priority. */
+const isDiggerJob = (geometry: AtlasGeometry, sources: AtlasSources): boolean => {
+  const [x, y] = geometry.coordinates as [number, number];
+  return (sources["Digger jobs"] ?? []).some((job) => job.geometry?.type === "Point" && Math.hypot((job.geometry.coordinates as number[])[0]! - x, (job.geometry.coordinates as number[])[1]! - y) < 5 * METRE);
+};
 /** A copy of the planting years that runs behind. */
 const PLANTING_COPY = "Planting zones all years (overview, do not edit)";
 
@@ -32,7 +57,17 @@ const SOURCES: Record<string, Source> = {
   "Quarantine Zone": ["biogro", () => ({ name: "Quarantine area" })],
   "WEED, BROOM AND GORSE CONTROL": ["weeds", (p) => ({ year: Number(p.Year) || undefined })],
   "Broom and Corse control": ["weeds", () => ({ name: "Broom and gorse" })],
-  "Culvert repairs": ["culverts", (p) => ({ name: `Culvert ${text(p.Title)}` })],
+  "Culvert repairs": ["culverts", (p, geometry, sources) => (isDiggerJob(geometry, sources) ? null : { name: `Culvert ${text(p.Title)}` })],
+  "Digger jobs": ["digger", (p) => ({ name: `Digger job ${text(p.Title)}`, kind: `Priority ${text(p.Priority)}` })],
+  "Ponds and dams": ["ponds", (p) => ({ name: text(p.Name), kind: text(p.Kind) })],
+  "Water ways": ["streams", streamOf],
+  "Water flow lines": ["floods", (p) => ({ kind: flowSize(p["Flow size"]) })],
+  // Long term and on hold have no year: those stay in Atlas.
+  "Slow water plan, dams and wetland cells": ["wetland", (p) => (/^20\d\d$/.test(text(p["Priority year"])) ? planned(`${text(p.Kind)} ${text(p["Site ID"])}`, firstYear(p["Priority year"])) : null)],
+  "Top 10 builds and the wet area they give": ["wetland", (p) => planned(text(p.Build), firstYear(p["Year in the dam plan"]))],
+  "2027: three wetland sites (slide 10)": ["wetland", (p) => planned(`Wetland site ${text(p.Site)}`, 2027)],
+  "Powerline route": ["power", (p) => ({ name: text(p.name) || "Power line" })],
+  "Power source": ["power", (p) => ({ name: text(p.Name) || "Power line" })],
   "Farm tracks": ["tracks", (p) => (text(p.Status) === "Proposed" ? null : named("Name")(p))],
   "Building footprints": ["buildings", (p) => ({ name: text(p.Name).replace(/ \(to confirm\)/, "") })],
   "Water - Pipe runs (GPS)": ["pipes", named("name")],
@@ -64,7 +99,7 @@ const FOR_CARDS = [
 /** Layers whose named shapes also go in the places list, and their folder there. */
 const PLACE_FOLDERS: Record<string, string> = {
   orchards: "Orchards", gullies: "Gullies", paddocks: "Paddocks", planting: "Plantings", buildings: "Buildings and yards", yards: "Buildings and yards",
-  troughs: "Water", tanks: "Water", pumps: "Water", gates: "Fences and gates",
+  troughs: "Water", tanks: "Water", pumps: "Water", gates: "Fences and gates", ponds: "Water",
 };
 
 const METRE = 1 / 111_000;
@@ -116,7 +151,7 @@ export function atlasMap(sources: AtlasSources): AtlasMap {
     const seen = new Set(drawn.map(({ geometry }) => JSON.stringify(geometry)));
     for (const { geometry, properties } of shapes) {
       const p = { ...properties, ...(year ? { Year: year } : {}) };
-      const kept = geometry && keep(p);
+      const kept = geometry && keep(p, geometry, sources);
       if (!kept) continue;
       const light = { type: geometry.type, coordinates: lighter(geometry.coordinates) };
       // Some fences are in the layer of their year and in the one with all upgrades.

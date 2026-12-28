@@ -5,11 +5,12 @@ import { aucklandDate, PLACE_GROUPS } from '@workspace/planner-rules';
 import { FarmMap } from '@/components/farm-map';
 import { PlannerShell, TaskDetailsDialog } from '@/components/farm-planner';
 import { PlantingsView } from '@/components/field/plantings-view';
+import { usePinMover } from '@/components/pin-mover';
 import { TrapsView } from '@/components/field/traps-view';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { AUTH_DISABLED } from '@/lib/auth-config';
-import { MAP_JOBS, mapJobs, spotPins, type MapJobs } from '@/lib/map-jobs';
+import { MAP_JOBS, mapJobs, movedJobs, spotPins, type MapJobs } from '@/lib/map-jobs';
 import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { hasTaskCoordinates } from '@/lib/task-map-links';
@@ -68,11 +69,15 @@ export default function MapPage() {
   };
 
   const today = aucklandDate(new Date());
-  const { pins, unplaced } = useMemo(() => {
+  const { jobs, pins, unplaced } = useMemo(() => {
     const jobs = mapJobs(tasks, which, today);
     const spots = spotPins(jobs);
-    return { pins: spots, unplaced: jobs.filter((job) => !hasTaskCoordinates(job)).length };
+    return { jobs, pins: spots, unplaced: jobs.filter((job) => !hasTaskCoordinates(job)).length };
   }, [tasks, which, today]);
+  const mover = usePinMover({
+    pins, allowed: isManager,
+    onSave: async (moves) => { for (const { task, spots } of movedJobs(jobs, moves, new Date().toISOString())) await offline.saveTask(task, { task: task.task, ...spots }); },
+  });
   const groups = useMemo(() => PLACE_GROUPS.map((group) => ({
     group, places: places.filter((item) => item.group === group && item.latitude !== null && item.longitude !== null).sort((a, b) => a.name.localeCompare(b.name, 'en-NZ', { numeric: true })),
   })).filter((item) => item.places.length), [places]);
@@ -90,7 +95,7 @@ export default function MapPage() {
       </div>
       {view === 'jobs' ? <div className="flex flex-wrap items-center gap-2 p-2">
         <label className="min-w-0 flex-1 sm:max-w-60"><span className="sr-only">Jobs on the map</span>
-          <select value={which} onChange={(event) => choose('jobs', event.target.value)} className={field}>
+          <select value={which} disabled={mover.moving} onChange={(event) => choose('jobs', event.target.value)} className={field}>
             {Object.entries(MAP_JOBS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
@@ -103,7 +108,7 @@ export default function MapPage() {
         {unplaced > 0 && <p role="status" className="w-full text-xs text-[hsl(var(--muted-foreground))] sm:w-auto">{unplaced} {unplaced === 1 ? 'job has' : 'jobs have'} no place on the map yet.</p>}
       </div> : <div className="h-2" />}
       <div ref={ref}>
-        {view === 'jobs' && <FarmMap page pins={pins} job={place ? { task: '', placeIds: [place.id], latitude: place.latitude, longitude: place.longitude } : undefined} onOpen={setOpenId} workLinks height={height} />}
+        {view === 'jobs' && <FarmMap page {...mover.map} job={place ? { task: '', placeIds: [place.id], latitude: place.latitude, longitude: place.longitude } : undefined} onOpen={setOpenId} workLinks height={height} />}
         {me && (view === 'release' || view === 'planting') && (
           <PlantingsView key={view} view={view} scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} tasks={tasks} places={places} height={height} today={today} onOpenJob={setOpenId} onSaveTask={offline.saveTask} />
         )}

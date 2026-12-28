@@ -1,6 +1,6 @@
 import type { FarmTask } from '@workspace/api-client-react';
 import { dayOfWeek, taskDays } from '@workspace/planner-rules';
-import { markersOf } from '@/lib/job-markers';
+import { markersOf, moveMarker, withMarkers } from '@/lib/job-markers';
 import { pinRows, type MapPin } from '@/lib/map-pins';
 import { hasTaskCoordinates } from '@/lib/task-map-links';
 
@@ -45,13 +45,15 @@ export function mapJobs(tasks: FarmTask[], which: MapJobs, today: string): FarmT
   return open.filter((task) => taskDays(task).some((day) => day >= from && day <= to));
 }
 
+const spotKey = ({ latitude, longitude }: { latitude: number; longitude: number }) => `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+
 /** One pin for each spot, with the number of jobs there. A job shows on every one of its markers. */
 export function spotPins(tasks: FarmTask[]): MapPin[] {
   const spots = new Map<string, { latitude: number; longitude: number; jobs: FarmTask[] }>();
   for (const task of tasks) {
     if (!hasTaskCoordinates(task)) continue;
     for (const { latitude, longitude } of markersOf(task)) {
-      const key = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+      const key = spotKey({ latitude, longitude });
       const spot = spots.get(key) ?? { latitude, longitude, jobs: [] };
       if (!spot.jobs.includes(task)) spot.jobs.push(task);
       spots.set(key, spot);
@@ -67,5 +69,20 @@ export function spotPins(tasks: FarmTask[]): MapPin[] {
       label: jobs.length > 1 ? `${jobs.length} jobs here` : first!.task,
       jobs: jobs.map((job) => ({ id: job.id, title: job.task, rows: pinRows(job) })),
     };
+  });
+}
+
+/** What to save for the jobs whose pins were dragged. Jobs that share a pin move together; their markers elsewhere stay. */
+export function movedJobs(tasks: FarmTask[], moves: Record<string, { latitude: number; longitude: number }>, at: string): Array<{ task: FarmTask; spots: ReturnType<typeof withMarkers> }> {
+  const pins = spotPins(tasks).filter(({ id }) => moves[id]);
+  return tasks.flatMap((task) => {
+    const before = markersOf(task);
+    let after = before;
+    for (const pin of pins) {
+      if (!pin.jobs!.some(({ id }) => id === task.id)) continue;
+      const { latitude, longitude } = moves[pin.id]!;
+      for (const marker of before) if (spotKey(marker) === spotKey({ latitude: pin.lat, longitude: pin.lng })) after = moveMarker(after, marker.id, latitude, longitude);
+    }
+    return after === before ? [] : [{ task, spots: withMarkers(after, at) }];
   });
 }
