@@ -19,6 +19,10 @@ Check a deploy in the Cloud console under Cloud Build > History.
 
 The deploy also creates or updates the Cloud Scheduler job `farm-tasks-keep-warm`. It calls `/api/healthz` every 10 minutes from 6:00 to 18:50 (Pacific/Auckland), so the crew's first tap after a quiet spell does not wait for a cold start. Change the times with the `_KEEP_WARM_SCHEDULE` substitution. If the build account cannot manage Cloud Scheduler, that step is skipped and the deploy still goes ahead.
 
+## Practice copy for the crew
+
+`farm-tasks-practice` is a second Cloud Run service on its own copy of the data (Neon branch `crew-practice`). With `PRACTICE_COPY=true` the app shows a "Practice copy" bar, sends no email or invitations, changes nothing in Google, and starts only on a database that has the `practice_copy` table, so it can never run on the real one. `scripts/practice-copy.sh`, run in Cloud Shell, makes the service or moves it to the version that is live now.
+
 ## Google connection and calendar tasks
 
 - The app reads the farm task sheet, calendars, Drive attachments and Gmail as harnold@hirshberginstitute.com, through an OAuth client in the Google Cloud project `farm-tasks-login` (Hirshberg Workspace). Connect or reconnect at `/api/google/connect`.
