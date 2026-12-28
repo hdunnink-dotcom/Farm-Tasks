@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { aucklandDate, geometryBounds, type MapFeature } from '@workspace/planner-rules';
 import { MapCard } from '@/components/map-card';
@@ -7,7 +7,7 @@ import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
 import { ALWAYS_ON, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, shapeKind, shapeLayers, type MapLook } from '@/lib/farm-map-style';
 import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
 import { joinChoice, keepChoice, keptChoice, NOTHING_CHOSEN, openingChoice, shownLayers, switchGroup, tickLayer, type LayerChoice } from '@/lib/map-layer-choice';
-import { pinRows, type MapPin } from '@/lib/map-pins';
+import type { MapPin } from '@/lib/map-pins';
 import { cardOf, jobLayers, plantingLegend, SHOWN_LAYERS, shownShapes, type CardInfo, type ShownKey } from '@/lib/shown-layers';
 import { placeAt } from '@/lib/where-rules';
 
@@ -21,6 +21,14 @@ export type FarmMapProps = {
   workLinks?: boolean;
   /** When set, tapping the map calls this with the tapped point and the farm area there. */
   onPick?: (latitude: number, longitude: number, placeId: string | null) => void;
+  /** When set, tapping the map calls this with the tapped point, for a new marker. */
+  onAdd?: (latitude: number, longitude: number) => void;
+  /** Lets the pins be dragged with a finger or the mouse. */
+  onMovePin?: (id: string, latitude: number, longitude: number) => void;
+  /** Keeps the view where it is while the pins change. */
+  still?: boolean;
+  /** Shown on the map, in full screen too. */
+  overlay?: ReactNode;
   /** Farm areas picked so far, coloured in. Pass it with onPick. */
   pickedIds?: string[];
   height?: number;
@@ -76,13 +84,15 @@ export function webglAvailable(): boolean {
 
 const frame = 'relative w-full overflow-hidden rounded-xl [&:fullscreen]:rounded-none border border-[hsl(var(--border))] bg-[hsl(var(--muted))]';
 
-function pinElement(pin: MapPin, selected: boolean, onClick: () => void): HTMLElement {
+function pinElement(pin: MapPin, selected: boolean, movable: boolean, onClick: () => void): HTMLElement {
   const holder = document.createElement('div');
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = String(pin.number);
   button.setAttribute('aria-label', pin.jobs ? pin.label : `Task ${pin.number}: ${pin.label}`);
-  const size = selected ? 36 : 28;
+  const size = selected || movable ? 36 : 28;
+  // A finger needs more room than the marker shows.
+  if (movable) holder.style.padding = '6px';
   Object.assign(button.style, {
     width: `${size}px`,
     height: `${size}px`,
@@ -92,10 +102,10 @@ function pinElement(pin: MapPin, selected: boolean, onClick: () => void): HTMLEl
     color: '#ffffff',
     font: '700 13px/1 system-ui, sans-serif',
     boxShadow: selected ? '0 0 0 4px rgba(47,107,79,.35), 0 2px 6px rgba(0,0,0,.5)' : '0 1px 4px rgba(0,0,0,.55)',
-    cursor: 'pointer',
+    cursor: movable ? 'grab' : 'pointer',
     padding: '0',
   } satisfies Partial<CSSStyleDeclaration>);
-  button.addEventListener('click', (event) => { event.stopPropagation(); onClick(); });
+  holder.addEventListener('click', (event) => { event.stopPropagation(); onClick(); });
   holder.appendChild(button);
   return holder;
 }
@@ -116,7 +126,7 @@ export function useJobFocus(job?: MapJob): { focus: JobFocus | null; layers: Rec
 const PHONE = '(max-width: 1023px)';
 const TAP_SETTLES_MS = 600;
 
-function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false }: FarmMapProps) {
+function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, onAdd, onMovePin, still = false, overlay, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false }: FarmMapProps) {
   const picking = Boolean(onPick);
   const { focus, layers, atlasLink } = useJobFocus(picking ? { task: '', placeIds: pickedIds ?? [] } : job);
   const areas = usePlaceShapes(picking).data;
@@ -145,12 +155,14 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
   const markers = useRef<Marker[]>([]);
-  const latest = useRef({ pins, onSelect, onPick, areas, large: page, cards: page });
+  const latest = useRef({ pins, onSelect, onPick, onAdd, onMovePin, still, areas, large: page, cards: page });
   /** Nothing about the job shows beside the map, so its card shows on it. */
   const large = page || fullScreen;
   /** On a phone the card would cover a small map, so it waits for full screen. */
   const showCards = large || !window.matchMedia?.(PHONE).matches;
-  latest.current = { pins, onSelect, onPick, areas, large, cards: showCards };
+  latest.current = { pins, onSelect, onPick, onAdd, onMovePin, still, areas, large, cards: showCards };
+  const movable = Boolean(onMovePin);
+  const tapping = Boolean(onPick || onAdd);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const pinKey = pins.map((pin) => `${pin.id}:${pin.lat}:${pin.lng}:${pin.number}:${pin.done}`).join('|');
@@ -176,8 +188,6 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
           bounds: FARM_BOUNDS,
           fitBoundsOptions: { padding: 8 },
           maxZoom: 19,
-          // While picking on a phone one finger moves the map. With a mouse the wheel still scrolls the form.
-          cooperativeGestures: !page && !(latest.current.onPick && window.matchMedia?.('(pointer: coarse)').matches),
           attributionControl: { compact: true },
         });
         map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
@@ -196,10 +206,12 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
           if (Number.isFinite(grown) && (grown > 1.25 || (grown > 0 && grown < 0.8))) live.setZoom(live.getZoom() + Math.log2(grown));
         });
         live.on('click', (event) => {
-          if (latest.current.onPick) {
+          const { onPick, onAdd } = latest.current;
+          if (onPick || onAdd) {
             const { lat, lng } = event.lngLat;
             tappedAt.current = Date.now();
-            latest.current.onPick(lat, lng, placeAt(latest.current.areas ?? [], lat, lng)?.id ?? null);
+            onAdd?.(lat, lng);
+            onPick?.(lat, lng, placeAt(latest.current.areas ?? [], lat, lng)?.id ?? null);
             return;
           }
           const hits = latest.current.cards ? tappedShapes(live, event.point) : [];
@@ -287,9 +299,19 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
     const lib = libRef.current;
     if (!loaded || !map || !lib) return;
     markers.current.forEach((marker) => marker.remove());
-    markers.current = latest.current.pins.map((pin) => new lib.Marker({
-      element: pinElement(pin, pin.id === lit, () => { setTapped({ pin: pin.id, at: 0 }); setPanelOpen(false); latest.current.onSelect?.(pin.id); }),
-    }).setLngLat([pin.lng, pin.lat]).addTo(map));
+    markers.current = latest.current.pins.map((pin) => {
+      const element = pinElement(pin, pin.id === lit, movable, () => {
+        if (!movable) { setTapped({ pin: pin.id, at: 0 }); setPanelOpen(false); }
+        latest.current.onSelect?.(pin.id);
+      });
+      const marker = new lib.Marker({ element, draggable: movable }).setLngLat([pin.lng, pin.lat]).addTo(map);
+      marker.on('dragend', () => {
+        const { lat, lng } = marker.getLngLat();
+        tappedAt.current = Date.now();
+        latest.current.onMovePin?.(pin.id, lat, lng);
+      });
+      return marker;
+    });
     if (page) {
       const farm = geometryBounds(((shapes[ALWAYS_ON] ?? []) as MapFeature[]).map((shape) => shape.geometry));
       if (focus?.bounds && wentTo.current !== focus) { setTapped(null); map.fitBounds(focus.bounds, { padding: 48, maxZoom: 18, duration: 400 }); }
@@ -298,7 +320,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
       wentTo.current = focus ?? (wentTo.current || (farm ? 'farm' : null));
       return;
     }
-    if (Date.now() - tappedAt.current < TAP_SETTLES_MS) return;
+    if (latest.current.still || Date.now() - tappedAt.current < TAP_SETTLES_MS) return;
     const selected = latest.current.pins.find((pin) => pin.id === selectedId);
     if (focus?.shapes.length && focus.bounds) map.fitBounds(focus.bounds, { padding: 36, maxZoom: 18, duration: 400 });
     else if (selected) map.easeTo({ center: [selected.lng, selected.lat], zoom: Math.max(map.getZoom(), 17), duration: 400 });
@@ -308,7 +330,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
       const lats = latest.current.pins.map((pin) => pin.lat);
       map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 48, maxZoom: 17, duration: 400 });
     } else map.fitBounds(FARM_BOUNDS, { padding: 8, duration: 400 });
-  }, [loaded, pinKey, lit, focus, page, shapes]);
+  }, [loaded, pinKey, lit, focus, page, shapes, movable]);
 
   const switchLook = () => {
     const next = look === 'simple' ? 'aerial' : 'simple';
@@ -332,8 +354,13 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
 
   useEffect(() => {
     const map = mapRef.current;
-    if (loaded && map) map.getCanvas().style.cursor = onPick ? 'crosshair' : '';
-  }, [loaded, onPick]);
+    if (!loaded || !map) return;
+    map.getCanvas().style.cursor = tapping ? 'crosshair' : '';
+    if (tapping) setTapped(null);
+    // While tapping spots on a phone one finger moves the map. With a mouse the wheel still scrolls the form.
+    if (page || (tapping && window.matchMedia?.('(pointer: coarse)').matches)) map.cooperativeGestures.disable();
+    else map.cooperativeGestures.enable();
+  }, [loaded, tapping, page]);
 
   if (failed) return <MapUnavailable height={height} />;
   return (
@@ -349,6 +376,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, pi
           <MapLayersPanel available={available} choice={choice} planting={planting} atlasLink={atlasLink} onTick={(key) => choose(tickLayer(choice, key))} onSwitchGroup={(group) => choose(switchGroup(choice, group, available))} />
         </div>
       )}
+      {!panelOpen && !cards.length && overlay}
       <MapCard
         cards={cards} at={tapped?.at ?? 0} workLinks={workLinks}
         onPick={(at) => setTapped(tapped && { ...tapped, at })}
@@ -365,19 +393,6 @@ function MapUnavailable({ height }: { height: number }) {
       The map cannot open on this device. Pins and coordinates still save with each task.
     </div>
   );
-}
-
-/** A job's own map on its card. Nothing when the job has no spot, or the phone can't draw maps. */
-export function JobMap({ job }: { job: MapJob & { id: string; done?: boolean } }) {
-  const [supported] = useState(webglAvailable);
-  return supported ? <LiveJobMap job={job} /> : null;
-}
-
-function LiveJobMap({ job }: { job: MapJob & { id: string; done?: boolean } }) {
-  const { focus } = useJobFocus(job);
-  if (!focus?.bounds) return null;
-  const pinned = typeof job.latitude === 'number' && typeof job.longitude === 'number';
-  return <LiveFarmMap job={job} height={240} ariaLabel="Map of this job" pins={pinned ? [{ id: job.id, lat: job.latitude as number, lng: job.longitude as number, label: job.task, number: 1, done: Boolean(job.done), rows: pinRows(job) }] : []} />;
 }
 
 /** The farm map: the farm's shapes, drawn simply or on the 2024 photo, with numbered task pins. */

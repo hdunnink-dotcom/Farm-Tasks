@@ -11,6 +11,7 @@ import { attachmentErrorMessage, MAX_ATTACHMENT_SIZE, uploadFarmAttachment } fro
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { FARM_MAP_START_URL } from '@/lib/task-map-links';
 import { formatCoordinatePair, parseCoordinatePair } from '@/lib/coordinates';
+import { withMarkers } from '@/lib/job-markers';
 import { useWorkTypes } from '@/hooks/use-work-types';
 import { suggestDraftWork, withCurrent, type WorkPicked } from '@/lib/work-draft';
 import { WhenSection } from './when-section';
@@ -238,7 +239,8 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
     try {
       await onSave({
         ...draft,
-        ...coordinates,
+        // Without a spot of its own, the job's next marker becomes number 1.
+        ...(coordinates.latitude === null ? withMarkers(draft.markers ?? [], new Date().toISOString()) : coordinates),
         atlasLink,
         link,
         task: draft.task.trim(),
@@ -376,7 +378,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
             disabled={pending}
             suggestions={locations}
             textTestId="input-task-location"
-            value={{ location: draft.location ?? '', latitude: draft.latitude ?? null, longitude: draft.longitude ?? null, locationCapturedAt: draft.locationCapturedAt ?? null, placeIds: draft.placeIds ?? [] }}
+            value={{ location: draft.location ?? '', latitude: draft.latitude ?? null, longitude: draft.longitude ?? null, locationCapturedAt: draft.locationCapturedAt ?? null, placeIds: draft.placeIds ?? [], markers: draft.markers ?? [] }}
             onChange={(where) => {
               setDraft((current) => ({ ...current, ...where }));
               setCoordinateText(formatCoordinatePair(where.latitude, where.longitude));
@@ -469,6 +471,7 @@ export function TaskFormDialog({ open, task, pending = false, error, onClose, on
             places={places.filter((place) => (draft.placeIds ?? []).includes(place.id))} date={mixDate}
             savedMixes={savedMixes} mixId={draft.mixId ?? ''} onMixIdChange={(mixId) => setDraft((current) => ({ ...current, mixId }))} onSaveMix={saveMix} />}
           <FormField label="Notes" hint="Add the context someone needs when they pick this up."><textarea value={draft.notes} onChange={(event) => set('notes', event.target.value)} data-testid="textarea-task-notes" rows={3} placeholder="Tools, conditions, or a useful reminder…" className="field-input min-h-24 resize-y" /></FormField>
+          {canAssign && <FormField label="Notes for managers only" hint="The crew never see this."><textarea value={draft.managerNotes ?? ''} onChange={(event) => set('managerNotes', event.target.value)} data-testid="textarea-task-manager-notes" rows={2} className="field-input resize-y" /></FormField>}
           <FormField label="Steps" hint="One step per line."><textarea value={subtasksText} onChange={(event) => setSubtasksText(event.target.value)} data-testid="textarea-task-subtasks" rows={3} placeholder="Check soil moisture&#10;Stage wheelbarrow" className="field-input min-h-24 resize-y" /></FormField>
           <FormField label="Reference link"><input ref={(element) => { fieldRefs.current.link = element; }} type="url" value={draft.link} onChange={(event) => { set('link', event.target.value); setValidationError(''); }} data-testid="input-task-link" placeholder="https://…" className="field-input" /></FormField>
           

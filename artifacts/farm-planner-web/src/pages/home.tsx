@@ -32,6 +32,7 @@ import { TaskFormDialog } from '@/components/task-form-dialog';
 import { CompactTaskCreate } from '@/components/compact-task-create';
 import { uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { HoursReminder } from '@/components/hours/hours-reminder';
 import { TickLists } from '@/components/tick-lists';
@@ -534,6 +535,7 @@ export default function HomePage() {
         task={accountScope && detailTask ? offline.tasks.find((task) => task.id === detailTask.id) ?? detailTask : undefined}
         noteScope={accountScope}
         places={places}
+        onMarkers={isOwner ? saveMarkers(offline.saveTask) : undefined}
         onClose={() => setDetailTask(undefined)}
         onDone={(task) => { setDetailTask(undefined); finish.done(task); }}
         onSkip={(task) => { setDetailTask(undefined); finish.skip(task); }}

@@ -168,6 +168,32 @@ describe("worker task visibility and review access", () => {
     expect(input).not.toHaveProperty("mix");
   });
 
+  it("keeps notes for managers away from crew, whatever they do with the job", async () => {
+    state.tasks = [{ ...task("job", "jason", "approved", "Cut gorse"), managerNotes: "Rationale: from the list" }];
+    state.requireMember.mockResolvedValue({ clerkId: "jason", displayName: "Jason", role: "worker", status: "active" });
+    const seen = [await request("GET", "/tasks"), await request("PATCH", "/tasks/job", { task: "Cut gorse", notes: "Done the top", managerNotes: "changed" })];
+    for (const { status, body } of seen) {
+      expect(status).toBe(200);
+      expect(JSON.stringify(body)).not.toContain("Rationale");
+    }
+    expect(state.tasks[0]).toMatchObject({ notes: "Done the top", managerNotes: "Rationale: from the list" });
+    state.createTask.mockImplementation(async (input: Record<string, unknown>) => ({ ...task("new", "jason", "pending", "New"), ...input }));
+    await request("POST", "/tasks", { task: "New", managerNotes: "mine" });
+    expect(state.createTask.mock.calls[0][0]).not.toHaveProperty("managerNotes");
+    state.isMaster.mockReturnValue(true);
+    expect((await request("GET", "/tasks")).body.tasks).toEqual([expect.objectContaining({ managerNotes: "Rationale: from the list" })]);
+  });
+
+  it("lets a worker change where their own waiting job is, but not where an approved one is", async () => {
+    state.tasks = [task("waiting", "jason", "pending", "Fix gate"), task("approved", "jason", "approved", "Cut gorse")];
+    state.requireMember.mockResolvedValue({ clerkId: "jason", displayName: "Jason", role: "worker", status: "active" });
+    const markers = [{ id: "m2", latitude: -41.3, longitude: 172.8 }];
+    for (const id of ["waiting", "approved"]) expect((await request("PATCH", `/tasks/${id}`, { task: "Job", latitude: -41.2, longitude: 172.9, markers })).status).toBe(200);
+    expect(state.tasks[0]).toMatchObject({ latitude: -41.2, longitude: 172.9, markers });
+    expect(state.tasks[1]).toMatchObject({ latitude: null });
+    expect(state.tasks[1]).not.toHaveProperty("markers");
+  });
+
   it("lets workers submit tasks and only see their own pending or rejected submissions", async () => {
     const submitted = task("submitted-jason", "jason", "pending", "Submit a new repair");
     state.requireMember.mockResolvedValue({

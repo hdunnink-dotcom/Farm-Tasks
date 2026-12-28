@@ -8,6 +8,7 @@
 import type { MixItem } from './mixItem';
 import type { TaskCategory } from './taskCategory';
 import type { TaskInputUrgency } from './taskInputUrgency';
+import type { TaskMarker } from './taskMarker';
 import type { TaskRecurrence } from './taskRecurrence';
 import type { TaskSubtask } from './taskSubtask';
 import type { TaskWeatherNeed } from './taskWeatherNeed';
@@ -58,6 +59,10 @@ export interface TaskInput {
   weatherNeed?: TaskWeatherNeed;
   /** @maxItems 50 */
   placeIds?: string[];
+  /** Only managers can set this. */
+  managerNotes?: string;
+  /** @maxItems 30 */
+  markers?: TaskMarker[];
   /** @maxItems 30 */
   mix?: MixItem[];
   /** @maxLength 80 */

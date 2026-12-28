@@ -14,6 +14,7 @@ import type { FarmTaskUrgency } from './farmTaskUrgency';
 import type { MixItem } from './mixItem';
 import type { TaskCategory } from './taskCategory';
 import type { TaskDoBy } from './taskDoBy';
+import type { TaskMarker } from './taskMarker';
 import type { TaskMove } from './taskMove';
 import type { TaskRecurrence } from './taskRecurrence';
 import type { TaskSubtask } from './taskSubtask';
@@ -76,6 +77,10 @@ export interface FarmTask {
   weatherNeed?: TaskWeatherNeed;
   /** Places from the farm places list, in the order picked. */
   placeIds?: string[];
+  /** Reasons and open questions behind the job. Always empty for crew. */
+  managerNotes?: string;
+  /** More spots on the map. The job's own latitude and longitude is marker 1, these are 2 and up. */
+  markers?: TaskMarker[];
   /** Position of the job on each of its days (1 is first), keyed by Pacific/Auckland date. */
   dayOrder?: FarmTaskDayOrder;
   /** The newest worker move Harnold has not seen or undone yet. */

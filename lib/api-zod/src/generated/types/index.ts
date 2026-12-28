@@ -187,6 +187,7 @@ export * from './taskDoBy';
 export * from './taskInput';
 export * from './taskInputUrgency';
 export * from './taskList';
+export * from './taskMarker';
 export * from './taskMove';
 export * from './taskMoveKind';
 export * from './taskMoveList';

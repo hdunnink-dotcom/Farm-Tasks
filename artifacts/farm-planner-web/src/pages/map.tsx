@@ -8,7 +8,9 @@ import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { MAP_JOBS, mapJobs, spotPins, type MapJobs } from '@/lib/map-jobs';
+import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
+import { hasTaskCoordinates } from '@/lib/task-map-links';
 
 const SMALLEST = 320;
 
@@ -62,7 +64,7 @@ export default function MapPage() {
   const { pins, unplaced } = useMemo(() => {
     const jobs = mapJobs(tasks, which, today);
     const spots = spotPins(jobs);
-    return { pins: spots, unplaced: jobs.length - spots.reduce((sum, pin) => sum + pin.number, 0) };
+    return { pins: spots, unplaced: jobs.filter((job) => !hasTaskCoordinates(job)).length };
   }, [tasks, which, today]);
   const groups = useMemo(() => PLACE_GROUPS.map((group) => ({
     group, places: places.filter((item) => item.group === group && item.latitude !== null && item.longitude !== null).sort((a, b) => a.name.localeCompare(b.name, 'en-NZ', { numeric: true })),
@@ -91,6 +93,7 @@ export default function MapPage() {
         <FarmMap page pins={pins} job={place ? { task: '', placeIds: [place.id], latitude: place.latitude, longitude: place.longitude } : undefined} onOpen={setOpenId} workLinks height={height} />
       </div>
       <TaskDetailsDialog task={open} places={places} noteScope={scope} isHarnold={isManager} onClose={() => setOpenId(null)}
+        onMarkers={isManager ? saveMarkers(offline.saveTask) : undefined}
         onEdit={isManager ? (job) => navigate(`/tasks?edit=${encodeURIComponent(job.id)}`) : undefined} />
     </PlannerShell>
   );

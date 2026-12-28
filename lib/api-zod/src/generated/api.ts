@@ -31,6 +31,14 @@ export const listFarmTasksResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[
 export const listFarmTasksResponseTasksItemEstimatedHoursMin = 0.25;
 export const listFarmTasksResponseTasksItemEstimatedHoursMax = 24;
 
+export const listFarmTasksResponseTasksItemMarkersItemIdMax = 80;
+
+export const listFarmTasksResponseTasksItemMarkersItemLatitudeMin = -90;
+export const listFarmTasksResponseTasksItemMarkersItemLatitudeMax = 90;
+
+export const listFarmTasksResponseTasksItemMarkersItemLongitudeMin = -180;
+export const listFarmTasksResponseTasksItemMarkersItemLongitudeMax = 180;
+
 export const listFarmTasksResponseTasksItemMixItemNameMax = 120;
 
 export const listFarmTasksResponseTasksItemMixItemAmountMin = 0;
@@ -90,6 +98,12 @@ export const ListFarmTasksResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(listFarmTasksResponseTasksItemMarkersItemIdMax),
+  "latitude": zod.number().min(listFarmTasksResponseTasksItemMarkersItemLatitudeMin).max(listFarmTasksResponseTasksItemMarkersItemLatitudeMax),
+  "longitude": zod.number().min(listFarmTasksResponseTasksItemMarkersItemLongitudeMin).max(listFarmTasksResponseTasksItemMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -157,6 +171,16 @@ export const createFarmTaskBodyScheduledDatesMax = 366;
 
 export const createFarmTaskBodyPlaceIdsMax = 50;
 
+export const createFarmTaskBodyMarkersItemIdMax = 80;
+
+export const createFarmTaskBodyMarkersItemLatitudeMin = -90;
+export const createFarmTaskBodyMarkersItemLatitudeMax = 90;
+
+export const createFarmTaskBodyMarkersItemLongitudeMin = -180;
+export const createFarmTaskBodyMarkersItemLongitudeMax = 180;
+
+export const createFarmTaskBodyMarkersMax = 30;
+
 export const createFarmTaskBodyMixItemNameMax = 120;
 
 export const createFarmTaskBodyMixItemAmountMin = 0;
@@ -201,6 +225,12 @@ export const CreateFarmTaskBody = zod.object({
   "fixedDate": zod.boolean().optional(),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).max(createFarmTaskBodyPlaceIdsMax).optional(),
+  "managerNotes": zod.string().optional().describe('Only managers can set this.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(createFarmTaskBodyMarkersItemIdMax),
+  "latitude": zod.number().min(createFarmTaskBodyMarkersItemLatitudeMin).max(createFarmTaskBodyMarkersItemLatitudeMax),
+  "longitude": zod.number().min(createFarmTaskBodyMarkersItemLongitudeMin).max(createFarmTaskBodyMarkersItemLongitudeMax)
+})).max(createFarmTaskBodyMarkersMax).optional(),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -217,6 +247,14 @@ export const createFarmTaskResponseScheduledDatesMax = 366;
 export const createFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
 export const createFarmTaskResponseEstimatedHoursMin = 0.25;
 export const createFarmTaskResponseEstimatedHoursMax = 24;
+
+export const createFarmTaskResponseMarkersItemIdMax = 80;
+
+export const createFarmTaskResponseMarkersItemLatitudeMin = -90;
+export const createFarmTaskResponseMarkersItemLatitudeMax = 90;
+
+export const createFarmTaskResponseMarkersItemLongitudeMin = -180;
+export const createFarmTaskResponseMarkersItemLongitudeMax = 180;
 
 export const createFarmTaskResponseMixItemNameMax = 120;
 
@@ -276,6 +314,12 @@ export const CreateFarmTaskResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(createFarmTaskResponseMarkersItemIdMax),
+  "latitude": zod.number().min(createFarmTaskResponseMarkersItemLatitudeMin).max(createFarmTaskResponseMarkersItemLatitudeMax),
+  "longitude": zod.number().min(createFarmTaskResponseMarkersItemLongitudeMin).max(createFarmTaskResponseMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -414,6 +458,16 @@ export const updateFarmTaskBodyOneScheduledDatesMax = 366;
 
 export const updateFarmTaskBodyOnePlaceIdsMax = 50;
 
+export const updateFarmTaskBodyOneMarkersItemIdMax = 80;
+
+export const updateFarmTaskBodyOneMarkersItemLatitudeMin = -90;
+export const updateFarmTaskBodyOneMarkersItemLatitudeMax = 90;
+
+export const updateFarmTaskBodyOneMarkersItemLongitudeMin = -180;
+export const updateFarmTaskBodyOneMarkersItemLongitudeMax = 180;
+
+export const updateFarmTaskBodyOneMarkersMax = 30;
+
 export const updateFarmTaskBodyOneMixItemNameMax = 120;
 
 export const updateFarmTaskBodyOneMixItemAmountMin = 0;
@@ -462,6 +516,12 @@ export const UpdateFarmTaskBody = zod.object({
   "fixedDate": zod.boolean().optional(),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).max(updateFarmTaskBodyOnePlaceIdsMax).optional(),
+  "managerNotes": zod.string().optional().describe('Only managers can set this.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateFarmTaskBodyOneMarkersItemIdMax),
+  "latitude": zod.number().min(updateFarmTaskBodyOneMarkersItemLatitudeMin).max(updateFarmTaskBodyOneMarkersItemLatitudeMax),
+  "longitude": zod.number().min(updateFarmTaskBodyOneMarkersItemLongitudeMin).max(updateFarmTaskBodyOneMarkersItemLongitudeMax)
+})).max(updateFarmTaskBodyOneMarkersMax).optional(),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -489,6 +549,14 @@ export const updateFarmTaskResponseScheduledDatesMax = 366;
 export const updateFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01]))?$');
 export const updateFarmTaskResponseEstimatedHoursMin = 0.25;
 export const updateFarmTaskResponseEstimatedHoursMax = 24;
+
+export const updateFarmTaskResponseMarkersItemIdMax = 80;
+
+export const updateFarmTaskResponseMarkersItemLatitudeMin = -90;
+export const updateFarmTaskResponseMarkersItemLatitudeMax = 90;
+
+export const updateFarmTaskResponseMarkersItemLongitudeMin = -180;
+export const updateFarmTaskResponseMarkersItemLongitudeMax = 180;
 
 export const updateFarmTaskResponseMixItemNameMax = 120;
 
@@ -548,6 +616,12 @@ export const UpdateFarmTaskResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(updateFarmTaskResponseMarkersItemIdMax),
+  "latitude": zod.number().min(updateFarmTaskResponseMarkersItemLatitudeMin).max(updateFarmTaskResponseMarkersItemLatitudeMax),
+  "longitude": zod.number().min(updateFarmTaskResponseMarkersItemLongitudeMin).max(updateFarmTaskResponseMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -635,6 +709,14 @@ export const listPendingFarmTasksResponseTasksItemDoByRegExp = new RegExp('^(\\d
 export const listPendingFarmTasksResponseTasksItemEstimatedHoursMin = 0.25;
 export const listPendingFarmTasksResponseTasksItemEstimatedHoursMax = 24;
 
+export const listPendingFarmTasksResponseTasksItemMarkersItemIdMax = 80;
+
+export const listPendingFarmTasksResponseTasksItemMarkersItemLatitudeMin = -90;
+export const listPendingFarmTasksResponseTasksItemMarkersItemLatitudeMax = 90;
+
+export const listPendingFarmTasksResponseTasksItemMarkersItemLongitudeMin = -180;
+export const listPendingFarmTasksResponseTasksItemMarkersItemLongitudeMax = 180;
+
 export const listPendingFarmTasksResponseTasksItemMixItemNameMax = 120;
 
 export const listPendingFarmTasksResponseTasksItemMixItemAmountMin = 0;
@@ -694,6 +776,12 @@ export const ListPendingFarmTasksResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(listPendingFarmTasksResponseTasksItemMarkersItemIdMax),
+  "latitude": zod.number().min(listPendingFarmTasksResponseTasksItemMarkersItemLatitudeMin).max(listPendingFarmTasksResponseTasksItemMarkersItemLatitudeMax),
+  "longitude": zod.number().min(listPendingFarmTasksResponseTasksItemMarkersItemLongitudeMin).max(listPendingFarmTasksResponseTasksItemMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -755,6 +843,14 @@ export const listSkippedFarmTasksResponseTasksItemDoByRegExp = new RegExp('^(\\d
 export const listSkippedFarmTasksResponseTasksItemEstimatedHoursMin = 0.25;
 export const listSkippedFarmTasksResponseTasksItemEstimatedHoursMax = 24;
 
+export const listSkippedFarmTasksResponseTasksItemMarkersItemIdMax = 80;
+
+export const listSkippedFarmTasksResponseTasksItemMarkersItemLatitudeMin = -90;
+export const listSkippedFarmTasksResponseTasksItemMarkersItemLatitudeMax = 90;
+
+export const listSkippedFarmTasksResponseTasksItemMarkersItemLongitudeMin = -180;
+export const listSkippedFarmTasksResponseTasksItemMarkersItemLongitudeMax = 180;
+
 export const listSkippedFarmTasksResponseTasksItemMixItemNameMax = 120;
 
 export const listSkippedFarmTasksResponseTasksItemMixItemAmountMin = 0;
@@ -814,6 +910,12 @@ export const ListSkippedFarmTasksResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(listSkippedFarmTasksResponseTasksItemMarkersItemIdMax),
+  "latitude": zod.number().min(listSkippedFarmTasksResponseTasksItemMarkersItemLatitudeMin).max(listSkippedFarmTasksResponseTasksItemMarkersItemLatitudeMax),
+  "longitude": zod.number().min(listSkippedFarmTasksResponseTasksItemMarkersItemLongitudeMin).max(listSkippedFarmTasksResponseTasksItemMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -879,6 +981,14 @@ export const markSkipCheckedResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[
 export const markSkipCheckedResponseEstimatedHoursMin = 0.25;
 export const markSkipCheckedResponseEstimatedHoursMax = 24;
 
+export const markSkipCheckedResponseMarkersItemIdMax = 80;
+
+export const markSkipCheckedResponseMarkersItemLatitudeMin = -90;
+export const markSkipCheckedResponseMarkersItemLatitudeMax = 90;
+
+export const markSkipCheckedResponseMarkersItemLongitudeMin = -180;
+export const markSkipCheckedResponseMarkersItemLongitudeMax = 180;
+
 export const markSkipCheckedResponseMixItemNameMax = 120;
 
 export const markSkipCheckedResponseMixItemAmountMin = 0;
@@ -937,6 +1047,12 @@ export const MarkSkipCheckedResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(markSkipCheckedResponseMarkersItemIdMax),
+  "latitude": zod.number().min(markSkipCheckedResponseMarkersItemLatitudeMin).max(markSkipCheckedResponseMarkersItemLatitudeMax),
+  "longitude": zod.number().min(markSkipCheckedResponseMarkersItemLongitudeMin).max(markSkipCheckedResponseMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -1611,6 +1727,16 @@ export const draftFarmJobResponseDraftScheduledDatesMax = 366;
 
 export const draftFarmJobResponseDraftPlaceIdsMax = 50;
 
+export const draftFarmJobResponseDraftMarkersItemIdMax = 80;
+
+export const draftFarmJobResponseDraftMarkersItemLatitudeMin = -90;
+export const draftFarmJobResponseDraftMarkersItemLatitudeMax = 90;
+
+export const draftFarmJobResponseDraftMarkersItemLongitudeMin = -180;
+export const draftFarmJobResponseDraftMarkersItemLongitudeMax = 180;
+
+export const draftFarmJobResponseDraftMarkersMax = 30;
+
 export const draftFarmJobResponseDraftMixItemNameMax = 120;
 
 export const draftFarmJobResponseDraftMixItemAmountMin = 0;
@@ -1656,6 +1782,12 @@ export const DraftFarmJobResponse = zod.object({
   "fixedDate": zod.boolean().optional(),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).max(draftFarmJobResponseDraftPlaceIdsMax).optional(),
+  "managerNotes": zod.string().optional().describe('Only managers can set this.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(draftFarmJobResponseDraftMarkersItemIdMax),
+  "latitude": zod.number().min(draftFarmJobResponseDraftMarkersItemLatitudeMin).max(draftFarmJobResponseDraftMarkersItemLatitudeMax),
+  "longitude": zod.number().min(draftFarmJobResponseDraftMarkersItemLongitudeMin).max(draftFarmJobResponseDraftMarkersItemLongitudeMax)
+})).max(draftFarmJobResponseDraftMarkersMax).optional(),
   "mix": zod.array(zod.object({
   "id": zod.string(),
   "productId": zod.string().describe('The stock product'),
@@ -1735,6 +1867,14 @@ export const undoTaskMoveResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0-2
 export const undoTaskMoveResponseEstimatedHoursMin = 0.25;
 export const undoTaskMoveResponseEstimatedHoursMax = 24;
 
+export const undoTaskMoveResponseMarkersItemIdMax = 80;
+
+export const undoTaskMoveResponseMarkersItemLatitudeMin = -90;
+export const undoTaskMoveResponseMarkersItemLatitudeMax = 90;
+
+export const undoTaskMoveResponseMarkersItemLongitudeMin = -180;
+export const undoTaskMoveResponseMarkersItemLongitudeMax = 180;
+
 export const undoTaskMoveResponseMixItemNameMax = 120;
 
 export const undoTaskMoveResponseMixItemAmountMin = 0;
@@ -1793,6 +1933,12 @@ export const UndoTaskMoveResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(undoTaskMoveResponseMarkersItemIdMax),
+  "latitude": zod.number().min(undoTaskMoveResponseMarkersItemLatitudeMin).max(undoTaskMoveResponseMarkersItemLatitudeMax),
+  "longitude": zod.number().min(undoTaskMoveResponseMarkersItemLongitudeMin).max(undoTaskMoveResponseMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -1957,6 +2103,14 @@ export const listSprayPlanResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[
 export const listSprayPlanResponseTasksItemEstimatedHoursMin = 0.25;
 export const listSprayPlanResponseTasksItemEstimatedHoursMax = 24;
 
+export const listSprayPlanResponseTasksItemMarkersItemIdMax = 80;
+
+export const listSprayPlanResponseTasksItemMarkersItemLatitudeMin = -90;
+export const listSprayPlanResponseTasksItemMarkersItemLatitudeMax = 90;
+
+export const listSprayPlanResponseTasksItemMarkersItemLongitudeMin = -180;
+export const listSprayPlanResponseTasksItemMarkersItemLongitudeMax = 180;
+
 export const listSprayPlanResponseTasksItemMixItemNameMax = 120;
 
 export const listSprayPlanResponseTasksItemMixItemAmountMin = 0;
@@ -2016,6 +2170,12 @@ export const ListSprayPlanResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(listSprayPlanResponseTasksItemMarkersItemIdMax),
+  "latitude": zod.number().min(listSprayPlanResponseTasksItemMarkersItemLatitudeMin).max(listSprayPlanResponseTasksItemMarkersItemLatitudeMax),
+  "longitude": zod.number().min(listSprayPlanResponseTasksItemMarkersItemLongitudeMin).max(listSprayPlanResponseTasksItemMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -2076,6 +2236,14 @@ export const listFarmJobsResponseTasksItemDoByRegExp = new RegExp('^(\\d{4}-(0[1
 export const listFarmJobsResponseTasksItemEstimatedHoursMin = 0.25;
 export const listFarmJobsResponseTasksItemEstimatedHoursMax = 24;
 
+export const listFarmJobsResponseTasksItemMarkersItemIdMax = 80;
+
+export const listFarmJobsResponseTasksItemMarkersItemLatitudeMin = -90;
+export const listFarmJobsResponseTasksItemMarkersItemLatitudeMax = 90;
+
+export const listFarmJobsResponseTasksItemMarkersItemLongitudeMin = -180;
+export const listFarmJobsResponseTasksItemMarkersItemLongitudeMax = 180;
+
 export const listFarmJobsResponseTasksItemMixItemNameMax = 120;
 
 export const listFarmJobsResponseTasksItemMixItemAmountMin = 0;
@@ -2135,6 +2303,12 @@ export const ListFarmJobsResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(listFarmJobsResponseTasksItemMarkersItemIdMax),
+  "latitude": zod.number().min(listFarmJobsResponseTasksItemMarkersItemLatitudeMin).max(listFarmJobsResponseTasksItemMarkersItemLatitudeMax),
+  "longitude": zod.number().min(listFarmJobsResponseTasksItemMarkersItemLongitudeMin).max(listFarmJobsResponseTasksItemMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -3353,6 +3527,14 @@ export const approveFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[
 export const approveFarmTaskResponseEstimatedHoursMin = 0.25;
 export const approveFarmTaskResponseEstimatedHoursMax = 24;
 
+export const approveFarmTaskResponseMarkersItemIdMax = 80;
+
+export const approveFarmTaskResponseMarkersItemLatitudeMin = -90;
+export const approveFarmTaskResponseMarkersItemLatitudeMax = 90;
+
+export const approveFarmTaskResponseMarkersItemLongitudeMin = -180;
+export const approveFarmTaskResponseMarkersItemLongitudeMax = 180;
+
 export const approveFarmTaskResponseMixItemNameMax = 120;
 
 export const approveFarmTaskResponseMixItemAmountMin = 0;
@@ -3411,6 +3593,12 @@ export const ApproveFarmTaskResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(approveFarmTaskResponseMarkersItemIdMax),
+  "latitude": zod.number().min(approveFarmTaskResponseMarkersItemLatitudeMin).max(approveFarmTaskResponseMarkersItemLatitudeMax),
+  "longitude": zod.number().min(approveFarmTaskResponseMarkersItemLongitudeMin).max(approveFarmTaskResponseMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),
@@ -3482,6 +3670,14 @@ export const rejectFarmTaskResponseDoByRegExp = new RegExp('^(\\d{4}-(0[1-9]|1[0
 export const rejectFarmTaskResponseEstimatedHoursMin = 0.25;
 export const rejectFarmTaskResponseEstimatedHoursMax = 24;
 
+export const rejectFarmTaskResponseMarkersItemIdMax = 80;
+
+export const rejectFarmTaskResponseMarkersItemLatitudeMin = -90;
+export const rejectFarmTaskResponseMarkersItemLatitudeMax = 90;
+
+export const rejectFarmTaskResponseMarkersItemLongitudeMin = -180;
+export const rejectFarmTaskResponseMarkersItemLongitudeMax = 180;
+
 export const rejectFarmTaskResponseMixItemNameMax = 120;
 
 export const rejectFarmTaskResponseMixItemAmountMin = 0;
@@ -3540,6 +3736,12 @@ export const RejectFarmTaskResponse = zod.object({
   "fixedDate": zod.boolean().optional().describe('Spray windows and bookings. Workers cannot move these.'),
   "weatherNeed": zod.enum(['', 'dry', 'calm', 'evening']).optional(),
   "placeIds": zod.array(zod.string()).optional().describe('Places from the farm places list, in the order picked.'),
+  "managerNotes": zod.string().optional().describe('Reasons and open questions behind the job. Always empty for crew.'),
+  "markers": zod.array(zod.object({
+  "id": zod.string().min(1).max(rejectFarmTaskResponseMarkersItemIdMax),
+  "latitude": zod.number().min(rejectFarmTaskResponseMarkersItemLatitudeMin).max(rejectFarmTaskResponseMarkersItemLatitudeMax),
+  "longitude": zod.number().min(rejectFarmTaskResponseMarkersItemLongitudeMin).max(rejectFarmTaskResponseMarkersItemLongitudeMax)
+})).optional().describe('More spots on the map. The job\'s own latitude and longitude is marker 1, these are 2 and up.'),
   "dayOrder": zod.record(zod.string(), zod.number()).optional().describe('Position of the job on each of its days (1 is first), keyed by Pacific\/Auckland date.'),
   "pendingMove": zod.object({
   "id": zod.string(),

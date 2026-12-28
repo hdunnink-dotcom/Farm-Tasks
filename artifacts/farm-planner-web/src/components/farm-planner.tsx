@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'wouter';
 import { JobCrewNotes } from '@/components/crew-notes';
-import { JobMap } from '@/components/farm-map';
+import { JobMap } from '@/components/job-map';
+import type { withMarkers } from '@/lib/job-markers';
 import { useAuth, UserButton } from '@clerk/react';
 import { NotSaved } from '@/components/not-saved';
 import { useMe } from '@/hooks/use-me';
@@ -331,9 +332,11 @@ const conflictFields: Array<{
   { label: 'Month', value: (task) => task.month },
   { label: 'Location', value: (task) => task.location },
   { label: 'Coordinates', value: (task) => task.latitude === null || task.latitude === undefined || task.longitude === null || task.longitude === undefined ? '' : `${task.latitude}, ${task.longitude}` },
+  { label: 'More markers', value: (task) => (task.markers ?? []).map((marker) => `${marker.latitude}, ${marker.longitude}`) },
   { label: 'Location captured', value: (task) => task.locationCapturedAt ?? '' },
   { label: 'Atlas link', value: (task) => task.atlasLink ?? '' },
   { label: 'Notes', value: (task) => task.notes },
+  { label: 'Notes for managers', value: (task) => task.managerNotes ?? '' },
   { label: 'Reference link', value: (task) => task.link },
   { label: 'Steps', value: (task) => task.subtasks.map((step) => `${step.done ? 'Done' : 'Open'}: ${step.title}`) },
   { label: 'Assigned team', value: (task) => task.assigneeNames?.length ? task.assigneeNames : task.assigneeName ? [task.assigneeName] : [] },
@@ -504,7 +507,7 @@ export function TaskCard({ task, onToggle, onEdit, onDelete, onOpen, onToggleSub
   );
 }
 
-export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, onToggleStep, noteScope = null, workers, onAssign, onUrgency, myId, ...actions }: {
+export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, onToggleStep, noteScope = null, workers, onAssign, onUrgency, onMarkers, myId, ...actions }: {
   task?: FarmTask;
   /** Whose notes the phone keeps while there is no signal; without it notes can only be read. */
   noteScope?: string | null;
@@ -521,6 +524,8 @@ export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, on
   /** With onAssign: Harnold can change who does the job on the card. */
   workers?: CardWorker[];
   onAssign?: (task: FarmTask, ids: string[], names: string[]) => void;
+  /** Lets whoever may edit the job move and add its markers on the card's map. */
+  onMarkers?: (task: FarmTask, spots: ReturnType<typeof withMarkers>) => unknown;
   /** Makes the priority a picker, for Harnold only. */
   onUrgency?: (task: FarmTask, urgency: FarmTask['urgency']) => void;
 } & JobCardActions) {
@@ -528,6 +533,7 @@ export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, on
   const photoTriggerRef = useRef<HTMLButtonElement | null>(null);
   if (!task) return null;
   const ownWaiting = Boolean(myId) && task.reviewStatus === 'pending' && task.submittedById === myId;
+  const mayEdit = isHarnold !== false || ownWaiting;
   const photos = task.attachments.filter((file) => file.contentType.startsWith('image/'));
   const files = task.attachments.filter((file) => !file.contentType.startsWith('image/'));
   const mapsUrl = googleMapsUrl(task);
@@ -540,7 +546,7 @@ export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, on
         <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] w-full overflow-y-auto rounded-t-[1.75rem] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-2xl outline-none lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:max-w-2xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[1.75rem]">
         <div className="sticky top-0 z-10 flex items-start justify-between border-b border-[hsl(var(--border))] bg-[hsl(42_45%_97%/.95)] px-5 py-4 backdrop-blur-md lg:px-7">
           <div><p className="font-mono text-[10px] uppercase tracking-[.17em] text-[hsl(var(--muted-foreground))]">Task details</p><Dialog.Title className="mt-1 font-serif text-3xl leading-tight text-[hsl(var(--foreground))]">{task.task}</Dialog.Title></div>
-          <div className="flex shrink-0 items-center gap-1">{onEdit && (isHarnold !== false || ownWaiting) && <button type="button" onClick={() => onEdit(task)} data-testid="button-edit-task-details" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] px-3 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Pencil size={14} aria-hidden="true" /> Edit</button>}
+          <div className="flex shrink-0 items-center gap-1">{onEdit && mayEdit && <button type="button" onClick={() => onEdit(task)} data-testid="button-edit-task-details" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[hsl(var(--border))] px-3 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Pencil size={14} aria-hidden="true" /> Edit</button>}
           <Dialog.Close asChild><button type="button" aria-label="Close task details" data-testid="button-close-task-details" className="flex size-11 shrink-0 items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"><X size={19} /></button></Dialog.Close></div>
         </div>
         <Dialog.Description className="sr-only">Task information, attachments, location, and schedule.</Dialog.Description>
@@ -554,9 +560,10 @@ export function TaskDetailsDialog({ task, onClose, onEdit, isHarnold, places, on
           <JobCardWorked task={task} />
            <div className="grid gap-4 text-sm sm:grid-cols-2"><Detail label="Location" value={task.location || 'Not specified'} />{hasTaskCoordinates(task) && <Detail label="GPS pin" value={formatCoordinatePair(task.latitude, task.longitude)} />}<Detail label="Scheduled" value={scheduledLabel || 'Not scheduled'} /><Detail label="Month" value={task.month || 'Not selected'} /><Detail label="Status" value={task.done ? 'Completed' : 'Open'} /><Detail label="Source" value={task.source} /></div>
           {(mapsUrl || isSafeExternalUrl(task.atlasLink)) && <div className="flex flex-wrap gap-2">{mapsUrl && <a href={mapsUrl} target="_blank" rel="noreferrer" data-testid={`open-task-map-${task.id}`} className="inline-flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-3 py-2 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--secondary))]"><MapPin size={14} />Open in Google Maps</a>}{isSafeExternalUrl(task.atlasLink) && <a href={task.atlasLink} target="_blank" rel="noreferrer" data-testid={`open-task-atlas-${task.id}`} className="inline-flex items-center gap-2 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-3 py-2 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--secondary))]"><ArrowUpRight size={14} />Open Atlas map</a>}</div>}
-          <JobMap key={task.id} job={task} />
+          <JobMap key={task.id} job={task} onSave={onMarkers && mayEdit ? (spots) => onMarkers(task, spots) : undefined} />
           <JobCardBiogro task={task} />
           {task.notes && <div><p className="detail-label">Notes</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[hsl(var(--foreground))]">{task.notes}</p></div>}
+          {task.managerNotes && <details data-testid="job-manager-notes" className="rounded-xl border border-[hsl(var(--border))] px-3 py-2"><summary className="min-h-8 cursor-pointer py-1 text-xs font-semibold">Notes for managers only</summary><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{task.managerNotes}</p></details>}
           <JobCrewNotes key={`notes-${task.id}`} task={task} scope={noteScope} />
           {task.subtasks.length > 0 && <div><p className="detail-label">Steps</p><ul className="mt-2 space-y-2">{task.subtasks.map((step) => <li key={step.id}><label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={step.done} disabled={!onToggleStep || task.done} onChange={(event) => onToggleStep?.(task, step.id, event.target.checked)} className="size-5 accent-[hsl(var(--primary))]" /><span className={step.done ? 'text-[hsl(var(--muted-foreground))] line-through' : ''}>{step.title}</span></label></li>)}</ul></div>}
           {task.link && <div><p className="detail-label">Reference link</p><a href={task.link} target="_blank" rel="noreferrer" className="mt-2 block break-all text-sm font-medium text-[hsl(var(--primary))] hover:underline">{task.link}</a></div>}

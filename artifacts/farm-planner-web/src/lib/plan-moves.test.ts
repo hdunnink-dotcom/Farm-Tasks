@@ -49,10 +49,10 @@ describe('copyInput', () => {
       task: 'Mulch young trees', group: 'Plantings', urgency: 'Medium', month: 'December', location: 'Swale', notes: 'Use the old hay',
       link: '', atlasLink: '', subtasks: [{ id: 's1', title: 'Load trailer', done: true }], assigneeId: 'w1', assigneeName: 'Sam',
       assigneeIds: ['w1'], assigneeNames: ['Sam'], scheduledDates: ['2026-12-15', '2026-12-16'], calendarStart: '2026-12-15',
-      estimatedHours: 3, weatherNeed: 'dry', placeIds: ['p1'], dayOrder: { '2026-12-15': 1 }, done: true,
+      estimatedHours: 3, weatherNeed: 'dry', placeIds: ['p1'], markers: [{ id: 'm2', latitude: -41.2, longitude: 172.9 }], managerNotes: 'From the list', dayOrder: { '2026-12-15': 1 }, done: true,
     };
     const input = copyInput(source as never, '2026-12-22');
-    expect(input).toMatchObject({ task: 'Mulch young trees', notes: 'Use the old hay', done: false, scheduledDates: ['2026-12-22'], calendarStart: '2026-12-22', assigneeIds: ['w1'], estimatedHours: 3, weatherNeed: 'dry', placeIds: ['p1'] });
+    expect(input).toMatchObject({ task: 'Mulch young trees', notes: 'Use the old hay', done: false, scheduledDates: ['2026-12-22'], calendarStart: '2026-12-22', assigneeIds: ['w1'], estimatedHours: 3, weatherNeed: 'dry', placeIds: ['p1'], markers: [{ id: 'm2' }], managerNotes: 'From the list' });
     expect(input.subtasks).toEqual([{ id: 's1', title: 'Load trailer', done: false }]);
     expect(input).not.toHaveProperty('dayOrder');
     expect(input).not.toHaveProperty('id');

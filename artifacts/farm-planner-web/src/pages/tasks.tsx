@@ -20,6 +20,7 @@ import { CompactTaskCreate } from '@/components/compact-task-create';
 import { CURRENT_MONTH, localMonthKey, monthLabel, monthOptions } from '@/lib/task-month';
 import { attachmentErrorMessage, uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { saveMarkers } from '@/lib/save-markers';
 import { defaultTaskViewPreferences, normalizeTaskViewPreferences, readTaskViewPreferences, useOfflineFieldbook, writeTaskViewPreferences, type TaskViewPreferences } from '@/lib/offline-fieldbook';
 import { useFinishJob } from '@/hooks/use-finish-job';
 import { usePins } from '@/hooks/use-pins';
@@ -481,7 +482,7 @@ export default function TasksPage() {
       <CompactTaskCreate open={Boolean(accountScope && quickCreateOpen)} onOpenChange={setQuickCreateOpen} workers={workers} places={places} onSave={async (draft) => { await offline.saveTask(undefined, draft); setFeedback('New task added.'); }} onContinue={continueQuickCreate} />
       <TaskFormDialog open={Boolean(accountScope && dialogOpen)} task={accountScope ? editingTask : undefined} initialDraft={initialDraft} checks={draftChecks} error={formError} onClose={() => { stagedCreatedTask.current = null; setDialogOpen(false); setInitialDraft(undefined); }} onSave={save} workers={workers} canAssign={member?.role === 'master'} places={places} sprayProducts={sprayProducts} savedMixes={savedMixes} />
       <TaskDetailsDialog task={accountScope && detailTask ? offline.tasks.find((task) => task.id === detailTask.id) ?? detailTask : undefined}
-        noteScope={accountScope} places={places} onClose={() => setDetailTask(undefined)} />
+        noteScope={accountScope} places={places} onMarkers={member?.role === 'master' ? saveMarkers(offline.saveTask) : undefined} onClose={() => setDetailTask(undefined)} />
       {finish.sheets}
     </PlannerShell>
   );

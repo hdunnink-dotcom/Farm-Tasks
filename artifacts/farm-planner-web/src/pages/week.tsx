@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight, RefreshCw, CalendarDays, MapPin, Prin
 import { type FarmTask } from '@workspace/api-client-react';
 import { ErrorState, PageHeader, PlannerShell, RetryPendingChangesButton, SourcePill, SyncNotice, TaskDetailsDialog } from '@/components/farm-planner';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { useFinishJob } from '@/hooks/use-finish-job';
 import { usePins } from '@/hooks/use-pins';
@@ -250,7 +251,7 @@ export default function WeekPage() {
         workerLabel={selectedWorkerLabel}
       />
       <TaskDetailsDialog task={accountScope && detailTask ? offline.tasks.find((task) => task.id === detailTask.id) ?? detailTask : undefined}
-        noteScope={accountScope} places={places} onClose={() => setDetailTask(undefined)} />
+        noteScope={accountScope} places={places} onMarkers={member?.role === 'master' ? saveMarkers(offline.saveTask) : undefined} onClose={() => setDetailTask(undefined)} />
       {finish.sheets}
     </PlannerShell>
   );

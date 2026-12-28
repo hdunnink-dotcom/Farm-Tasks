@@ -5,7 +5,8 @@ import { EMPTY_WHERE, WhereSection, type WhereValue } from './where-section';
 import { TEST_PLACES } from './place-test-data';
 
 vi.mock('@/components/farm-map', () => ({
-  FarmMap: ({ onPick, pickedIds, pins }: { onPick: (lat: number, lng: number, placeId: string | null) => void; pickedIds: string[]; pins: unknown[] }) => <>
+  FarmMap: ({ onPick, onMovePin, pickedIds, pins }: { onPick: (lat: number, lng: number, placeId: string | null) => void; onMovePin?: (id: string, lat: number, lng: number) => void; pickedIds: string[]; pins: Array<{ id: string }> }) => <>
+    {onMovePin && pins.map((pin, i) => <button key={pin.id} type="button" onClick={() => onMovePin(pin.id, -41.9, 172.9)}>Drag {i + 1}</button>)}
     <button type="button" onClick={() => onPick(-41.2345678, 172.8765432, 'g1')}>Tap the gully</button>
     <button type="button" onClick={() => onPick(-41.2, 172.8, 'o1')}>Tap the orchard</button>
     <button type="button" onClick={() => onPick(-41.5, 172.5, null)}>Tap nothing</button>
@@ -69,14 +70,18 @@ describe('WhereSection', () => {
     expect(screen.getByRole('status').textContent).toContain('No orchard, gully or paddock there');
   });
 
-  it('Drop a pin sets the exact spot and picks the area under it once', () => {
+  it('Markers: a tap adds one, a drag moves it, and the area under the first is picked', () => {
     render(<Live startWithMap />);
-    fireEvent.click(screen.getByRole('button', { name: 'Drop a pin' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Markers' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tap the gully' }));
     expect(latest).toMatchObject({ placeIds: ['g1'], location: 'Fern gully', latitude: -41.234568, longitude: 172.876543 });
     fireEvent.click(screen.getByRole('button', { name: 'Tap the orchard' }));
-    expect(latest).toMatchObject({ placeIds: ['g1'], latitude: -41.2, longitude: 172.8 });
-    fireEvent.click(screen.getByRole('button', { name: 'Remove pin' }));
+    expect(latest).toMatchObject({ placeIds: ['g1'], latitude: -41.234568, markers: [{ latitude: -41.2, longitude: 172.8 }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Drag 2' }));
+    expect(latest).toMatchObject({ latitude: -41.234568, markers: [{ latitude: -41.9, longitude: 172.9 }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove marker 1' }));
+    expect(latest).toMatchObject({ placeIds: ['g1'], latitude: -41.9, markers: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove marker 1' }));
     expect(latest).toMatchObject({ placeIds: ['g1'], latitude: null });
   });
 

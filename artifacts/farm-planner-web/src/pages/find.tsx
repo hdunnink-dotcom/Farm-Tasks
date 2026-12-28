@@ -10,6 +10,7 @@ import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import type { FindFilter } from '@/lib/find-jobs';
+import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { withOwnJobs } from '@/lib/spray-plan';
 
@@ -57,6 +58,7 @@ export default function FindPage() {
           onOpen={(job: FarmTask) => setOpenId(job.id)} onPrint={() => window.print()} note={note} />
       </div>
       <TaskDetailsDialog task={open} places={places} noteScope={own ? scope : null} isHarnold={isManager} onClose={() => setOpenId(null)}
+        onMarkers={isManager ? saveMarkers(offline.saveTask) : undefined}
         onEdit={isManager ? (job) => navigate(`/tasks?edit=${encodeURIComponent(job.id)}`) : undefined} />
     </PlannerShell>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { testPlace, TEST_PLACES } from '@/components/place-test-data';
-import { dropPin, EMPTY_WHERE, handPin, placeAt, togglePlace } from './where-rules';
+import { dropPin, EMPTY_WHERE, handPin, movePin, placeAt, removePin, togglePlace } from './where-rules';
 
 const square = (west: number, south: number, size: number) => [[[west, south], [west + size, south], [west + size, south + size], [west, south + size], [west, south]]];
 const shape = (id: string, group: string, coordinates: unknown, type = 'Polygon', extra = {}) => testPlace(id, group, id, { geometry: { type, coordinates } as never, ...extra });
@@ -44,10 +44,26 @@ describe('picking places', () => {
 
 describe('dropPin', () => {
   it('sets the spot and picks the area under it when nothing is picked yet', () => {
-    expect(dropPin(EMPTY_WHERE, -41.12345678, 172.1, TEST_PLACES[1], '2026-12-24T00:00:00.000Z')).toEqual({ location: 'Fern gully', latitude: -41.123457, longitude: 172.1, locationCapturedAt: '2026-12-24T00:00:00.000Z', placeIds: ['g1'] });
+    expect(dropPin(EMPTY_WHERE, -41.12345678, 172.1, TEST_PLACES[1], '2026-12-24T00:00:00.000Z')).toEqual({ location: 'Fern gully', latitude: -41.123457, longitude: 172.1, locationCapturedAt: '2026-12-24T00:00:00.000Z', placeIds: ['g1'], markers: [] });
   });
   it('keeps places and words that are already there', () => {
     expect(dropPin({ ...EMPTY_WHERE, location: 'By the big totara' }, -41.1, 172.1, TEST_PLACES[1], 'now').location).toBe('By the big totara');
     expect(dropPin({ ...EMPTY_WHERE, placeIds: ['o1'], location: 'Apple block' }, -41.1, 172.1, TEST_PLACES[1], 'now')).toMatchObject({ placeIds: ['o1'], location: 'Apple block', latitude: -41.1 });
+  });
+  it('adds another marker once the job has an exact spot', () => {
+    const one = dropPin(EMPTY_WHERE, -41.1, 172.1, null, 'now', TEST_PLACES);
+    const two = dropPin(one, -41.2, 172.2, null, 'now', TEST_PLACES);
+    expect(two).toMatchObject({ latitude: -41.1, markers: [{ latitude: -41.2, longitude: 172.2 }] });
+    const id = two.markers[0]!.id;
+    expect(movePin(two, id, -41.25, 172.25, 'later')).toMatchObject({ latitude: -41.1, markers: [{ id, latitude: -41.25 }] });
+    expect(removePin(two, 'main', 'later')).toMatchObject({ latitude: -41.2, markers: [] });
+  });
+  it('moves from the middle of a picked place to the exact spot', () => {
+    const picked = togglePlace(EMPTY_WHERE, TEST_PLACES, TEST_PLACES[1]);
+    expect(dropPin(picked, -41.11, 172.11, null, 'now', TEST_PLACES)).toMatchObject({ latitude: -41.11, markers: [] });
+  });
+  it('keeps the extra markers when the picked place is taken off', () => {
+    const picked = { ...togglePlace(EMPTY_WHERE, TEST_PLACES, TEST_PLACES[1]), markers: [{ id: 'm2', latitude: -41.4, longitude: 172.4 }] };
+    expect(togglePlace(picked, TEST_PLACES, TEST_PLACES[1])).toMatchObject({ placeIds: [], latitude: -41.4, longitude: 172.4, markers: [] });
   });
 });

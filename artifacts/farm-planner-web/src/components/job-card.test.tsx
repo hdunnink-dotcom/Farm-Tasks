@@ -38,6 +38,14 @@ describe('Full job card', () => {
     expect(screen.getByText(longNote)).toBeTruthy();
   });
 
+  it('sets the notes for managers apart from the job\'s own notes', () => {
+    render(<TaskDetailsDialog task={job({ notes: 'Bring loppers', managerNotes: 'Rationale: from the list' })} onClose={vi.fn()} />);
+    expect(screen.getByTestId('job-manager-notes').textContent).toContain('Rationale: from the list');
+    cleanup();
+    render(<TaskDetailsDialog task={job({ notes: 'Bring loppers' })} onClose={vi.fn()} />);
+    expect(screen.queryByTestId('job-manager-notes')).toBeNull();
+  });
+
   it('shows steps as tick boxes that can be ticked', () => {
     const onToggleStep = vi.fn();
     render(<TaskDetailsDialog task={job({ subtasks: [{ id: 's1', title: 'Dig holes', done: true }, { id: 's2', title: 'Plant', done: false }] } as Partial<FarmTask>)} onToggleStep={onToggleStep} onClose={vi.fn()} />);

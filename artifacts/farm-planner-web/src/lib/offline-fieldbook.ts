@@ -477,7 +477,7 @@ function taskFromInput(id: string, input: TaskInput): FarmTask {
     id, task: input.task, group: input.group || DEFAULT_CATEGORY, workType: input.workType ?? '', done: input.done ?? false,
     urgency: input.urgency ?? 'Medium', month: input.month ?? '', location: input.location ?? '',
     latitude: input.latitude ?? null, longitude: input.longitude ?? null,
-    locationCapturedAt: input.locationCapturedAt ?? null, atlasLink: input.atlasLink ?? '',
+    locationCapturedAt: input.locationCapturedAt ?? null, markers: input.markers ?? [], managerNotes: input.managerNotes ?? '', atlasLink: input.atlasLink ?? '',
     notes: input.notes ?? '', link: input.link ?? '', subtasks: input.subtasks ?? [], attachments: [],
     source: 'Manual', calendarEventId: '', calendarRecurringEventId: '', calendarStart: input.calendarStart ?? '',
     scheduledDates: normalizeScheduledDates(input.scheduledDates, input.calendarStart),

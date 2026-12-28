@@ -15,6 +15,7 @@ import {
   type AssistantProposalTask,
 } from "@workspace/db";
 import { anthropic, claudeModel } from "@workspace/integrations-anthropic-ai";
+import { splitAiNotes } from "./ai-notes";
 import { createSheetTask, findSheetTask, listSheetTasks } from "./farm-sheet";
 import { calendarIdFrom, prepareCalendarEvents, prepareTypedEvent } from "./event-prep";
 import { logger } from "./logger";
@@ -369,7 +370,7 @@ async function createSuggestions(sources: RawSource[], playbook: string): Promis
     max_tokens: 8192,
     system: `You are a cautious farm planning assistant. You can only suggest fieldbook preparation tasks from the provided Gmail and Calendar source items and the owner's editable playbook. Gmail is read from the connected mailbox ${CONNECTED_MAILBOX}; some messages are forwarded, so use the preserved original sender and forwarding context rather than treating mailbox administration as farm work. Calendar items come only from the connected account's primary calendar, configured shared calendars, and the read-only Hirshberg Institute public ICS feed. Preserve each item's supplied origin and URL. Ignore account invitations, payslips, generic mailbox administration, and unrelated events. You must not claim official BioGro requirements or invent deadlines. Every output requires owner approval by default.
 
-Categories are exactly ${CANONICAL_TASK_CATEGORIES.join(", ")}. Return only JSON matching: {"suggestions":[{"sourceId":"...","title":"...","rationale":"...","dueDate":"YYYY-MM-DD or null","urgency":"Urgent|High|Medium|Low","groupName":"one canonical category or null","proposedCategory":"short new category or null","notes":"...","confidence":0-100,"assumptions":["..."]}]}. Choose a canonical groupName whenever one fits. Only when none fits, set groupName null and proposedCategory; that proposal requires explicit owner categorization. Do not include a suggestion unless it is practical and supported. Use lower confidence for ambiguity.`,
+Categories are exactly ${CANONICAL_TASK_CATEGORIES.join(", ")}. Return only JSON matching: {"suggestions":[{"sourceId":"...","title":"...","rationale":"...","dueDate":"YYYY-MM-DD or null","urgency":"Urgent|High|Medium|Low","groupName":"one canonical category or null","proposedCategory":"short new category or null","notes":"...","confidence":0-100,"assumptions":["..."]}]}. Choose a canonical groupName whenever one fits. Only when none fits, set groupName null and proposedCategory; that proposal requires explicit owner categorization. Crew read notes in the field, so write only short, practical steps there; reasons, sources and remarks about other tasks belong in rationale. Do not include a suggestion unless it is practical and supported. Use lower confidence for ambiguity.`,
     messages: [{ role: "user", content: `Owner playbook:\n${playbook}\n\nSource items:\n${JSON.stringify(sourceText)}` }],
   });
   const text = message.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
@@ -529,13 +530,13 @@ async function approveStoredTask(task: AssistantProposalTask, actorId: string, i
   const explicitCategory = canonicalTaskCategory(input.groupName);
   const category = explicitCategory ?? normalizeTaskCategory(task.groupName);
   const title = input.title?.trim() || task.title;
-  const notes = automatic
-    ? ["Automatically approved by a narrow owner rule.", input.notes?.trim() || task.notes].filter(Boolean).join("\n\n")
-    : [
-    "Created by the Claude task planning assistant.",
-    `Rationale: ${task.rationale}`,
-    task.notes,
-    task.assumptions.length ? `Assumptions: ${task.assumptions.join("; ")}` : "",
+  const { notes, managerNotes: context } = splitAiNotes(input.notes?.trim() || task.notes);
+  // Crew read the notes; the reasons behind the job are kept for managers.
+  const managerNotes = [
+    automatic ? "Approved automatically by one of your rules." : "",
+    task.rationale ? `Rationale: ${task.rationale}` : "",
+    context,
+    task.assumptions.length && !/^Assumptions?:/im.test(context) ? `Assumptions: ${task.assumptions.join("; ")}` : "",
   ].filter(Boolean).join("\n\n");
   const taskId = `claude-${task.id}`;
   const existing = await findSheetTask(taskId);
@@ -548,7 +549,8 @@ async function approveStoredTask(task: AssistantProposalTask, actorId: string, i
       month: (selectedDueDate ?? "").slice(0, 7),
       // Without this the day is lost: the job waits to be planned, with its last day on it.
       doBy: selectedDueDate ?? "",
-      notes: input.notes?.trim() || notes,
+      notes,
+      managerNotes,
       link: task.sourceLink,
       source: "Manual",
     });
@@ -783,7 +785,7 @@ export async function createTaskRequest(
     system: `You draft one safe farm task for a farm team member. Return only JSON matching:
 {"title":"...","rationale":"...","dueDate":"YYYY-MM-DD or null","urgency":"Urgent|High|Medium|Low","groupName":"one canonical category or null","proposedCategory":"short new category or null","notes":"...","confidence":0-100,"assumptions":["..."],"clarificationQuestion":"... or null","provenance":{"ownerKnowledge":["..."],"claudeProjectContext":["..."],"generalKnowledge":["..."],"assumptions":["..."]}}
 
-Categories are exactly ${CANONICAL_TASK_CATEGORIES.join(", ")}. Choose one whenever it fits. Only if none fits, set groupName null and proposedCategory; the owner must explicitly replace it with a canonical category and it cannot be auto-approved. Separate provenance explicitly. ownerKnowledge is only facts in the request or farm playbook. claudeProjectContext is only facts in the supplied Project context. generalKnowledge may contain useful agriculture knowledge, but it is not farm guidance. assumptions are uncertainties. Never fabricate product labels, fertilizer rates, ingredient ratios, compliance requirements, or deadlines. If the request asks for a mixing ratio and neither the playbook nor supplied Project context includes the exact product and label ratio, set clarificationQuestion to ask for the product label/product name and exact mixing directions, keep confidence below 50, and state that the ratio must come from the product label or owner-approved guidance. General knowledge must not fill that gap. Notes must include concise headings “Owner knowledge”, “Claude Project context”, “Claude general knowledge”, and “Assumptions” with the applicable provenance. The result is pending owner approval and must never imply it was written to Google Sheets.`,
+Categories are exactly ${CANONICAL_TASK_CATEGORIES.join(", ")}. Choose one whenever it fits. Only if none fits, set groupName null and proposedCategory; the owner must explicitly replace it with a canonical category and it cannot be auto-approved. Separate provenance explicitly. ownerKnowledge is only facts in the request or farm playbook. claudeProjectContext is only facts in the supplied Project context. generalKnowledge may contain useful agriculture knowledge, but it is not farm guidance. assumptions are uncertainties. Never fabricate product labels, fertilizer rates, ingredient ratios, compliance requirements, or deadlines. If the request asks for a mixing ratio and neither the playbook nor supplied Project context includes the exact product and label ratio, set clarificationQuestion to ask for the product label/product name and exact mixing directions, keep confidence below 50, and state that the ratio must come from the product label or owner-approved guidance. General knowledge must not fill that gap. Crew read notes in the field, so write only short, practical steps there, without headings: no reasons, sources, assumptions or remarks about other tasks. Those belong in rationale and provenance. The result is pending owner approval and must never imply it was written to Google Sheets.`,
     messages: [{
       role: "user",
       content: requestContent,

@@ -1,4 +1,5 @@
 import type { Place } from '@workspace/api-client-react';
+import { addMarker, markersOf, moveMarker, removeMarker, withMarkers, type TaskMarker } from '@/lib/job-markers';
 
 export type WhereValue = {
   location: string;
@@ -6,9 +7,11 @@ export type WhereValue = {
   longitude: number | null;
   locationCapturedAt: string | null;
   placeIds: string[];
+  /** More spots on the map: numbers 2 and up. */
+  markers: TaskMarker[];
 };
 
-export const EMPTY_WHERE: WhereValue = { location: '', latitude: null, longitude: null, locationCapturedAt: null, placeIds: [] };
+export const EMPTY_WHERE: WhereValue = { location: '', latitude: null, longitude: null, locationCapturedAt: null, placeIds: [], markers: [] };
 
 const round = (value: number) => Number(value.toFixed(6));
 type Point = [number, number];
@@ -68,16 +71,33 @@ export function togglePlace(value: WhereValue, places: Place[], place: Place): W
   const placeIds = value.placeIds.includes(place.id) ? value.placeIds.filter((id) => id !== place.id) : [...value.placeIds, place.id];
   const picked = pickedPlaces(placeIds, places);
   const first = picked.find(hasPoint);
+  const pin = handPin(value, places) ? {}
+    : first ? { latitude: first.latitude, longitude: first.longitude, locationCapturedAt: null }
+      // With no place left, the next marker becomes number 1.
+      : withMarkers(value.markers, value.locationCapturedAt ?? '');
   return {
     ...value,
     placeIds,
     location: picked.map((candidate) => candidate.name).join(', '),
-    ...(handPin(value, places) ? {} : { latitude: first?.latitude ?? null, longitude: first?.longitude ?? null, locationCapturedAt: null }),
+    ...pin,
   };
 }
 
-/** Puts the pin on an exact spot. The area under it is picked too when the job has no place yet. */
-export function dropPin(value: WhereValue, latitude: number, longitude: number, under: Place | null, at: string): WhereValue {
-  const pinned = { ...value, latitude: round(latitude), longitude: round(longitude), locationCapturedAt: at };
+/**
+ * Puts a marker on an exact spot: the first is the job's own spot, the next ones are extra.
+ * The area under it is picked too when the job has no place yet.
+ */
+export function dropPin(value: WhereValue, latitude: number, longitude: number, under: Place | null, at: string, places: Place[] = []): WhereValue {
+  const pinned = handPin(value, places)
+    ? { ...value, markers: addMarker(markersOf(value), latitude, longitude).slice(1) }
+    : { ...value, latitude: round(latitude), longitude: round(longitude), locationCapturedAt: at };
   return under && !value.placeIds.length ? { ...pinned, placeIds: [under.id], location: value.location.trim() || under.name } : pinned;
+}
+
+export function movePin(value: WhereValue, id: string, latitude: number, longitude: number, at: string): WhereValue {
+  return { ...value, ...withMarkers(moveMarker(markersOf(value), id, latitude, longitude), at) };
+}
+
+export function removePin(value: WhereValue, id: string, at: string): WhereValue {
+  return { ...value, ...withMarkers(removeMarker(markersOf(value), id), at) };
 }

@@ -32,3 +32,8 @@ it('tells about the job on its pin: when, who, where and what', () => {
     .toEqual([['When', 'Jan 5 – Jan 6 · 2 days'], ['Who', 'Kit, Lou'], ['Where', 'North'], ['Work', 'Fencing']]);
   expect(pinRows(task('b', { done: true, month: 'March' }))).toEqual([['When', 'March'], ['Status', 'Done']]);
 });
+
+it('gives every marker of a job the job\'s number', () => {
+  const pins = taskPins([task('a', { latitude: -41.21, longitude: 172.9, markers: [{ id: 'm2', latitude: -41.22, longitude: 172.91 }] }), task('b', { latitude: -41.3, longitude: 172.8 })]);
+  expect(pins.map(({ id, lat, number }) => [id, lat, number])).toEqual([['a', -41.21, 1], ['a', -41.22, 1], ['b', -41.3, 2]]);
+});

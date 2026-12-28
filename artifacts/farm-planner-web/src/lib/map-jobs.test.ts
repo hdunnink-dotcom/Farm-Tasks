@@ -24,4 +24,10 @@ describe('jobs on the map page', () => {
     expect(pins.map(({ id, number, label }) => ({ id, number, label }))).toEqual([{ id: 'a', number: 2, label: '2 jobs here' }, { id: 'c', number: 1, label: expect.any(String) }]);
     expect(pins[0]!.jobs!.map((job) => job.title)).toEqual(['Mow', 'Prune']);
   });
+
+  it('shows every marker of a job, each pin with its own id', () => {
+    const pins = spotPins([at('a', { markers: [{ id: 'm2', latitude: -41.3, longitude: 172.8 }] }), at('b', { latitude: -41.3, longitude: 172.8 })]);
+    expect(pins.map(({ lat, number, jobs }) => [lat, number, jobs!.map((job) => job.id).join()])).toEqual([[-41.21, 1, 'a'], [-41.3, 2, 'a,b']]);
+    expect(new Set(pins.map(({ id }) => id)).size).toBe(2);
+  });
 });

@@ -1,0 +1,1 @@
+ALTER TABLE "farm_tasks" ADD COLUMN "manager_notes" text DEFAULT '' NOT NULL;

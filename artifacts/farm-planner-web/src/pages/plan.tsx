@@ -24,6 +24,7 @@ import { usePlanActions } from '@/hooks/use-plan-actions';
 import { useRainyDays } from '@/hooks/use-rainy-days';
 import { toast } from '@/hooks/use-toast';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
@@ -186,6 +187,7 @@ export default function PlanPage() {
         onRecordInput={detailTask && accountScope && needsSprayRecord(detailTask, accountScope) ? (task) => { setDetail(null); finish.recordInput(task); } : undefined}
         onReopen={(task) => void offline.saveTask(task, { task: task.task, done: false }).then(() => toast({ title: 'Back on the list.' }), failed('Could not reopen the job.'))}
         myId={member?.clerkId}
+        onMarkers={saveMarkers(offline.saveTask)}
         workers={workers}
         onAssign={(task, assigneeIds, assigneeNames) => void offline.saveTask(task, { task: task.task, assigneeIds, assigneeNames }).then(() => toast({ title: 'People saved.' }), failed('Could not save the people.'))}
         onUrgency={(task, urgency) => void offline.saveTask(task, { task: task.task, urgency }).catch(failed('Could not change the priority.'))}

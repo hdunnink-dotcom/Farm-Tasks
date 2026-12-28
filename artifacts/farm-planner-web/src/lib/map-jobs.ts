@@ -1,5 +1,6 @@
 import type { FarmTask } from '@workspace/api-client-react';
 import { dayOfWeek, taskDays } from '@workspace/planner-rules';
+import { markersOf } from '@/lib/job-markers';
 import { pinRows, type MapPin } from '@/lib/map-pins';
 import { hasTaskCoordinates } from '@/lib/task-map-links';
 
@@ -22,17 +23,27 @@ export function mapJobs(tasks: FarmTask[], which: MapJobs, today: string): FarmT
   return open.filter((task) => taskDays(task).some((day) => day >= from && day <= to));
 }
 
-/** One pin for each spot, with the number of jobs there. */
+/** One pin for each spot, with the number of jobs there. A job shows on every one of its markers. */
 export function spotPins(tasks: FarmTask[]): MapPin[] {
-  const spots = new Map<string, FarmTask[]>();
+  const spots = new Map<string, { latitude: number; longitude: number; jobs: FarmTask[] }>();
   for (const task of tasks) {
     if (!hasTaskCoordinates(task)) continue;
-    const spot = `${task.latitude.toFixed(5)},${task.longitude.toFixed(5)}`;
-    spots.set(spot, [...(spots.get(spot) ?? []), task]);
+    for (const { latitude, longitude } of markersOf(task)) {
+      const key = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+      const spot = spots.get(key) ?? { latitude, longitude, jobs: [] };
+      if (!spot.jobs.includes(task)) spot.jobs.push(task);
+      spots.set(key, spot);
+    }
   }
-  return [...spots.values()].map((jobs) => ({
-    id: jobs[0]!.id, lat: jobs[0]!.latitude as number, lng: jobs[0]!.longitude as number, number: jobs.length, done: false,
-    label: jobs.length > 1 ? `${jobs.length} jobs here` : jobs[0]!.task,
-    jobs: jobs.map((job) => ({ id: job.id, title: job.task, rows: pinRows(job) })),
-  }));
+  const used = new Set<string>();
+  return [...spots].map(([key, { latitude, longitude, jobs }]) => {
+    const [first] = jobs;
+    const id = used.has(first!.id) ? `${first!.id}@${key}` : first!.id;
+    used.add(id);
+    return {
+      id, lat: latitude, lng: longitude, number: jobs.length, done: false,
+      label: jobs.length > 1 ? `${jobs.length} jobs here` : first!.task,
+      jobs: jobs.map((job) => ({ id: job.id, title: job.task, rows: pinRows(job) })),
+    };
+  });
 }

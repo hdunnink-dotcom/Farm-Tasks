@@ -271,13 +271,20 @@ async function pendingMovesFor(taskIds: string[]): Promise<Map<string, TaskMoveR
   return pending;
 }
 
-async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTasks>>[number]>(tasks: T[]) {
+/** The parts of an update that say where the job is. */
+function whereOf(input: Partial<SheetTask>): Partial<SheetTask> {
+  const { location, latitude, longitude, locationCapturedAt, placeIds, markers } = input;
+  return Object.fromEntries(Object.entries({ location, latitude, longitude, locationCapturedAt, placeIds, markers }).filter(([, value]) => value !== undefined));
+}
+
+async function withAttachments<T extends Awaited<ReturnType<typeof listSheetTasks>>[number]>(tasks: T[], member: Parameters<typeof isMaster>[0]) {
   const ids = tasks.map((task) => task.id);
   const [attachments, pendingMoves, workedHours, sprayCounts, crewNotes] = await Promise.all([
     listReadyAttachments(ids), pendingMovesFor(ids), workedHoursFor(ids), sprayCountsFor(ids), crewNotesFor(ids),
   ]);
   return tasks.map((task) => ({
     ...task,
+    managerNotes: isMaster(member) ? task.managerNotes ?? "" : "",
     scheduledDates: taskScheduledDates(task),
     assigneeIds: task.assigneeIds ?? (task.assigneeId ? [task.assigneeId] : []),
     assigneeNames: task.assigneeNames ?? (task.assigneeName ? [task.assigneeName] : []),
@@ -424,7 +431,7 @@ router.get("/spray-plan", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member) return;
   const sprays = (await listSheetTasks()).filter((task) => task.reviewStatus === "approved" && (task.mix?.length ?? 0) > 0);
-  const tasks = await withAttachments(sprays);
+  const tasks = await withAttachments(sprays, member);
   const shown = isMaster(member) ? tasks : tasks.map((task) => ({
     ...task,
     workedHours: task.workedHours.map((entry) => ({ memberId: entry.memberId, memberName: entry.memberName, date: entry.date, hours: 0 })),
@@ -440,7 +447,7 @@ router.get("/farm-jobs", async (req, res): Promise<void> => {
     const all = await listSheetTasks();
     const master = isMaster(member);
     const own = new Set(all.filter((task) => workerSees(task, member.clerkId)).map((task) => task.id));
-    const tasks = await withAttachments(master ? all : all.filter((task) => own.has(task.id) || crewMayFind(task)));
+    const tasks = await withAttachments(master ? all : all.filter((task) => own.has(task.id) || crewMayFind(task)), member);
     const shown = master ? tasks : tasks.map((task) => own.has(task.id) ? task : {
       ...task,
       task: withoutEmails(task.task), notes: withoutEmails(task.notes), location: withoutEmails(task.location),
@@ -472,7 +479,7 @@ router.get("/tasks", async (req, res): Promise<void> => {
     const filtered = query.data.includeDone === false ? visible.filter((task) => !task.done) : visible;
     res.set("Cache-Control", "no-store");
     res.json(ListFarmTasksResponse.parse({
-      tasks: await withAttachments(filtered),
+      tasks: await withAttachments(filtered, member),
       source: farmSheetSource,
       sourceUrl: farmSheetSourceUrl,
     }));
@@ -502,8 +509,8 @@ router.post("/tasks", async (req, res): Promise<void> => {
       }
     }
     const normalized = normalizeSheetTaskInput(body.data);
-    // The spray mix and its saved mix link are Harnold's to set.
-    const { mix: _mix, mixId: _mixId, ...workerInput } = normalized;
+    // The spray mix, its saved mix link and the managers' notes are Harnold's to set.
+    const { mix: _mix, mixId: _mixId, managerNotes: _managerNotes, ...workerInput } = normalized;
     const sheetInput = ownerCreated ? normalized : workerInput;
     if (sheetInput.scheduledDates && sheetInput.scheduledDates.length > 1 && sheetInput.recurrence && sheetInput.recurrence !== "none") {
       res.status(400).json({ error: "Recurring tasks cannot use linked scheduled dates." });
@@ -526,7 +533,7 @@ router.post("/tasks", async (req, res): Promise<void> => {
         res.status(403).json({ error: "This task belongs to another farm member." });
         return;
       }
-      res.status(200).json(CreateFarmTaskResponse.parse((await withAttachments([existing]))[0]));
+      res.status(200).json(CreateFarmTaskResponse.parse((await withAttachments([existing], member))[0]));
       return;
     }
     const task = await createSheetTask({
@@ -547,7 +554,7 @@ router.post("/tasks", async (req, res): Promise<void> => {
         }),
     });
     queueDailyPlanRefresh(`task-create:${member.clerkId}`);
-     const response = CreateFarmTaskResponse.parse((await withAttachments([task]))[0]);
+     const response = CreateFarmTaskResponse.parse((await withAttachments([task], member))[0]);
      if (body.data.clientTaskId) {
        await writeMutationReceipt(`create:${body.data.clientTaskId}`, task.id, response, member.clerkId, "create");
      }
@@ -602,7 +609,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
           await appendCompletionRecord(completionRecord(committed, member, body.data.clientOperationId));
           await ensureNextOccurrence(committed);
         }
-        res.json(UpdateFarmTaskResponse.parse((await withAttachments([committed]))[0]));
+        res.json(UpdateFarmTaskResponse.parse((await withAttachments([committed], member))[0]));
         return;
       }
     }
@@ -766,11 +773,11 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
       if (completionOnly && body.data.done === true && existing.done) {
         await appendCompletionRecord(completionRecord(existing, member, body.data.clientOperationId));
         await ensureNextOccurrence(existing);
-        res.json(UpdateFarmTaskResponse.parse((await withAttachments([existing]))[0]));
+        res.json(UpdateFarmTaskResponse.parse((await withAttachments([existing], member))[0]));
         return;
       }
       if (!partlyOnly) {
-        res.status(409).json({ error: "This task changed on the server.", currentTask: await withAttachments([existing]).then((items) => items[0]) });
+        res.status(409).json({ error: "This task changed on the server.", currentTask: await withAttachments([existing], member).then((items) => items[0]) });
         return;
       }
     }
@@ -781,6 +788,8 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
         done: body.data.done,
         subtasks: body.data.subtasks,
         notes: body.data.notes,
+        // Until it is approved, a job is still the worker's own to put in the right place.
+        ...(existing.reviewStatus === "pending" && existing.submittedById === member.clerkId ? whereOf(sheetInput) : {}),
         reviewStatus: existing.reviewStatus === "pending" ? "pending" as const : existing.reviewStatus,
         ...(workerMove ? { scheduledDates: workerMove.toDates, calendarStart: workerMove.toDates[0] } : {}),
         ...skipFields,
@@ -865,7 +874,7 @@ router.patch("/tasks/:taskId", async (req, res): Promise<void> => {
     // concurrent duplicate completion requests.
     await ensureNextOccurrence(task);
     queueDailyPlanRefresh(`task-update:${member.clerkId}`);
-     const response = UpdateFarmTaskResponse.parse((await withAttachments([task]))[0]);
+     const response = UpdateFarmTaskResponse.parse((await withAttachments([task], member))[0]);
      if (body.data.clientOperationId) {
        await writeMutationReceipt(body.data.clientOperationId, task.id, response, member.clerkId, "update");
      }
@@ -990,7 +999,7 @@ router.post("/tasks/moves/:moveId/undo", async (req, res): Promise<void> => {
     // A second tap at the same moment finds it already undone; the dates are the same either way.
     await markTaskMoveUndone(move.id);
     queueDailyPlanRefresh(`task-move-undo:${member.clerkId}`);
-    res.json(UndoTaskMoveResponse.parse((await withAttachments([task]))[0]));
+    res.json(UndoTaskMoveResponse.parse((await withAttachments([task], member))[0]));
   } catch (error) {
     req.log.error({ err: error }, "Could not undo task move");
     res.status(502).json({ error: "Could not move this job back." });
@@ -1007,7 +1016,7 @@ router.get("/tasks/pending", async (req, res): Promise<void> => {
   try {
     const tasks = (await listSheetTasks()).filter((task) => task.reviewStatus === "pending");
     res.set("Cache-Control", "no-store");
-    res.json({ tasks: await withAttachments(tasks), pendingCount: tasks.length });
+    res.json({ tasks: await withAttachments(tasks, member), pendingCount: tasks.length });
   } catch (error) {
     req.log.error({ err: error }, "Could not read pending worker tasks");
     res.status(502).json({ error: "Could not read pending worker submissions." });
@@ -1045,7 +1054,7 @@ async function reviewTask(
     });
     if (!updated) { res.status(404).json({ error: "Pending task not found." }); return; }
     queueDailyPlanRefresh(`task-review:${member.clerkId}`);
-    res.json(UpdateFarmTaskResponse.parse((await withAttachments([updated]))[0]));
+    res.json(UpdateFarmTaskResponse.parse((await withAttachments([updated], member))[0]));
   } catch (error) {
     req.log.error({ err: error, taskId, status }, "Could not review worker task");
     res.status(502).json({ error: "Could not save the task review." });
@@ -1084,7 +1093,7 @@ router.get("/tasks/skipped", async (req, res): Promise<void> => {
   try {
     const skipped = (await listSheetTasks()).filter((task) => task.skippedReason && !task.skipCheckedAt);
     res.set("Cache-Control", "no-store");
-    res.json(ListSkippedFarmTasksResponse.parse({ tasks: await withAttachments(skipped), uncheckedCount: skipped.length }));
+    res.json(ListSkippedFarmTasksResponse.parse({ tasks: await withAttachments(skipped, member), uncheckedCount: skipped.length }));
   } catch (error) {
     req.log.error({ err: error }, "Could not list skipped jobs");
     res.status(502).json({ error: "Could not load the skipped jobs." });
@@ -1100,7 +1109,7 @@ router.post("/tasks/:taskId/skip-checked", async (req, res): Promise<void> => {
     if (!existing) { res.status(404).json({ error: "Job not found." }); return; }
     const task = await updateSheetTask(existing.id, { task: existing.task, skipCheckedAt: new Date().toISOString() });
     if (!task) { res.status(404).json({ error: "Job not found." }); return; }
-    res.json(MarkSkipCheckedResponse.parse((await withAttachments([task]))[0]));
+    res.json(MarkSkipCheckedResponse.parse((await withAttachments([task], member))[0]));
   } catch (error) {
     req.log.error({ err: error }, "Could not mark a skip as checked");
     res.status(502).json({ error: "Could not save the check." });

@@ -6,6 +6,9 @@ export type FarmTaskSubtask = { id: string; title: string; done: boolean };
 /** PostgreSQL is the source of truth; Sheets is only a projection/export. */
 export type FarmTaskMixItem = { id: string; productId: string; name: string; amount: number; unit: "L" | "mL" | "kg" | "g" };
 
+/** A spot on the map besides the job's own latitude and longitude, which is marker 1. */
+export type FarmTaskMarker = { id: string; latitude: number; longitude: number };
+
 export const farmTasks = pgTable("farm_tasks", {
   id: text("id").primaryKey(),
   /** The main category, such as Orchards. */
@@ -53,6 +56,10 @@ export const farmTasks = pgTable("farm_tasks", {
   /** Position of the job on each of its days, keyed by Auckland date. Shared by the team. */
   /** Places from the farm places list, in the order picked. */
   placeIds: jsonb("place_ids").$type<string[]>().notNull().default([]),
+  /** Reasons and open questions behind the job. Only managers get these. */
+  managerNotes: text("manager_notes").notNull().default(""),
+  /** More markers on the map: numbers 2 and up. */
+  markers: jsonb("markers").$type<FarmTaskMarker[]>().notNull().default([]),
   /** Spray mix per 100 L, in mixing order. Empty for jobs that are not sprays. */
   mix: jsonb("mix").$type<FarmTaskMixItem[]>().notNull().default([]),
   /** The saved mix this job's mix came from, or empty. */

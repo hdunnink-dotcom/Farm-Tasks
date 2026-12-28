@@ -32,7 +32,7 @@ export function copyInput(task: FarmTask, date: string): TaskInput {
     subtasks: task.subtasks.map((step) => ({ ...step, done: false })),
     assigneeId: task.assigneeId, assigneeName: task.assigneeName, assigneeIds: task.assigneeIds, assigneeNames: task.assigneeNames,
     done: false, calendarStart: date, scheduledDates: [date],
-    doBy: task.doBy, estimatedHours: task.estimatedHours, fixedDate: task.fixedDate, weatherNeed: task.weatherNeed, placeIds: task.placeIds,
+    doBy: task.doBy, estimatedHours: task.estimatedHours, fixedDate: task.fixedDate, weatherNeed: task.weatherNeed, placeIds: task.placeIds, markers: task.markers, managerNotes: task.managerNotes,
   };
 }
 

@@ -141,6 +141,20 @@
       "when": 1798112576630,
       "tag": "0019_product_ph",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798423552867,
+      "tag": "0020_job_markers",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798424192838,
+      "tag": "0021_manager_notes",
+      "breakpoints": true
     }
   ]
 }

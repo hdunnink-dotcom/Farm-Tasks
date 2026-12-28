@@ -138,6 +138,10 @@ export type SheetTask = {
   weatherNeed?: TaskWeatherNeed;
   /** Places from the farm places list. */
   placeIds?: string[];
+  /** Reasons and open questions behind the job. Never sent to crew. */
+  managerNotes?: string;
+  /** More spots on the map, besides latitude and longitude. */
+  markers?: Array<{ id: string; latitude: number; longitude: number }>;
   /** Spray mix per 100 L, in mixing order. */
   mix?: MixLine[];
   /** The saved mix this job was made from, or empty. */

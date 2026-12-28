@@ -1,0 +1,1 @@
+ALTER TABLE "farm_tasks" ADD COLUMN "markers" jsonb DEFAULT '[]'::jsonb NOT NULL;

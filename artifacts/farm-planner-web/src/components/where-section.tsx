@@ -6,7 +6,8 @@ import { PlacePicker } from '@/components/place-picker';
 import { formatCoordinatePair } from '@/lib/coordinates';
 import { getCurrentPosition } from '@/lib/current-position';
 import { rememberPlace } from '@/lib/recent-places';
-import { dropPin, EMPTY_WHERE, handPin, togglePlace, type WhereValue } from '@/lib/where-rules';
+import { MAIN, markersOf } from '@/lib/job-markers';
+import { dropPin, EMPTY_WHERE, handPin, movePin, removePin, togglePlace, type WhereValue } from '@/lib/where-rules';
 
 export { EMPTY_WHERE, type WhereValue };
 
@@ -46,7 +47,7 @@ export function PlacesField({ value, places, recentIds, onChange, disabled }: {
 
 /**
  * Where a job is. Tap the orchards, gullies and paddocks on the farm map, pick
- * them from the list, type it, or drop a pin on the exact spot.
+ * them from the list, type it, or put markers on the exact spots.
  */
 export function WhereSection({ value, places, recentIds, onChange, disabled, startWithMap = false, suggestions = [], textTestId = 'input-quick-location' }: {
   value: WhereValue;
@@ -66,8 +67,10 @@ export function WhereSection({ value, places, recentIds, onChange, disabled, sta
   const [mapOpen, setMapOpen] = useState(startWithMap);
   const [pinning, setPinning] = useState(false);
   const tapSetsPin = pinning || !places.length;
-  const hasPin = typeof value.latitude === 'number' && typeof value.longitude === 'number';
+  // The middle of a picked place only counts as a marker while markers are set.
   const exact = handPin(value, places);
+  const all = markersOf(value).map((marker, i) => ({ ...marker, number: i + 1 }));
+  const markers = all.filter(({ id }) => id !== MAIN || exact);
 
   // GPS can take a while; what is picked meanwhile must stay.
   const latest = useRef(value);
@@ -77,7 +80,7 @@ export function WhereSection({ value, places, recentIds, onChange, disabled, sta
     setStatus('Finding your location…');
     try {
       const position = await getCurrentPosition();
-      onChange({ ...latest.current, latitude: position.latitude, longitude: position.longitude, locationCapturedAt: position.capturedAt });
+      onChange(dropPin(latest.current, position.latitude, position.longitude, null, position.capturedAt, places));
       setStatus('');
     } catch (cause) {
       setStatus(cause instanceof Error ? cause.message : 'Could not get your location.');
@@ -91,11 +94,11 @@ export function WhereSection({ value, places, recentIds, onChange, disabled, sta
     const place = places.find((candidate) => candidate.id === placeId) ?? null;
     setStatus('');
     if (tapSetsPin) {
-      onChange(dropPin(value, latitude, longitude, place, new Date().toISOString()));
+      onChange(dropPin(value, latitude, longitude, place, new Date().toISOString(), places));
       return;
     }
     if (!place) {
-      setStatus('No orchard, gully or paddock there. Pick from the list, or use Drop a pin for the exact spot.');
+      setStatus('No orchard, gully or paddock there. Pick from the list, or use Markers for the exact spot.');
       return;
     }
     if (!value.placeIds.includes(place.id)) rememberPlace(place.id);
@@ -111,19 +114,20 @@ export function WhereSection({ value, places, recentIds, onChange, disabled, sta
           {places.length > 0 && (
             <div className="flex gap-1 rounded-xl border border-[hsl(var(--border))] p-1" role="group" aria-label="What a tap on the map does">
               <button type="button" aria-pressed={!pinning} onClick={() => { setPinning(false); setStatus(''); }} className={modeClass(!pinning)}>Pick areas</button>
-              <button type="button" aria-pressed={pinning} onClick={() => { setPinning(true); setStatus(''); }} className={modeClass(pinning)}>Drop a pin</button>
+              <button type="button" aria-pressed={pinning} onClick={() => { setPinning(true); setStatus(''); }} className={modeClass(pinning)}>Markers</button>
             </div>
           )}
           <FarmMap
             height={320}
-            ariaLabel={tapSetsPin ? 'Tap the map to place the pin' : 'Tap the areas this job is in'}
+            ariaLabel={tapSetsPin ? 'Tap the map to add a marker' : 'Tap the areas this job is in'}
             pickedIds={value.placeIds}
-            pins={hasPin && (exact || tapSetsPin) ? [{ id: 'this-job', lat: value.latitude as number, lng: value.longitude as number, label: 'This job', number: 1, done: false }] : []}
+            pins={(tapSetsPin ? all : markers).map(({ id, latitude, longitude, number }) => ({ id, lat: latitude, lng: longitude, label: 'This job', number, done: false }))}
             onPick={tapMap}
+            onMovePin={disabled ? undefined : (id, latitude, longitude) => onChange(movePin(value, id, latitude, longitude, new Date().toISOString()))}
           />
           <p className="text-[11px] text-[hsl(var(--muted-foreground))]">{places.length
-            ? pinning ? 'Tap the exact spot. Tap again to move the pin.' : 'Tap an orchard, gully or paddock. Tap it again to take it off.'
-            : 'The farm\'s orchards, gullies and paddocks are not loaded yet. Harnold loads them in Settings, Farm map. You can still drop a pin or type where.'}</p>
+            ? pinning ? 'Tap the exact spot. Drag a marker to move it, tap again to add another.' : 'Tap an orchard, gully or paddock. Tap it again to take it off.'
+            : 'The farm\'s orchards, gullies and paddocks are not loaded yet. Harnold loads them in Settings, Farm map. You can still put markers on the map or type where.'}</p>
         </div>
       )}
       {status && <p role="status" className="text-xs font-semibold text-[hsl(var(--primary))]">{status}</p>}
@@ -146,12 +150,12 @@ export function WhereSection({ value, places, recentIds, onChange, disabled, sta
         <button type="button" onClick={() => void useMyLocation()} disabled={disabled || finding} className={buttonClass}>
           <Crosshair size={14} aria-hidden="true" className={finding ? 'animate-pulse' : ''} />Use my location
         </button>
-        {exact && (
-          <span data-testid="quick-location-pin" className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--primary)/.1)] px-2.5 py-1 text-xs text-[hsl(var(--primary))]">
-            <MapPin size={12} aria-hidden="true" />Pin: {formatCoordinatePair(value.latitude, value.longitude)}
-            <button type="button" aria-label="Remove pin" onClick={() => onChange({ ...value, latitude: null, longitude: null, locationCapturedAt: null })} className="rounded-full p-1"><X size={12} /></button>
+        {markers.map(({ id, latitude, longitude, number }) => (
+          <span key={id} data-testid="quick-location-pin" className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--primary)/.1)] px-2.5 py-1 text-xs text-[hsl(var(--primary))]">
+            <MapPin size={12} aria-hidden="true" />{number}: {formatCoordinatePair(latitude, longitude)}
+            <button type="button" aria-label={`Remove marker ${number}`} disabled={disabled} onClick={() => onChange(removePin(value, id, new Date().toISOString()))} className="rounded-full p-1"><X size={12} /></button>
           </span>
-        )}
+        ))}
       </div>
     </fieldset>
   );

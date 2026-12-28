@@ -26,6 +26,7 @@ export function compactTaskDraft(title: string, date: string, assigneeIds: strin
     draft.latitude = where.latitude;
     draft.longitude = where.longitude;
     draft.locationCapturedAt = where.locationCapturedAt;
+    if (where.markers.length) draft.markers = where.markers;
   }
   return draft;
 }
@@ -46,7 +47,7 @@ export function withPicked(filled: TaskInput, picked: TaskInput): TaskInput {
     ...(picked.calendarStart ? { calendarStart: picked.calendarStart, scheduledDates: filled.scheduledDates?.includes(picked.calendarStart) ? filled.scheduledDates : [picked.calendarStart] } : {}),
     ...(picked.assigneeIds?.length ? { assigneeIds: picked.assigneeIds, assigneeNames: picked.assigneeNames } : {}),
     ...(picked.location || picked.placeIds?.length || typeof picked.latitude === 'number'
-      ? { location: picked.location ?? '', placeIds: picked.placeIds ?? [], latitude: picked.latitude ?? null, longitude: picked.longitude ?? null, locationCapturedAt: picked.locationCapturedAt ?? null }
+      ? { location: picked.location ?? '', placeIds: picked.placeIds ?? [], latitude: picked.latitude ?? null, longitude: picked.longitude ?? null, locationCapturedAt: picked.locationCapturedAt ?? null, markers: picked.markers ?? [] }
       : {}),
   };
 }

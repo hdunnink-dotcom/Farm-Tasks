@@ -11,6 +11,7 @@ import { UrgencySelect } from '@/components/urgency-select';
 import { CrewWeatherForecast } from '@/components/crew-weather-forecast';
 import { MobileCrewAgenda } from '@/components/mobile-crew-agenda';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { useFinishJob } from '@/hooks/use-finish-job';
 import { usePins } from '@/hooks/use-pins';
@@ -225,6 +226,8 @@ export function BoardTask({ task, workers, saveTask, onEdit, onOpen, onDelete, v
       if (scheduleAction === 'copy') {
         await saveTask(undefined, {
           ...data,
+          markers: task.markers,
+          managerNotes: task.managerNotes,
           done: false,
           // A copy starts fresh, including independently completable steps. Attachments
           // deliberately remain on the original task rather than aliasing upload records.
@@ -861,6 +864,7 @@ export default function CrewPlanPage() {
         noteScope={me?.clerkId ?? null}
         task={detailTaskId ? tasks.find((task) => task.id === detailTaskId) : undefined}
         places={places}
+        onMarkers={me?.isHarnold ? saveMarkers(saveTask) : undefined}
         onClose={() => setDetailTaskId(null)}
         onEdit={(task) => { setDetailTaskId(null); openEditor(task.id); }}
       />

@@ -1,7 +1,8 @@
 import type { FarmTask, Place } from '@workspace/api-client-react';
 import { geometryBounds, jobMapView, mapFeatureShown, type JobMapView, type MapFeature } from '@workspace/planner-rules';
+import { markersOf } from '@/lib/job-markers';
 
-export type MapJob = Pick<FarmTask, 'task'> & Partial<Pick<FarmTask, 'group' | 'workType' | 'placeIds' | 'latitude' | 'longitude'>>;
+export type MapJob = Pick<FarmTask, 'task'> & Partial<Pick<FarmTask, 'group' | 'workType' | 'placeIds' | 'latitude' | 'longitude' | 'markers'>>;
 export type Bounds = [number, number, number, number];
 export type JobFocus = { view: JobMapView; shapes: MapFeature[]; bounds: Bounds | null };
 
@@ -15,8 +16,8 @@ export function jobFocus(job: MapJob, today: string, places: Place[], layers: Re
   if (!shapes.length && view.planting) {
     shapes = ((layers.planting ?? []) as MapFeature[]).filter((feature) => mapFeatureShown('planting', feature.properties, view.planting));
   }
-  const pin = typeof job.latitude === 'number' && typeof job.longitude === 'number' ? [{ coordinates: [job.longitude, job.latitude] }] : [];
-  return { view, shapes, bounds: geometryBounds([...shapes.map((feature) => feature.geometry), ...pin]) };
+  const pins = markersOf(job).map(({ latitude, longitude }) => ({ coordinates: [longitude, latitude] }));
+  return { view, shapes, bounds: geometryBounds([...shapes.map((feature) => feature.geometry), ...pins]) };
 }
 
 /** A sheet over everything except the areas, so the rest of the farm fades. Empty when there is no area. */

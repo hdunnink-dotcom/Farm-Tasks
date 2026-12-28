@@ -90,6 +90,24 @@ export const TaskWeatherNeed = {
   evening: 'evening',
 } as const;
 
+export interface TaskMarker {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  id: string;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  latitude: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  longitude: number;
+}
+
 export type TaskMoveKind = typeof TaskMoveKind[keyof typeof TaskMoveKind];
 
 
@@ -219,6 +237,10 @@ export interface FarmTask {
   weatherNeed?: TaskWeatherNeed;
   /** Places from the farm places list, in the order picked. */
   placeIds?: string[];
+  /** Reasons and open questions behind the job. Always empty for crew. */
+  managerNotes?: string;
+  /** More spots on the map. The job's own latitude and longitude is marker 1, these are 2 and up. */
+  markers?: TaskMarker[];
   /** Position of the job on each of its days (1 is first), keyed by Pacific/Auckland date. */
   dayOrder?: FarmTaskDayOrder;
   /** The newest worker move Harnold has not seen or undone yet. */
@@ -296,6 +318,10 @@ export interface TaskInput {
   weatherNeed?: TaskWeatherNeed;
   /** @maxItems 50 */
   placeIds?: string[];
+  /** Only managers can set this. */
+  managerNotes?: string;
+  /** @maxItems 30 */
+  markers?: TaskMarker[];
   /** @maxItems 30 */
   mix?: MixItem[];
   /** @maxLength 80 */

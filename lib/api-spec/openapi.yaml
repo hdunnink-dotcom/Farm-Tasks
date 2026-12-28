@@ -1646,6 +1646,13 @@ components:
           type: array
           items: { type: string }
           description: Places from the farm places list, in the order picked.
+        managerNotes:
+          type: string
+          description: Reasons and open questions behind the job. Always empty for crew.
+        markers:
+          type: array
+          items: { $ref: "#/components/schemas/TaskMarker" }
+          description: More spots on the map. The job's own latitude and longitude is marker 1, these are 2 and up.
         dayOrder:
           type: object
           additionalProperties: { type: number }
@@ -1740,6 +1747,11 @@ components:
           type: array
           maxItems: 50
           items: { type: string }
+        managerNotes: { type: string, description: Only managers can set this. }
+        markers:
+          type: array
+          maxItems: 30
+          items: { $ref: "#/components/schemas/TaskMarker" }
         mix:
           type: array
           maxItems: 30
@@ -1977,6 +1989,13 @@ components:
             items: { type: string }
         defaultCategory: { type: string }
       required: [categories, workTypes, defaultCategory]
+    TaskMarker:
+      type: object
+      properties:
+        id: { type: string, minLength: 1, maxLength: 80 }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+      required: [id, latitude, longitude]
     MixItem:
       type: object
       properties:

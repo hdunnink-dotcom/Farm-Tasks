@@ -23,7 +23,7 @@ const taskFields = {
   group: { type: "string", description: `Main category: ${MAIN_CATEGORIES.join(", ")}. Leave out on a new task to have it picked from the title.` },
   workType: { type: "string", description: "Type of work within the category, e.g. Pruning, Hand release, Fence repair. Leave out on a new task to have it picked from the title." },
   urgency: { type: "string", enum: URGENCY },
-  notes: { type: "string", description: "Instructions, rates, safety notes" },
+  notes: { type: "string", description: "What the crew need in the field: instructions, rates, safety notes. No reasons, sources or remarks about other tasks." },
   location: { type: "string", description: "Where, in words. Leave out when places are given." },
   places: { type: "array", items: { type: "string" }, description: "The farm's own places, by name or id from farm_list_places. They show the job's area on the map and fill in the location. Empty array removes them." },
   dates: { type: "array", items: DATE, description: "Day(s) to do it. One date, or several linked days for multi-day work. Empty array unschedules." },
