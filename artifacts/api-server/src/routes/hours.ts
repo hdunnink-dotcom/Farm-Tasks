@@ -1,4 +1,5 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
+import type { FarmMember } from "@workspace/db";
 import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMemberTaskHoursResponse, SetMyOtherHoursBody, SetMyOtherHoursResponse, SubmitMyDayBody, SubmitMyDayResponse } from "@workspace/api-zod";
 import { aucklandDate, currentCategory } from "@workspace/planner-rules";
 import { isMaster, requireMember } from "../lib/farm-access";
@@ -6,7 +7,7 @@ import { findSheetTask } from "../lib/farm-sheet";
 import { approvedMonths, MonthApprovedError } from "../lib/month-lock";
 import { jobDetails, resolveEntry, type JobDetails } from "../lib/months";
 import { listSubmittedDays, submitDay } from "../lib/work-days";
-import { checkHours, findWorkEntry, isOtherHoursId, listHoursPeriod, otherHoursId, recordHours, saveOtherHours, workedHoursReply } from "../lib/work-entries";
+import { checkHours, findActiveMember, findWorkEntry, isOtherHoursId, listHoursPeriod, otherHoursId, recordHours, saveOtherHours, workedHoursReply } from "../lib/work-entries";
 
 const router: IRouter = Router();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -78,19 +79,19 @@ router.put("/hours/me/day", async (req, res): Promise<void> => {
   }
 });
 
+type Person = { memberId: string; memberName: string };
+
 /**
- * My hours that are not on a job: a work type, an activity and a note. Harnold may save any day.
+ * Hours that are not on a job: a work type, an activity and a note. A manager may save any day.
  * A change names the entry it changes (replacesTaskId), so a new activity moves it.
  */
-router.put("/hours/me/other", async (req, res): Promise<void> => {
-  const member = await requireMember(req, res);
-  if (!member) return;
+async function putOtherHours(req: Request, res: Response, by: FarmMember, person: Person): Promise<void> {
   const body = SetMyOtherHoursBody.safeParse(req.body);
   const category = body.success ? currentCategory(body.data.category) : "";
   if (!body.success || !category) { res.status(400).json({ error: "Send a day, the hours and a work type." }); return; }
   const replacesTaskId = body.data.replacesTaskId || undefined;
   if (replacesTaskId && !isOtherHoursId(replacesTaskId)) { res.status(400).json({ error: "Only hours not on a job can be changed here." }); return; }
-  const checked = checkHours(body.data, aucklandDate(new Date()), { anyDay: isMaster(member) });
+  const checked = checkHours(body.data, aucklandDate(new Date()), { anyDay: isMaster(by) });
   if ("error" in checked) { res.status(400).json({ error: checked.error }); return; }
   const activity = body.data.activity?.trim() ?? "";
   const taskId = otherHoursId(category, activity);
@@ -98,21 +99,37 @@ router.put("/hours/me/other", async (req, res): Promise<void> => {
   const note = body.data.note?.trim() ?? "";
   try {
     const result = await saveOtherHours({
-      memberId: member.clerkId, memberName: member.displayName, replacesTaskId, taskId, taskTitle, date: body.data.date, minutes: checked.minutes,
-      note, activity, category, byId: member.clerkId, byName: member.displayName,
+      ...person, replacesTaskId, taskId, taskTitle, date: body.data.date, minutes: checked.minutes,
+      note, activity, category, byId: by.clerkId, byName: by.displayName,
     });
     if ("error" in result) {
-      if (result.error === "taken") res.status(409).json({ error: TAKEN(taskTitle) });
+      if (result.error === "taken") res.status(409).json({ error: person.memberId === by.clerkId ? TAKEN(taskTitle) : TAKEN(taskTitle, `${person.memberName} already has`) });
       else res.status(404).json({ error: "Hours not found." });
       return;
     }
-    const reply = workedHoursReply(result.saved, member.clerkId, member.displayName, body.data.date);
+    const reply = workedHoursReply(result.saved, person.memberId, person.memberName, body.data.date);
     res.json(SetMyOtherHoursResponse.parse({ ...reply, taskId, taskTitle, note: result.saved?.note ?? note, category, location: "", activity }));
   } catch (error) {
     if (error instanceof MonthApprovedError) { res.status(409).json({ error: error.message }); return; }
     req.log.error({ err: error }, "Could not save other hours");
     res.status(502).json({ error: "Could not save the hours." });
   }
+}
+
+/** My own hours that are not on a job. */
+router.put("/hours/me/other", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (member) await putOtherHours(req, res, member, { memberId: member.clerkId, memberName: member.displayName });
+});
+
+/** A manager writes down someone else's hours that are not on a job. */
+router.put("/hours/:memberId/other", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  if (!isMaster(member)) { res.status(403).json({ error: "Only a manager can add someone else's hours." }); return; }
+  const person = await findActiveMember(req.params.memberId);
+  if (!person) { res.status(404).json({ error: "That person is not on the team." }); return; }
+  await putOtherHours(req, res, member, person);
 });
 
 /** Harnold corrects someone's hours. The entry stays theirs; the history names him. */
@@ -153,7 +170,12 @@ router.put("/hours/:memberId/:taskId", async (req, res): Promise<void> => {
     // Hours stay when their job is deleted, so they can still be put right.
     if (!task && !existing) { res.status(404).json({ error: "Job not found." }); return; }
     const index = (task?.assigneeIds ?? []).indexOf(memberId);
-    const memberName = existing?.memberName || (index >= 0 ? task?.assigneeNames?.[index] : "") || (task?.submittedById === memberId ? task.submittedByName ?? "" : "");
+    let memberName = existing?.memberName || (index >= 0 ? task?.assigneeNames?.[index] : "") || (task?.submittedById === memberId ? task.submittedByName ?? "" : "");
+    if (!memberName) {
+      const person = await findActiveMember(memberId);
+      if (!person) { res.status(404).json({ error: "That person is not on the team." }); return; }
+      memberName = person.memberName;
+    }
     const saved = await recordHours({
       memberId, memberName, taskId: task?.id ?? existing!.taskId, taskTitle: task?.task ?? existing!.taskTitle, date: body.data.date, minutes: checked.minutes,
       note: body.data.note?.trim() ?? existing?.note ?? "", activity: body.data.activity?.trim(), category: task ? task.group : existing!.category, byId: member.clerkId, byName: member.displayName,

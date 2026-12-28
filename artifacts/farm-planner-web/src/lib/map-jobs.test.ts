@@ -19,6 +19,19 @@ describe('jobs on the map page', () => {
     expect(mapJobs(jobs, 'none', today)).toEqual([]);
   });
 
+  it('looks further ahead: this month, 3 months, half a year or a year', () => {
+    const ahead = [
+      at('early', { scheduledDates: ['2026-12-01'] }), at('month', { scheduledDates: ['2026-12-31'] }), at('three', { scheduledDates: ['2027-03-24'] }),
+      at('half', { scheduledDates: ['2027-03-25'] }), at('year', { scheduledDates: ['2027-12-24'] }), at('later', { scheduledDates: ['2027-12-25'] }),
+    ];
+    expect(ids(mapJobs(ahead, 'month', today))).toBe('early month');
+    expect(ids(mapJobs(ahead, 'months3', today))).toBe('month three');
+    expect(ids(mapJobs(ahead, 'months6', today))).toBe('month three half');
+    expect(ids(mapJobs(ahead, 'year', today))).toBe('month three half year');
+    // Half a year from 31 August ends on the last day of February.
+    expect(ids(mapJobs([at('in', { scheduledDates: ['2027-02-28'] }), at('out', { scheduledDates: ['2027-03-01'] })], 'months6', '2026-08-31'))).toBe('in');
+  });
+
   it('puts jobs on the same spot under one pin that says how many', () => {
     const pins = spotPins([at('a', { task: 'Mow' }), at('b', { task: 'Prune' }), at('c', { latitude: -41.2 }), at('d', { latitude: null })]);
     expect(pins.map(({ id, number, label }) => ({ id, number, label }))).toEqual([{ id: 'a', number: 2, label: '2 jobs here' }, { id: 'c', number: 1, label: expect.any(String) }]);

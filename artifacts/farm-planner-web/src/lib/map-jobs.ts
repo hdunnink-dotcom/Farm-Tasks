@@ -4,7 +4,9 @@ import { markersOf } from '@/lib/job-markers';
 import { pinRows, type MapPin } from '@/lib/map-pins';
 import { hasTaskCoordinates } from '@/lib/task-map-links';
 
-export const MAP_JOBS = { today: 'Today', week: 'This week', open: 'All open jobs', none: 'No jobs' } as const;
+export const MAP_JOBS = {
+  today: 'Today', week: 'This week', month: 'This month', months3: 'Next 3 months', months6: 'Next half year', year: 'Next year', open: 'All open jobs', none: 'No jobs',
+} as const;
 export type MapJobs = keyof typeof MAP_JOBS;
 
 function daysOn(date: string, days: number): string {
@@ -13,13 +15,30 @@ function daysOn(date: string, days: number): string {
   return day.toISOString().slice(0, 10);
 }
 
+/** The same day a number of months on, or the last day of that month when it is shorter. */
+function monthsOn(date: string, months: number): string {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last))).toISOString().slice(0, 10);
+}
+
+/** First and last day of a choice. The longer ones look ahead from today. */
+function range(which: Exclude<MapJobs, 'open' | 'none'>, today: string): [from: string, to: string] {
+  if (which === 'today') return [today, today];
+  if (which === 'week') {
+    const monday = daysOn(today, -((dayOfWeek(today) + 6) % 7));
+    return [monday, daysOn(monday, 6)];
+  }
+  if (which === 'month') return [`${today.slice(0, 7)}-01`, `${today.slice(0, 7)}-31`];
+  return [today, monthsOn(today, { months3: 3, months6: 6, year: 12 }[which])];
+}
+
 /** The jobs still to do for a choice on the map page. */
 export function mapJobs(tasks: FarmTask[], which: MapJobs, today: string): FarmTask[] {
   if (which === 'none') return [];
   const open = tasks.filter((task) => !task.done);
   if (which === 'open') return open;
-  const from = which === 'today' ? today : daysOn(today, -((dayOfWeek(today) + 6) % 7));
-  const to = which === 'today' ? today : daysOn(from, 6);
+  const [from, to] = range(which, today);
   return open.filter((task) => taskDays(task).some((day) => day >= from && day <= to));
 }
 

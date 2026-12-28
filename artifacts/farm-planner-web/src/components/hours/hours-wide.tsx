@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import type { HoursEntry, HoursEvent, SubmittedDay, WorkTypes } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
-import { canEditHours, historyLine, hoursText, teamWeek } from '@/lib/hours-week';
+import { canEditHours, historyLine, hoursText, teamWeek, type TeamPerson } from '@/lib/hours-week';
 import { dayTotals, periodLabel, periodRange, personSummaries, workBreakdown, type HoursMode } from '@/lib/hours-summary';
 import { shortDay } from '@/lib/my-hours';
 import { dayKey, submittedStates } from '@/lib/day-check';
-import { PersonDays, SubmittedMark, type EditHours } from './hours-view';
+import { DayCell, PersonDays, type EditHours, type PickDay } from './hours-view';
 
 const button = 'min-h-11 rounded-lg px-3 text-sm font-semibold';
 const outline = `${button} border border-[hsl(var(--border))]`;
@@ -22,7 +22,7 @@ function cell(hours: number | undefined): string {
 }
 
 /** Harnold's Hours page on a PC: a week or a month by person, day, work type and job. */
-export function HoursWide({ meId, today, mode, start, entries, history, onMode, onPeriod, onEdit, onPrint, workTypes, submitted = [], loading = false, monthPanel }: {
+export function HoursWide({ meId, today, mode, start, entries, history, onMode, onPeriod, onEdit, onPrint, workTypes, submitted = [], loading = false, monthPanel, team, onPickDay }: {
   meId: string;
   today: string;
   mode: HoursMode;
@@ -39,18 +39,21 @@ export function HoursWide({ meId, today, mode, start, entries, history, onMode, 
   loading?: boolean;
   /** The month check, shown under the month's own buttons. */
   monthPanel?: ReactNode;
+  /** Everyone on the team, so people without hours have a row too. */
+  team?: TeamPerson[];
+  onPickDay?: PickDay;
 }) {
   const [person, setPerson] = useState<string | null>(null);
   const { from, days } = periodRange(mode, start);
   const unit = mode === 'week' ? 'week' : 'month';
   const shown = entries.filter((entry) => days.includes(entry.date));
-  const rows = teamWeek(shown, days);
+  const rows = teamWeek(shown, days, team);
   const people = personSummaries(shown);
   const groups = workBreakdown(shown);
   const perDay = dayTotals(shown, days);
   const states = submittedStates(shown, submitted);
   const total = shown.reduce((sum, entry) => sum + entry.hours, 0);
-  const selected = people.find((row) => row.memberId === person);
+  const selected = rows.find((row) => row.memberId === person);
   const lines = [...history].sort((a, b) => b.at.localeCompare(a.at));
   const atLatest = from >= periodRange(mode, today).from;
   const highlight = (memberId: string) => (memberId === person ? 'bg-[hsl(var(--muted))]' : '');
@@ -83,7 +86,7 @@ export function HoursWide({ meId, today, mode, start, entries, history, onMode, 
 
       {mode === 'month' && monthPanel}
 
-      {!shown.length ? (
+      {loading || !rows.length ? (
         <p className={`text-sm ${muted}`}>{loading ? 'Loading the hours…' : `No hours this ${unit}.`}</p>
       ) : (
         <>
@@ -126,9 +129,7 @@ export function HoursWide({ meId, today, mode, start, entries, history, onMode, 
                     </td>
                     {days.map((day) => (
                       <td key={day} data-testid={`wide-cell-${row.memberId}-${day}`} className={`whitespace-nowrap px-1 py-1 text-center ${isWeekend(day) ? 'bg-[hsl(var(--muted))]' : ''}`}>
-                        {cell(row.perDay[day])}
-                        {row.lateDays.has(day) && <span aria-label="Added or changed later" title="Added or changed later" className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))] align-super" />}
-                        <SubmittedMark state={states.get(dayKey(row.memberId, day))} />
+                        <DayCell row={row} day={day} today={today} state={states.get(dayKey(row.memberId, day))} onPickDay={onPickDay} />
                       </td>
                     ))}
                     <td data-testid={`wide-row-total-${row.memberId}`} className="px-2 py-1 text-right font-semibold">{hoursText(row.total)}</td>
@@ -144,7 +145,7 @@ export function HoursWide({ meId, today, mode, start, entries, history, onMode, 
               </tbody>
             </table>
           </div>
-          {!person && <p className={`text-xs ${muted}`}>A tick marks a submitted day, a dot hours added or changed later.</p>}
+          {!person && <p className={`text-xs ${muted}`}>{onPickDay ? 'Click a day to add or change hours. ' : ''}A tick marks a submitted day, a dot hours added or changed later.</p>}
         </>
       )}
 

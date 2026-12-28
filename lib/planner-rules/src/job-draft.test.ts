@@ -31,6 +31,35 @@ describe("filling in a job from one line", () => {
     expect(draft).toMatchObject({ group: "Gullies & Natives", workType: "Hand release", placeIds: ["g2"], assigneeIds: [] });
   });
 
+  describe("hours from earlier jobs", () => {
+    const past = (hours: number, title = "Hand release Gully 1", date = "2026-12-15") => ({ title, group: "Gullies & Natives", workType: "Hand release", hours, date });
+
+    it("sets hours and days from the last times the same job was done", () => {
+      const alone = finish({}, { past: [past(16)] });
+      expect(alone.draft).toMatchObject({ estimatedHours: 8, scheduledDates: ["2026-12-29", "2026-12-30"] });
+      expect(alone.checks).toContain("This job took 16 h in total on Tue 15 Dec, so 8 h a day for 2 days is filled in.");
+      const together = finish({ personIds: ["kit", "lou"] }, { past: [past(12), past(10, undefined, "2026-12-01"), past(30, undefined, "2026-11-01")] });
+      expect(together.draft.estimatedHours).toBe(6);
+      expect(together.checks).toContain("This job took 10 to 30 h in total the last 3 times, so 6 h a person is filled in.");
+    });
+
+    it("keeps the time the person gave", () => {
+      expect(finish({}, { past: [past(16)] }, "release gully 1, 4 hours").draft).toMatchObject({ estimatedHours: 4, scheduledDates: ["2026-12-29"] });
+    });
+
+    it("only tells about similar jobs, unless there is no estimate", () => {
+      const similar = [past(5, "Hand release Fern Bank"), past(16, "Hand release Long Bank")];
+      const found = finish({}, { past: similar });
+      expect(found.draft.estimatedHours).toBe(4);
+      expect(found.checks).toContain("No hours yet for this job. Similar jobs took 5 to 16 h in total.");
+      expect(finish({ hoursPerDay: null }, { past: [similar[0]!] }).draft.estimatedHours).toBe(5);
+    });
+
+    it("says when the days asked for are too few", () => {
+      expect(finish({ dates: ["2026-12-29"] }, { past: [past(16)] }).checks).toContain("It needs about 2 days.");
+    });
+  });
+
   it("keeps a place name it does not know as typed text", () => {
     expect(finish({ placeIds: [], where: "Behind the shed" }).draft).toMatchObject({ placeIds: [], location: "Behind the shed" });
   });

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@workspace/db", () => ({ db: { select: vi.fn() }, farmMembers: {} }));
+const members = [{ clerkId: "harnold", displayName: "Harnold", role: "master", status: "active" }, { clerkId: "kit", displayName: "Kit", role: "worker", status: "active" }];
+vi.mock("@workspace/db", () => ({ db: { select: vi.fn(() => ({ from: async () => members })) }, farmMembers: {} }));
+const past = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock("./past-hours", () => ({ loadPastJobs: past.load }));
 vi.mock("./internal-auth", () => ({ INTERNAL_AUTH_HEADER: "x-test", internalMemberToken: () => "token" }));
 
 const places = vi.hoisted(() => {
@@ -96,5 +99,31 @@ describe("planner tools and the planner fields", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/api\/shopping\/s%201\/mark$/);
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ status: "bought", stockAmount: 5 });
     expect(await callPlannerTool("harnold", "farm_mark_shopping", { itemId: "s1", status: "bought" })).toEqual({ isError: true, text: "That is no longer on the shopping list." });
+  });
+});
+
+describe("how long earlier jobs took", () => {
+  const tasks = [
+    { id: "a", task: "Hand release Fern gully", group: "Gullies & Natives", workType: "Hand release", done: true },
+    { id: "b", task: "Mow Top field", group: "Property & Grounds", workType: "Mowing", done: true },
+  ];
+  beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); fetchMock.mockImplementation(async () => new Response(JSON.stringify({ tasks }), { status: 200 })); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("lists finished jobs like the one asked for, with everyone's hours added up", async () => {
+    past.load.mockResolvedValue([
+      { title: "Mow Top field", group: "Property & Grounds", workType: "Mowing", hours: 3, date: "2026-12-02" },
+      { title: "Hand release Fern gully", group: "Gullies & Natives", workType: "Hand release", hours: 16, date: "2026-12-01" },
+    ]);
+    const result = JSON.parse((await callPlannerTool("harnold", "farm_past_hours", { search: "release the gully" })).text);
+    expect(result.jobs).toEqual([{ task: "Hand release Fern gully", workType: "Hand release", totalHours: 16, lastDay: "2026-12-01" }]);
+    expect(past.load).toHaveBeenCalledWith(expect.anything(), undefined);
+  });
+
+  it("gives crew only their own, and says when there is nothing", async () => {
+    past.load.mockResolvedValue([]);
+    const result = JSON.parse((await callPlannerTool("kit", "farm_past_hours", { search: "mow" })).text);
+    expect(past.load).toHaveBeenCalledWith(expect.anything(), "kit");
+    expect(result.note).toContain("No hours");
   });
 });

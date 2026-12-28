@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   listHoursPeriod: vi.fn(),
   recordHours: vi.fn(),
   findWorkEntry: vi.fn(),
+  findActiveMember: vi.fn(),
   listTasks: vi.fn(),
   saveOtherHours: vi.fn(),
   listSubmittedDays: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("../lib/work-entries", async (importOriginal) => ({
   listHoursPeriod: state.listHoursPeriod,
   recordHours: state.recordHours,
   findWorkEntry: state.findWorkEntry,
+  findActiveMember: state.findActiveMember,
   saveOtherHours: state.saveOtherHours,
 }));
 
@@ -76,6 +78,7 @@ beforeEach(() => {
   state.findTask.mockImplementation(async (id: string) => id === "a"
     ? { id: "a", task: "Mow rows", assigneeIds: ["kit", "lou"], assigneeNames: ["Kit", "Lou"] } : undefined);
   state.findWorkEntry.mockResolvedValue(null);
+  state.findActiveMember.mockImplementation(async (id: string) => id === "sam" ? { memberId: "sam", memberName: "Sam" } : null);
   state.listTasks.mockResolvedValue([{ id: "a", group: "Orchard", location: " Apple block " }]);
   state.recordHours.mockImplementation(async (input: Record<string, unknown>) => ({ ...input, hours: Number(input.minutes) / 60, note: "", savedOn: TODAY, changed: true, changedByName: "Harnold" }));
   state.saveOtherHours.mockImplementation(async (input: Record<string, unknown>) => ({
@@ -169,6 +172,15 @@ describe("PUT /hours/:memberId/:taskId", () => {
     expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ memberId: "sam", memberName: "Sam" }));
   });
 
+  it("adds hours on a job for someone who was not on it, but not for a stranger", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    expect((await request("PUT", "/hours/sam/a", { date: TODAY, hours: 3 })).status).toBe(200);
+    expect(state.recordHours).toHaveBeenCalledWith(expect.objectContaining({ memberId: "sam", memberName: "Sam", taskId: "a", minutes: 180 }));
+    state.recordHours.mockClear();
+    expect((await request("PUT", "/hours/nobody/a", { date: TODAY, hours: 3 })).status).toBe(404);
+    expect(state.recordHours).not.toHaveBeenCalled();
+  });
+
   it("still corrects hours on a job that is deleted", async () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     state.findWorkEntry.mockResolvedValue({ memberId: "sam", memberName: "Sam", taskId: "zz", taskTitle: "Old job", category: "Orchards", date: TODAY, hours: 1, note: "", savedOn: TODAY, changed: false, changedByName: "" });
@@ -180,6 +192,35 @@ describe("PUT /hours/:memberId/:taskId", () => {
     state.requireMember.mockResolvedValue(HARNOLD);
     expect((await request("PUT", "/hours/lou/a", { date: "2999-01-01", hours: 2 })).status).toBe(400);
     expect((await request("PUT", "/hours/lou/zz", { date: TODAY, hours: 2 })).status).toBe(404);
+  });
+});
+
+describe("PUT /hours/:memberId/other", () => {
+  const body = { date: daysAgo(40), hours: 2, category: "Orchards", activity: "Pruning", note: "Top rows" };
+
+  it("lets a manager add a person's hours that are not on a job, on any day", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    const response = await request("PUT", "/hours/sam/other", body);
+    expect(response.status).toBe(200);
+    expect(state.saveOtherHours).toHaveBeenCalledWith(expect.objectContaining({
+      memberId: "sam", memberName: "Sam", taskTitle: "Orchards: Pruning", minutes: 120, note: "Top rows", byId: "harnold", byName: "Harnold",
+    }));
+    expect(response.body).toMatchObject({ memberId: "sam", hours: 2, category: "Orchards" });
+  });
+
+  it("is for managers only, and only for people on the team", async () => {
+    expect((await request("PUT", "/hours/sam/other", body)).status).toBe(403);
+    state.requireMember.mockResolvedValue(HARNOLD);
+    expect((await request("PUT", "/hours/nobody/other", body)).status).toBe(404);
+    expect(state.saveOtherHours).not.toHaveBeenCalled();
+  });
+
+  it("names the person when they already have those hours, and keeps an approved month shut", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.saveOtherHours.mockResolvedValueOnce({ error: "taken" });
+    expect((await request("PUT", "/hours/sam/other", body)).body.error).toContain("Sam already has hours for Orchards: Pruning");
+    state.saveOtherHours.mockRejectedValueOnce(new MonthApprovedError("2026-11"));
+    expect((await request("PUT", "/hours/sam/other", body)).status).toBe(409);
   });
 });
 

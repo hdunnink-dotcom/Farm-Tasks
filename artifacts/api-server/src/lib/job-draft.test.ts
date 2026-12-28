@@ -37,7 +37,7 @@ describe("filling in a job", () => {
 
   it("sends names and places, but no other jobs, ids of people or hidden places", async () => {
     state.create.mockResolvedValue(reply(answer));
-    await draftJob("release gully 1", farm);
+    await draftJob("release gully 1", { ...farm, past: [{ title: "Reply to a customer", group: "Others", workType: "", hours: 1, date: "2026-12-01" }] });
     const sent = JSON.stringify(state.create.mock.calls[0]![0]);
     expect(sent).toContain("Gully 1");
     expect(sent).toContain("p1 = Kit");

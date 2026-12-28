@@ -33,6 +33,25 @@ it('tells about the job on its pin: when, who, where and what', () => {
   expect(pinRows(task('b', { done: true, month: 'March' }))).toEqual([['When', 'March'], ['Status', 'Done']]);
 });
 
+it('tells the rest of the job too, each only when the job has it', () => {
+  const full = task('a', {
+    month: '2027-02', doBy: '2027-02-12', urgency: 'High', estimatedHours: 4, weatherNeed: 'dry', notes: 'Bring the long ladder.\nMind the wasps.',
+    mix: [{ id: 'm', productId: 'p', name: 'Liquid seaweed', amount: 500, unit: 'ml' }],
+    subtasks: [{ id: 's1', title: 'Cut the posts', done: true }, { id: 's2', title: 'Hang the gate', done: false }],
+    workedHours: [{ memberId: 'kit', memberName: 'Kit', date: '2027-02-01', hours: 2 }, { memberId: 'kit', memberName: 'Kit', date: '2027-02-02', hours: 1.5 }, { memberId: 'lou', memberName: 'Lou', date: '2027-02-02', hours: 1 }],
+    crewNotes: [{ id: 'n', taskId: 'a', taskTitle: 'Task a', memberId: 'lou', memberName: 'Lou', text: 'One post is rotten', createdAt: '2027-02-02T03:00:00.000Z' }],
+    managerNotes: 'Only for the manager',
+  });
+  expect(pinRows(full)).toEqual([
+    ['When', 'February 2027'], ['Do by', 'Fri 12 Feb'], ['Urgency', 'High'], ['Hours', '4 h a person a day'], ['Weather', 'Needs dry weather'],
+    ['Mix', 'Per 100 L\nLiquid seaweed 500 ml'], ['Steps', '✓ Cut the posts\n○ Hang the gate'], ['Notes', 'Bring the long ladder.\nMind the wasps.'],
+    ['Crew notes', 'Lou: One post is rotten'], ['Worked', 'Kit 3.5 h, Lou 1 h'],
+  ]);
+  // Crew see who worked on somebody else's job, not for how long.
+  expect(pinRows(task('b', { workedHours: [{ memberId: 'kit', memberName: 'Kit', date: '2027-02-01', hours: 0 }] }))).toEqual([['Worked', 'Kit']]);
+  expect(pinRows(task('c', { skippedReason: 'Too wet' }))).toEqual([['Status', 'Skipped: Too wet']]);
+});
+
 it('gives every marker of a job the job\'s number', () => {
   const pins = taskPins([task('a', { latitude: -41.21, longitude: 172.9, markers: [{ id: 'm2', latitude: -41.22, longitude: 172.91 }] }), task('b', { latitude: -41.3, longitude: 172.8 })]);
   expect(pins.map(({ id, lat, number }) => [id, lat, number])).toEqual([['a', -41.21, 1], ['a', -41.22, 1], ['b', -41.3, 2]]);

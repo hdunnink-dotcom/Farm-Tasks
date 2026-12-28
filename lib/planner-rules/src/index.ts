@@ -11,6 +11,7 @@ export * from "./holidays";
 export * from "./leave";
 export * from "./map-layers";
 export * from "./job-draft";
+export * from "./past-hours";
 export * from "./tick-lists";
 export * from "./ph";
 export * from "./product-facts";

@@ -19,9 +19,11 @@ export function hoursText(hours: number): string {
 
 export type TeamRow = { memberId: string; memberName: string; perDay: Record<string, number>; lateDays: Set<string>; total: number };
 
-/** A row a person for the week, with day totals, the week total and the days with late or changed hours. */
-export function teamWeek(entries: HoursEntry[], days: string[]): TeamRow[] {
-  const rows = new Map<string, TeamRow>();
+export type TeamPerson = { id: string; name: string };
+
+/** A row a person, with day totals, the total and the days with late or changed hours. People given get a row without hours too. */
+export function teamWeek(entries: HoursEntry[], days: string[], people: TeamPerson[] = []): TeamRow[] {
+  const rows = new Map<string, TeamRow>(people.map(({ id, name }) => [id, { memberId: id, memberName: name, perDay: {}, lateDays: new Set<string>(), total: 0 }]));
   for (const entry of entries) {
     if (!days.includes(entry.date)) continue;
     const row = rows.get(entry.memberId) ?? { memberId: entry.memberId, memberName: entry.memberName, perDay: {}, lateDays: new Set<string>(), total: 0 };

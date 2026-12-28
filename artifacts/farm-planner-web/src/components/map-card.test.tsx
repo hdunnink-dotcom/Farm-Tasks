@@ -31,6 +31,13 @@ it('opens the job of a pin, and closes', () => {
   expect(screen.queryByRole('link')).toBeNull();
 });
 
+it('keeps the lines of the notes, and Open job in sight while they scroll', () => {
+  render(<MapCard cards={[{ ...pin, rows: [['Notes', 'First\nSecond']] }]} at={0} onPick={vi.fn()} onClose={vi.fn()} onOpen={vi.fn()} />);
+  const details = screen.getByTestId('map-card-details');
+  expect(details.querySelector('dd')?.className).toContain('whitespace-pre-line');
+  expect(details.contains(screen.getByRole('button', { name: 'Open job' }))).toBe(false);
+});
+
 it("carries the number of the job's marker", () => {
   const props = { at: 0, onPick: vi.fn(), onClose: vi.fn() };
   const { rerender } = render(<MapCard cards={[{ ...pin, number: 4 }]} {...props} />);

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
-import { db, farmWorkEntries, farmWorkEntryEvents } from "@workspace/db";
+import { db, farmMembers, farmWorkEntries, farmWorkEntryEvents } from "@workspace/db";
 import { aucklandDate } from "@workspace/planner-rules";
 import { assertMonthOpen } from "./month-lock";
 
@@ -221,6 +221,12 @@ export async function listHoursPeriod(from: string, to: string, memberId?: strin
     db.select().from(farmWorkEntryEvents).where(and(...eventWhere)).orderBy(desc(farmWorkEntryEvents.at)),
   ]);
   return { entries: rows.map(toEntry), history: events.map(toHoursEvent) };
+}
+
+/** Someone on the team now, to write hours down for. */
+export async function findActiveMember(memberId: string): Promise<{ memberId: string; memberName: string } | null> {
+  const [row] = await db.select().from(farmMembers).where(and(eq(farmMembers.clerkId, memberId), eq(farmMembers.status, "active")));
+  return row ? { memberId: row.clerkId, memberName: row.displayName } : null;
 }
 
 /** One saved entry, to find whose name to keep when Harnold corrects it. */

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { currentCategory, MAIN_CATEGORIES } from "@workspace/planner-rules";
 import { db, farmMembers } from "@workspace/db";
 import { INTERNAL_AUTH_HEADER, internalMemberToken } from "./internal-auth";
+import { loadPastJobs } from "./past-hours";
 import { listPlaces } from "./places";
 
 /**
@@ -32,7 +33,7 @@ const taskFields = {
   recurrence: { type: "string", enum: RECURRENCE, description: "Repeat after completion. Needs exactly one date." },
   steps: { type: "array", items: { type: "string" }, description: "Checklist steps (replaces existing steps)" },
   doBy: { type: "string", description: "Last day the job may be done on, YYYY-MM-DD. Empty string removes it. Workers can move the job to any day up to this." },
-  estimatedHours: { type: ["number", "null"], description: "Hours per person per day, 0.25 to 24. Null removes it." },
+  estimatedHours: { type: ["number", "null"], description: "Hours per person per day, 0.25 to 24. Take it from farm_past_hours when a job like it was done before. Null removes it." },
   fixedDate: { type: "boolean", description: "True for spray windows, bookings and visits. Workers cannot move these." },
   weatherNeed: { type: "string", enum: ["", "dry", "calm", "evening"], description: "Weather the job needs. Empty means any." },
 };
@@ -68,6 +69,11 @@ export const plannerTools = [
     name: "farm_get_task",
     description: "Get one task with full notes, steps, places and the notes the crew left on it.",
     inputSchema: { type: "object", properties: { taskId: { type: "string" } }, required: ["taskId"] },
+  },
+  {
+    name: "farm_past_hours",
+    description: "How long earlier jobs really took: finished jobs like the one you describe, with the hours of everyone added up. Always look here before you plan a job or set its hours or number of days, and share the total between the people on it. Say it is a guess when nothing is found.",
+    inputSchema: { type: "object", properties: { search: { type: "string", description: "The kind of work and the place, e.g. hand release gully 1" } }, required: ["search"] },
   },
   {
     name: "farm_create_task",
@@ -132,6 +138,8 @@ export const plannerTools = [
     },
   },
 ];
+
+const SMALL_WORDS = new Set(["the", "and", "for", "with", "all", "around", "job", "jobs"]);
 
 export const plannerToolNames = new Set(plannerTools.map((tool) => tool.name));
 
@@ -362,6 +370,19 @@ export async function callPlannerTool(clerkId: string, name: string, rawArgs: un
     case "farm_get_task": {
       const task = typeof args.taskId === "string" ? await findTask(clerkId, args.taskId) : undefined;
       return task ? { text: JSON.stringify(summarise(task, true)) } : { isError: true, text: "Task not found." };
+    }
+    case "farm_past_hours": {
+      const wanted = [...new Set((typeof args.search === "string" ? args.search : "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3 && !SMALL_WORDS.has(word)))];
+      if (!wanted.length) return { isError: true, text: "Say what kind of work to look for." };
+      const [result, members] = await Promise.all([api(clerkId, "GET", "/tasks"), team()]);
+      if (result.status !== 200) return failure(result);
+      const isManager = members.find((member) => member.clerkId === clerkId)?.role === "master";
+      const found = (await loadPastJobs(result.data.tasks ?? [], isManager ? undefined : clerkId))
+        .map((job) => ({ job, hits: wanted.filter((word) => `${job.title} ${job.workType}`.toLowerCase().includes(word)).length }))
+        .filter(({ hits }) => hits > 0).sort((a, b) => b.hits - a.hits || b.job.date.localeCompare(a.job.date)).slice(0, 20);
+      return { text: JSON.stringify(found.length
+        ? { jobs: found.map(({ job }) => ({ task: job.title, workType: job.workType, totalHours: job.hours, lastDay: job.date })) }
+        : { jobs: [], note: "No hours are written down for work like this yet, so any estimate is a guess." }) };
     }
     case "farm_create_task": {
       if (typeof args.task !== "string" || !args.task.trim()) return { isError: true, text: "A task title is required." };

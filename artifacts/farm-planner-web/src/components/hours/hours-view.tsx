@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { HoursEntry, HoursEvent, SubmittedDay, WorkTypes } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { canEditHours, dayName, historyLine, hoursText, teamWeek, weekDays, weekStart } from '@/lib/hours-week';
+import { canEditHours, dayName, historyLine, hoursText, teamWeek, weekDays, weekStart, type TeamPerson, type TeamRow } from '@/lib/hours-week';
 import { hoursMarker, shortDay } from '@/lib/my-hours';
 import { STANDARD_WORK_TYPES } from '@/hooks/use-work-types';
 import { withCurrent } from '@/lib/work-draft';
@@ -21,6 +21,29 @@ export function SubmittedMark({ state }: { state: DayState | undefined }) {
   if (state === 'submitted') return <span role="img" aria-label="Submitted" title="Submitted" className="ml-1 text-xs text-[hsl(var(--primary))]">✓</span>;
   if (state === 'changed') return <span role="img" aria-label="Changed after submitting" title="Changed after submitting" className="ml-1 text-xs text-[hsl(5_61%_42%)]">✎</span>;
   return null;
+}
+
+export type PickDay = (memberId: string, date: string) => void;
+
+/** One person's hours on one day in the team table. A tap opens that day, to add or change hours. */
+export function DayCell({ row, day, today, state, onPickDay }: { row: TeamRow; day: string; today: string; state: DayState | undefined; onPickDay?: PickDay }) {
+  const hours = row.perDay[day];
+  return (
+    <>
+      {onPickDay && day <= today ? (
+        <button
+          type="button"
+          aria-label={`${row.memberName}, ${dayName(day)}: ${hours ? `${hoursText(hours)} h` : 'no hours'}`}
+          onClick={() => onPickDay(row.memberId, day)}
+          className="min-h-11 min-w-8 rounded-lg hover:bg-[hsl(var(--muted))]"
+        >
+          {hours ? hoursText(hours) : <span aria-hidden="true" className="opacity-40">+</span>}
+        </button>
+      ) : hours ? hoursText(hours) : ''}
+      {row.lateDays.has(day) && <span aria-label="Added or changed later" title="Added or changed later" className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))] align-super" />}
+      <SubmittedMark state={state} />
+    </>
+  );
 }
 
 export function EntryRow({ entry, editable, onEdit, workTypes = STANDARD_WORK_TYPES }: { entry: HoursEntry; editable: boolean; onEdit: EditHours; workTypes?: WorkTypes }) {
@@ -126,7 +149,7 @@ export function PersonDays({ entries, days, editable, onEdit, workTypes, totalLa
 }
 
 /** The hours week, Monday first. Harnold sees the team; crew see their own. */
-export function HoursView({ isHarnold, meId, today, monday, entries, history, onWeek, onEdit, workTypes, submitted = [] }: {
+export function HoursView({ isHarnold, meId, today, monday, entries, history, onWeek, onEdit, workTypes, submitted = [], people, onPickDay }: {
   isHarnold: boolean;
   meId: string;
   today: string;
@@ -137,11 +160,14 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
   onEdit: EditHours;
   workTypes?: WorkTypes;
   submitted?: SubmittedDay[];
+  /** The team, so people without hours have a row too. */
+  people?: TeamPerson[];
+  onPickDay?: PickDay;
 }) {
   const states = submittedStates(entries, submitted);
   const [person, setPerson] = useState<string | null>(null);
   const days = weekDays(monday);
-  const rows = teamWeek(entries, days);
+  const rows = teamWeek(entries, days, people);
   const shown = isHarnold ? (person ? entries.filter((entry) => entry.memberId === person) : []) : entries.filter((entry) => entry.memberId === meId);
   const editable = (entry: HoursEntry) => canEditHours(entry, { meId, isHarnold, today });
   const lines = history.filter((event) => isHarnold || event.memberId === meId).sort((a, b) => b.at.localeCompare(a.at));
@@ -174,9 +200,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
                   </td>
                   {days.map((day) => (
                     <td key={day} data-testid={`hours-cell-${day}`} className="whitespace-nowrap px-1 py-1 text-center">
-                      {row.perDay[day] ? hoursText(row.perDay[day]) : ''}
-                      {row.lateDays.has(day) && <span aria-label="Added or changed later" title="Added or changed later" className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))] align-super" />}
-                      <SubmittedMark state={states.get(dayKey(row.memberId, day))} />
+                      <DayCell row={row} day={day} today={today} state={states.get(dayKey(row.memberId, day))} onPickDay={onPickDay} />
                     </td>
                   ))}
                   <td data-testid="hours-total" className="px-2 py-1 text-right font-semibold">{hoursText(row.total)}</td>
@@ -186,7 +210,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
           </table>
         </div>
       )}
-      {isHarnold && !person && rows.length > 0 && <p className={`text-xs ${muted}`}>Tap a name to see their days. A tick marks a submitted day, a dot hours added or changed later.</p>}
+      {isHarnold && !person && rows.length > 0 && <p className={`text-xs ${muted}`}>Tap a name to see their days{onPickDay ? ', or a day to add or change hours' : ''}. A tick marks a submitted day, a dot hours added or changed later.</p>}
 
       {(!isHarnold || person) && (
         <section>

@@ -2486,6 +2486,78 @@ export const useUpdatePaySettings = <TError = ErrorType<unknown>,
       return useMutation(getUpdatePaySettingsMutationOptions(options));
     }
 
+export const getSetMemberOtherHoursUrl = (memberId: string,) => {
+
+
+
+
+  return `/api/hours/${memberId}/other`
+}
+
+/**
+ * @summary A manager saves a person's hours that are not on a job
+ */
+export const setMemberOtherHours = async (memberId: string,
+    otherHoursInput: OtherHoursInput, options?: Parameters<typeof customFetch>[1]): Promise<HoursEntry> => {
+
+  return customFetch<HoursEntry>(getSetMemberOtherHoursUrl(memberId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(otherHoursInput)
+  }
+);}
+
+
+
+
+
+export const getSetMemberOtherHoursMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMemberOtherHours>>, TError,{memberId: string;data: BodyType<OtherHoursInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMemberOtherHours>>, TError,{memberId: string;data: BodyType<OtherHoursInput>}, TContext> => {
+
+const mutationKey = ['setMemberOtherHours'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMemberOtherHours>>, {memberId: string;data: BodyType<OtherHoursInput>}> = (props) => {
+          const {memberId,data} = props ?? {};
+
+          return  setMemberOtherHours(memberId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMemberOtherHoursMutationResult = NonNullable<Awaited<ReturnType<typeof setMemberOtherHours>>>
+    export type SetMemberOtherHoursMutationBody = BodyType<OtherHoursInput>
+    export type SetMemberOtherHoursMutationError = ErrorType<unknown>
+
+    /**
+ * @summary A manager saves a person's hours that are not on a job
+ */
+export const useSetMemberOtherHours = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMemberOtherHours>>, TError,{memberId: string;data: BodyType<OtherHoursInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setMemberOtherHours>>,
+        TError,
+        {memberId: string;data: BodyType<OtherHoursInput>},
+        TContext
+      > => {
+      return useMutation(getSetMemberOtherHoursMutationOptions(options));
+    }
+
 export const getSetMemberTaskHoursUrl = (memberId: string,
     taskId: string,) => {
 

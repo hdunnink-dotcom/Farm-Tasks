@@ -487,6 +487,24 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PaySettings" }
+  /hours/{memberId}/other:
+    put:
+      operationId: setMemberOtherHours
+      tags: [hours]
+      summary: A manager saves a person's hours that are not on a job
+      parameters:
+        - { in: path, name: memberId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OtherHoursInput" }
+      responses:
+        "200":
+          description: The saved hours (hours 0 when removed)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HoursEntry" }
   /hours/{memberId}/{taskId}:
     put:
       operationId: setMemberTaskHours

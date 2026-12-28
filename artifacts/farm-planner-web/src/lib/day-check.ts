@@ -20,6 +20,16 @@ export function isMyJob(task: FarmTask, memberId: string): boolean {
   return task.assigneeIds?.length ? task.assigneeIds.includes(memberId) : task.assigneeId === memberId;
 }
 
+/** Jobs with every word in the name that have none of the person's hours for that day, nearest to the day first. */
+export function findJobs(tasks: FarmTask[], text: string, date: string, entries: HoursEntry[]): FarmTask[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  if (text.trim().length < 2) return [];
+  const withHours = new Set(entries.map((entry) => entry.taskId));
+  const away = (task: FarmTask) => Math.min(...taskDays(task).map((day) => Math.abs(Date.parse(day) - Date.parse(date))), Infinity);
+  return tasks.filter((task) => !withHours.has(task.id) && words.every((word) => task.task.toLowerCase().includes(word)))
+    .map((task) => ({ task, away: away(task) })).sort((a, b) => (a.away === b.away ? 0 : a.away - b.away)).slice(0, 6).map(({ task }) => task);
+}
+
 /** My jobs planned on a day that have none of my hours for that day. */
 export function jobsWithoutHours(tasks: FarmTask[], memberId: string, date: string, entries: HoursEntry[]): FarmTask[] {
   const withHours = new Set(entries.filter((entry) => entry.memberId === memberId && entry.date === date).map((entry) => entry.taskId));

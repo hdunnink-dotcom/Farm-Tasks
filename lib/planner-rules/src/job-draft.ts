@@ -1,4 +1,5 @@
 import { publicHoliday } from "./holidays";
+import { hoursInWords, pastHours, type PastJob } from "./past-hours";
 import type { PlaceRecord } from "./places";
 import { DAY_HOURS, DEFAULT_WORK_DAYS, dayLoads, dayOfWeek, moveWarnings, taskDays, type PlanTask } from "./plan-days";
 import { currentCategory, suggestWork, workTypesFor, type WorkTypeLists } from "./work-types";
@@ -40,6 +41,8 @@ export type DraftFarm = {
   privateLeave?: boolean;
   /** Names on the spray and stock list. One the person didn't say is left out. */
   products?: string[];
+  /** Finished jobs with the hours written down for them. */
+  past?: PastJob[];
   /** Set for crew: the job is theirs, and Harnold checks it. */
   self?: string;
 };
@@ -152,6 +155,30 @@ function freeDays(draft: FilledJob, count: number, farm: DraftFarm): string[] {
   return found.length === count ? found : [];
 }
 
+const PAST_TIMES = 5;
+const span = (hours: number[]) => { const low = Math.min(...hours), high = Math.max(...hours); return low === high ? `${low} h` : `${low} to ${high} h`; };
+
+/** How long the job takes by the hours written down for earlier ones. A time the person gave always wins. */
+function fromPastHours(draft: FilledJob, daysNeeded: number, said: string, farm: DraftFarm): { hours: number | null; days: number; check: string } {
+  const kept = { hours: draft.estimatedHours, days: daysNeeded, check: "" };
+  if (hoursInWords(said)) return kept;
+  const { same, similar } = pastHours({ title: draft.task, group: draft.group, workType: draft.workType }, farm.past ?? []);
+  const used = (same.length ? same : similar).slice(0, PAST_TIMES);
+  if (!used.length) return kept;
+  const totals = used.map((job) => job.hours);
+  const people = Math.max(1, draft.assigneeIds.length);
+  const each = [...totals].sort((a, b) => a - b)[Math.floor(totals.length / 2)]! / people;
+  const days = Math.min(10, Math.ceil(each / DAY_HOURS));
+  const hours = Math.min(DAY_HOURS, Math.ceil(each / days * 4) / 4);
+  if (!same.length) {
+    const check = `No hours yet for this job. Similar jobs took ${span(totals)} in total.`;
+    return draft.estimatedHours === null ? { hours, days, check } : { ...kept, check };
+  }
+  const when = used.length > 1 ? `the last ${used.length} times` : `on ${dayName(used[0]!.date)}`;
+  const share = `${hours} h${people > 1 ? " a person" : ""}${days > 1 ? ` a day for ${days} days` : ""}`;
+  return { hours, days, check: `This job took ${span(totals)} in total ${when}, so ${share} is filled in.` };
+}
+
 /** What to look at before the job goes on a day that was asked for. */
 function dayChecks(draft: FilledJob, date: string, farm: DraftFarm): string[] {
   const names = Object.fromEntries(farm.people.map((person) => [person.id, person.name]));
@@ -204,18 +231,23 @@ export function finishJobDraft(raw: RawJobDraft, said: string, farm: DraftFarm, 
     steps: steps.slice(0, 20), notes, weatherNeed: raw.weatherNeed, doBy,
   };
 
+  const past = fromPastHours(draft, Math.min(10, Math.max(1, Math.round(raw.daysNeeded) || 1)), said, farm);
+  draft.estimatedHours = past.hours;
+  if (past.check) checks.push(past.check);
+
   const repeats = raw.recurrence !== "none";
   const real = [...new Set(raw.dates)].filter(isRealDay).sort();
   const asked = real.filter((date) => date >= farm.today).slice(0, repeats ? 1 : 14);
   if (real.length && !asked.length) checks.push("The day given is in the past, so a new one was picked.");
   if (asked.length) {
     draft.scheduledDates = asked;
+    if (past.check && !repeats && past.days > asked.length) checks.push(`It needs about ${past.days} days.`);
     for (const date of asked) {
       const found = dayChecks(draft, date, farm);
       if (found.length) checks.push(`${dayName(date)}: ${found.join(", ")}.`);
     }
   } else if (options.findDay !== false) {
-    const count = repeats ? 1 : Math.min(10, Math.max(1, Math.round(raw.daysNeeded) || 1));
+    const count = repeats ? 1 : past.days;
     draft.scheduledDates = freeDays(draft, count, farm);
     checks.push(draft.scheduledDates.length
       ? `Day picked for you: ${draft.scheduledDates.map(dayName).join(", ")}.`

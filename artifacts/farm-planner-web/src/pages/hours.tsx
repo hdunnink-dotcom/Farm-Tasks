@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getListFarmTasksQueryKey, getListHoursQueryKey, listFarmTasks, listHours, setMemberTaskHours, setMyOtherHours, setMyTaskHours, submitMyDay,
+  getListFarmTasksQueryKey, getListHoursQueryKey, listFarmTasks, listHours, setMemberOtherHours, setMemberTaskHours, setMyOtherHours, setMyTaskHours, submitMyDay,
   type FarmTask, type HoursEntry,
 } from '@workspace/api-client-react';
 import { aucklandDate } from '@workspace/planner-rules';
@@ -19,6 +19,7 @@ import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { useWorkers } from '@/hooks/use-workers';
 import { useWorkTypes } from '@/hooks/use-work-types';
 import { monthStart, periodRange, shiftPeriod, type HoursMode } from '@/lib/hours-summary';
 import { jobsWithoutHours } from '@/lib/day-check';
@@ -28,7 +29,8 @@ import { HOURS_DAYS_BACK, shiftDay } from '@/lib/my-hours';
 const isOther = (entry: HoursEntry) => entry.taskId.startsWith('other-');
 
 /**
- * The hours page. Crew see their own week. Harnold sees the team; on a PC he also
+ * The hours page. Crew see their own week. Harnold sees the team and can add and
+ * change anyone's hours in the day card; on a PC he also
  * gets the month, the work by job and the timesheets to print.
  */
 export default function HoursPage() {
@@ -42,11 +44,19 @@ export default function HoursPage() {
   /** 'all' or a member id while the timesheets are printing. */
   const [printing, setPrinting] = useState<string | null>(null);
   const [myDate, setMyDate] = useState(today);
+  /** Whose day the card shows; blank for my own. */
+  const [whose, setWhose] = useState('');
+  const card = useRef<HTMLDivElement>(null);
+  const workers = useWorkers(isHarnold).data;
+  const team = (workers ?? []).filter((worker) => worker.status === 'active')
+    .map((worker) => ({ id: worker.clerkId, name: worker.displayName })).sort((a, b) => a.name.localeCompare(b.name));
+  const other = isHarnold ? team.find((person) => person.id === whose && person.id !== me?.clerkId) : undefined;
+  const dayOwner = other?.id ?? me?.clerkId;
   const { from, to } = periodRange(mode, start);
   const params = { from, to };
   const period = useQuery({ queryKey: getListHoursQueryKey(params), queryFn: () => listHours(params), enabled: Boolean(me) });
   const workTypes = useWorkTypes(Boolean(me));
-  const dayParams = { from: myDate, to: myDate, memberId: me?.clerkId };
+  const dayParams = { from: myDate, to: myDate, memberId: dayOwner };
   const myDay = useQuery({ queryKey: getListHoursQueryKey(dayParams), queryFn: () => listHours(dayParams), enabled: Boolean(me) });
   const taskParams = { includeDone: true };
   const jobs = useQuery({ queryKey: getListFarmTasksQueryKey(taskParams), queryFn: () => listFarmTasks(taskParams), enabled: Boolean(me) });
@@ -104,7 +114,7 @@ export default function HoursPage() {
 
   const addOther = async (input: OtherHoursInput) => {
     try {
-      await setMyOtherHours(input);
+      await (other ? setMemberOtherHours(other.id, input) : setMyOtherHours(input));
     } catch (cause) {
       throw new Error(serverMessage(cause, 'Could not save the hours.'));
     }
@@ -114,7 +124,7 @@ export default function HoursPage() {
 
   const addJobHours = async (task: FarmTask, hours: number) => {
     try {
-      await setMyTaskHours(task.id, { date: myDate, hours });
+      await (other ? setMemberTaskHours(other.id, task.id, { date: myDate, hours }) : setMyTaskHours(task.id, { date: myDate, hours }));
     } catch (cause) {
       throw new Error(serverMessage(cause, 'Could not save the hours.'));
     }
@@ -133,17 +143,25 @@ export default function HoursPage() {
     await queryClient.invalidateQueries({ queryKey: ['/api/hours'] });
   };
 
-  const mine = (myDay.data?.entries ?? []).filter((entry) => entry.memberId === me?.clerkId);
+  const mine = (myDay.data?.entries ?? []).filter((entry) => entry.memberId === dayOwner);
+  const pickDay = (memberId: string, date: string) => {
+    setWhose(memberId === me?.clerkId ? '' : memberId);
+    setMyDate(date);
+    card.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
   const checkDay = me && (myDay.isError ? (
-    <p role="alert" className="rounded-lg bg-[hsl(42_74%_88%)] p-3 text-sm">{serverMessage(myDay.error, 'Could not load your day.')}</p>
+    <p role="alert" className="rounded-lg bg-[hsl(42_74%_88%)] p-3 text-sm">{serverMessage(myDay.error, 'Could not load the day.')}</p>
   ) : (
     <MyDay
+      key={dayOwner}
+      person={other?.name}
       date={myDate}
       today={today}
       earliest={isHarnold ? '' : shiftDay(today, -HOURS_DAYS_BACK)}
       entries={mine}
-      jobs={jobsWithoutHours(jobs.data?.tasks ?? [], me.clerkId, myDate, mine)}
-      submittedHours={myDay.data?.days?.find((day) => day.memberId === me.clerkId)?.hours ?? null}
+      jobs={jobsWithoutHours(jobs.data?.tasks ?? [], dayOwner ?? me.clerkId, myDate, mine)}
+      allJobs={other && (jobs.data?.tasks ?? [])}
+      submittedHours={myDay.data?.days?.find((day) => day.memberId === dayOwner)?.hours ?? null}
       workTypes={workTypes}
       loading={!myDay.data}
       onDate={setMyDate}
@@ -162,7 +180,19 @@ export default function HoursPage() {
         )}
         <div className="print:hidden">
         <PageHeader eyebrow="Timesheet" title="Hours" />
-        {checkDay && <div className="mb-6 max-w-3xl">{checkDay}</div>}
+        {checkDay && (
+          <div ref={card} className="mb-6 max-w-3xl scroll-mt-20 space-y-2">
+            {isHarnold && team.length > 1 && (
+              <label className="flex items-center gap-2 text-sm">Whose hours
+                <select value={other?.id ?? ''} onChange={(event) => setWhose(event.target.value)} className="min-h-11 min-w-40 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2 text-base">
+                  <option value="">My own</option>
+                  {team.filter((person) => person.id !== me?.clerkId).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                </select>
+              </label>
+            )}
+            {checkDay}
+          </div>
+        )}
         {!me ? null : period.isError ? (
           <p role="alert" className="rounded-lg bg-[hsl(42_74%_88%)] p-3 text-sm">{serverMessage(period.error, 'Could not load the hours.')}</p>
         ) : wide ? (
@@ -179,6 +209,8 @@ export default function HoursPage() {
               onEdit={edit}
               workTypes={workTypes}
               submitted={period.data?.days}
+              team={team}
+              onPickDay={pickDay}
               onPrint={(memberId) => setPrinting(memberId ?? 'all')}
               loading={!period.data}
               monthPanel={me.isHarnold ? <MonthPanel key={start} month={start.slice(0, 7)} /> : null}
@@ -197,6 +229,8 @@ export default function HoursPage() {
               onEdit={edit}
               workTypes={workTypes}
               submitted={period.data?.days}
+              people={isHarnold ? team : undefined}
+              onPickDay={isHarnold ? pickDay : undefined}
             />
           </div>
         )}

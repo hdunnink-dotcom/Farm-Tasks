@@ -6,6 +6,7 @@ import { aucklandDate, finishJobDraft, RAIN_DAY_MM, workTypesFor, type DraftFarm
 import { getFarmSettings } from "./farm-settings";
 import { listSheetTasks } from "./farm-sheet";
 import { logger } from "./logger";
+import { loadPastJobs } from "./past-hours";
 import { listPlaces } from "./places";
 import { getProducts } from "./spray-store";
 import { taskAssignedTo } from "./task-access";
@@ -120,6 +121,8 @@ export async function draftFarm(self?: string, privateLeave = false, now = new D
     // The job can still be filled in without the forecast.
     getCrewPlanWeather({}).catch(() => null),
   ]);
+  // The job can still be filled in without earlier hours.
+  const past = await loadPastJobs(tasks, self).catch(() => []);
   const away: Record<string, string[]> = {};
   for (const day of leave) (away[day.memberId] ??= []).push(day.date);
   return {
@@ -129,6 +132,6 @@ export async function draftFarm(self?: string, privateLeave = false, now = new D
     tasks: tasks.filter((task) => !task.done && !task.skippedReason && (!self || taskAssignedTo(task, self)))
       .map((task) => ({ ...task, scheduledDates: task.scheduledDates ?? [], assigneeIds: task.assigneeIds?.length ? task.assigneeIds : task.assigneeId ? [task.assigneeId] : [] })),
     rainyDays: (forecast?.days ?? []).filter((day) => day.totalRainMm >= RAIN_DAY_MM).map((day) => day.date),
-    leave: away, privateLeave, products: products.map((product) => product.name), ...(self ? { self } : {}),
+    leave: away, privateLeave, past, products: products.map((product) => product.name), ...(self ? { self } : {}),
   };
 }

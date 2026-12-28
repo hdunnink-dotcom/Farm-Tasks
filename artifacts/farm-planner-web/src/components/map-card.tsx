@@ -16,9 +16,9 @@ export function MapCard({ cards, at, onPick, onClose, onOpen, workLinks }: {
 }) {
   const card = cards[at];
   if (!card) return null;
-  const action = 'inline-flex min-h-11 items-center text-sm font-semibold text-[hsl(var(--primary))] underline';
+  const action = 'inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-[hsl(var(--primary))] underline';
   return (
-    <section aria-label={card.number ? `Task ${card.number}: ${card.title}` : card.title} data-testid="map-card" className="absolute bottom-9 left-2 right-2 max-h-[60%] overflow-y-auto rounded-lg bg-[hsl(var(--card))] p-3 shadow-lg sm:left-auto sm:right-14 sm:w-80">
+    <section aria-label={card.number ? `Task ${card.number}: ${card.title}` : card.title} data-testid="map-card" className="absolute bottom-9 left-2 right-2 flex max-h-[60%] flex-col rounded-lg bg-[hsl(var(--card))] p-3 shadow-lg sm:left-auto sm:right-14 sm:max-h-[75%] sm:w-96">
       <div className="flex items-start justify-between gap-2">
         {card.number !== undefined && <span data-testid="map-card-number" className="grid size-7 shrink-0 place-items-center rounded-full bg-[#2f6b4f] text-[13px] font-bold text-white">{card.number}</span>}
         <div className="min-w-0 flex-1">
@@ -38,9 +38,9 @@ export function MapCard({ cards, at, onPick, onClose, onOpen, workLinks }: {
         </div>
       )}
       {card.rows.length > 0 && (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+        <dl data-testid="map-card-details" tabIndex={0} aria-label="Details" className="mt-2 grid min-h-0 overflow-y-auto overscroll-contain grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
           {card.rows.map(([label, value]) => (
-            <div key={label} className="contents"><dt className="text-[hsl(var(--muted-foreground))]">{label}</dt><dd className="min-w-0 break-words font-medium">{value}</dd></div>
+            <div key={label} className="contents"><dt className="text-[hsl(var(--muted-foreground))]">{label}</dt><dd className="min-w-0 whitespace-pre-line break-words font-medium">{value}</dd></div>
           ))}
         </dl>
       )}

@@ -1,7 +1,7 @@
 import type { FarmTask } from '@workspace/api-client-react';
 import { Ban, CalendarRange, ClipboardCheck, Clock, Copy, CheckCircle2, Pin, PinOff, RotateCcw, Trash2 } from 'lucide-react';
-import { dayLabel } from '@/lib/plan-layout';
 import { biogroLine } from '@/lib/biogro-line';
+import { WEATHER, hoursEach, longDay } from '@/lib/job-facts';
 import { hoursMarker } from '@/lib/my-hours';
 
 export interface PlaceName { id: string; name: string }
@@ -21,17 +21,6 @@ export interface JobCardActions {
   onAddHours?: (task: FarmTask) => void;
   /** Only passed when a done spray job still needs its BioGro record. */
   onRecordInput?: (task: FarmTask) => void;
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEATHER: Record<string, string> = { dry: 'Needs dry weather', calm: 'Needs calm weather', evening: 'Evening job' };
-
-function longDay(date: string): string {
-  return `${dayLabel(date)} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
-}
-
-function hours(value: number): string {
-  return `${Number.isInteger(value) ? value : Number(value.toFixed(2))} h a person a day`;
 }
 
 /** Badges for moves and Harnold's check. */
@@ -55,7 +44,7 @@ export function JobCardFacts({ task, places = [] }: { task: FarmTask; places?: P
   const placeNames = (task.placeIds ?? []).map((id) => places.find((place) => place.id === id)?.name).filter(Boolean);
   const facts: Array<[string, string, string]> = [];
   if (task.doBy) facts.push(['job-card-do-by', 'Do by', longDay(task.doBy)]);
-  if (task.estimatedHours) facts.push(['job-card-hours', 'Hours', hours(task.estimatedHours)]);
+  if (task.estimatedHours) facts.push(['job-card-hours', 'Hours', hoursEach(task.estimatedHours)]);
   if (task.weatherNeed && WEATHER[task.weatherNeed]) facts.push(['job-card-weather', 'Weather', WEATHER[task.weatherNeed]]);
   if (placeNames.length) facts.push(['job-card-places', 'Places', placeNames.join(', ')]);
   if (!facts.length) return null;

@@ -1588,6 +1588,49 @@ export const UpdatePaySettingsResponse = zod.object({
 
 
 /**
+ * @summary A manager saves a person's hours that are not on a job
+ */
+export const SetMemberOtherHoursParams = zod.object({
+  "memberId": zod.coerce.string()
+})
+
+export const setMemberOtherHoursBodyCategoryMax = 60;
+
+export const setMemberOtherHoursBodyActivityMax = 60;
+
+export const setMemberOtherHoursBodyNoteMax = 1000;
+
+export const setMemberOtherHoursBodyReplacesTaskIdMax = 120;
+
+
+
+export const SetMemberOtherHoursBody = zod.object({
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number().describe('0.25 to 16 in quarter steps. 0 removes the entry.'),
+  "category": zod.string().min(1).max(setMemberOtherHoursBodyCategoryMax).describe('The work type.'),
+  "activity": zod.string().max(setMemberOtherHoursBodyActivityMax).optional(),
+  "note": zod.string().max(setMemberOtherHoursBodyNoteMax).optional(),
+  "replacesTaskId": zod.string().max(setMemberOtherHoursBodyReplacesTaskIdMax).optional().describe('The entry being changed (an other- id). Saving with a new work type or activity moves it; 0 hours removes it.')
+})
+
+export const SetMemberOtherHoursResponse = zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "date": zod.string().describe('Auckland date the work was done.'),
+  "hours": zod.number(),
+  "note": zod.string(),
+  "savedOn": zod.string(),
+  "changed": zod.boolean(),
+  "changedByName": zod.string(),
+  "category": zod.string().describe('The job\'s main category, or the saved one for hours not on a job or a job that is gone. Blank when unknown.'),
+  "location": zod.string().describe('The job\'s block. Blank for hours not on a job or a job that is gone.'),
+  "activity": zod.string().describe('The type of work: what was given with the hours, else the job\'s. Blank when not known.')
+})
+
+
+/**
  * @summary Harnold corrects a person's hours on a job on one day
  */
 export const SetMemberTaskHoursParams = zod.object({
