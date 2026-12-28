@@ -5,6 +5,7 @@ import { db, farmLeaveDays, farmMembers } from "@workspace/db";
 import { aucklandDate, finishJobDraft, RAIN_DAY_MM, workTypesFor, type DraftFarm, type JobDraftResult, type RawJobDraft } from "@workspace/planner-rules";
 import { getFarmSettings } from "./farm-settings";
 import { listSheetTasks } from "./farm-sheet";
+import { claudeProblem } from "./claude-problem";
 import { logger } from "./logger";
 import { loadPastJobs } from "./past-hours";
 import { listPlaces } from "./places";
@@ -106,8 +107,7 @@ export async function draftJob(said: string, farm: DraftFarm, earlier?: EarlierQ
     logger.warn({ err }, "Claude could not fill in the job; using its words only");
     // The words may name a day this can't read, so it is left for the person to pick.
     const result = finishJobDraft(fromWords(said, farm), said, farm, { findDay: false });
-    const why = err instanceof Error && /credit balance is too low/i.test(err.message) ? "The bot's Claude account is out of credit" : "The bot could not be reached";
-    return { ...result, checks: [`${why}, so only the title, place and type of work are filled in. Pick a day.`, ...result.checks], filledBy: "words" };
+    return { ...result, checks: [`${claudeProblem(err)}, so only the title, place and type of work are filled in. Pick a day.`, ...result.checks], filledBy: "words" };
   }
 }
 

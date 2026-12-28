@@ -53,6 +53,7 @@ import {
   rotateRefreshToken,
   verifyOAuthAccessToken,
 } from "../lib/claude-connector-oauth";
+import { claudeProblemOr } from "../lib/claude-problem";
 import { publicOrigin } from "../lib/public-origin";
 
 const router: IRouter = Router();
@@ -120,7 +121,7 @@ router.post("/assistant/scan", async (req, res): Promise<void> => {
     res.json(ScanAssistantSourcesResponse.parse(await scanTaskSources(member.clerkId)));
   } catch (error) {
     req.log.error({ err: error }, "Claude task planner scan failed");
-    res.status(502).json({ error: "The assistant could not read its planning sources right now." });
+    res.status(502).json({ error: claudeProblemOr(error, "The assistant could not read its planning sources right now.") });
   }
 });
 
@@ -135,7 +136,7 @@ router.post("/assistant/events", async (req, res): Promise<void> => {
     res.json(PrepareFarmEventResponse.parse(await prepareEvent({ title, date, notes: notes.trim() })));
   } catch (error) {
     req.log.error({ err: error }, "Could not write a prep list");
-    res.status(502).json({ error: "Could not write the list just now. Try again." });
+    res.status(502).json({ error: claudeProblemOr(error, "Could not write the list just now. Try again.") });
   }
 });
 
@@ -238,7 +239,7 @@ router.post("/assistant/task-request", async (req, res): Promise<void> => {
     }));
   } catch (error) {
     req.log.error({ err: error }, "Claude task request failed");
-    res.status(502).json({ error: "Claude could not draft this task right now." });
+    res.status(502).json({ error: claudeProblemOr(error, "Claude could not draft this task right now. Try again later, or add the job yourself.") });
   }
 });
 

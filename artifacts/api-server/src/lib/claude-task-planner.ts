@@ -622,6 +622,8 @@ export async function scanTaskSources(actorId = "scheduler") {
         .where(inArray(assistantSourceItems.fingerprint, fingerprints))).map((row) => row.fingerprint)
       : []);
     const fresh = sources.filter((source) => !seen.has(fingerprintOf(source)));
+    const suggestions = fresh.length ? await createSuggestions(fresh, settings.playbook || DEFAULT_PLAYBOOK) : [];
+    // Only now are they seen: what Claude could not answer is sent again with the next scan.
     for (const source of sources) {
       await db.insert(assistantSourceItems).values({
         sourceType: source.sourceType, sourceId: source.sourceId, recurringId: source.recurringId ?? "",
@@ -633,7 +635,6 @@ export async function scanTaskSources(actorId = "scheduler") {
         set: { recurringId: source.recurringId ?? "", title: source.title, content: source.content, sourceUrl: source.sourceUrl, startsAt: source.startsAt ?? null, observedAt: new Date(), fingerprint: hash(`${source.sourceType}|${source.sourceId}|${source.title}|${source.content}`) },
       });
     }
-    const suggestions = fresh.length ? await createSuggestions(fresh, settings.playbook || DEFAULT_PLAYBOOK) : [];
     let created = 0; let autoApproved = 0; let pending = 0;
     for (const source of sources) {
       const sourceSuggestions = suggestions.filter((suggestion) => suggestion.sourceId === source.sourceId);

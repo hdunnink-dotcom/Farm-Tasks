@@ -38,6 +38,16 @@ it('reads the shapes of every layer', async () => {
   expect(await readAtlasLayers({ Orchards: LINK })).toEqual({ Orchards: shapes });
 });
 
+it('unpacks the details Atlas puts one level deeper in some layers', async () => {
+  const geometry = { type: 'Point', coordinates: [1, 2] };
+  const deep = { type: 'Feature', geometry, properties: { id: 7, __centroid_x: 1, __centroid_y: 2, properties: { name: 'Block A', Trees: 12 } } };
+  const flat = { type: 'Feature', geometry, properties: { id: 8, name: 'Block B' } };
+  vi.stubGlobal('fetch', answers({ [LINK]: { features: [deep, flat, { type: 'Feature', geometry, properties: null }] } }));
+  const { Orchards } = await readAtlasLayers({ Orchards: LINK });
+  expect(Orchards!.map(({ properties }) => properties)).toEqual([{ name: 'Block A', Trees: 12 }, { id: 8, name: 'Block B' }, null]);
+  expect(Orchards![0]!.geometry).toEqual(geometry);
+});
+
 it('stops when a layer does not come, so nothing disappears from the map', async () => {
   vi.stubGlobal('fetch', answers({ [LINK]: { features: [] }, [`${LINK}2`]: 'something else' }));
   await expect(readAtlasLayers({ Orchards: LINK, Gates: `${LINK}1` })).rejects.toThrow('Could not read Gates from Atlas. Press the button in Atlas again.');

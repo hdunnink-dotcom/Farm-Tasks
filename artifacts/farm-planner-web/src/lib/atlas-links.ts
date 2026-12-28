@@ -1,5 +1,7 @@
 import type { AtlasSources } from '@workspace/planner-rules/atlas';
 
+type AtlasShape = AtlasSources[string][number];
+
 /** The button in Atlas opens the app with this in the address: a short lived link to the shapes of each layer, packed small. */
 const HASH = '#atlas=';
 const KEY = 'atlas-links';
@@ -54,11 +56,17 @@ export async function atlasLinks(): Promise<Record<string, string> | null> {
   }
 }
 
+/** Atlas writes the details of some layers one level deeper, next to its own numbers. */
+function plainShape(shape: AtlasShape): AtlasShape {
+  const deeper = shape.properties?.properties;
+  return deeper && typeof deeper === 'object' ? { ...shape, properties: deeper as Record<string, unknown> } : shape;
+}
+
 /** All layers or none: one that is missing would otherwise take its shapes off the map. */
 export async function readAtlasLayers(links: Record<string, string>): Promise<AtlasSources> {
   return Object.fromEntries(await Promise.all(Object.entries(links).map(async ([name, address]) => {
     const file = await fetch(address).then((answer) => (answer.ok ? answer.json() : null)).catch(() => null) as { features?: unknown } | null;
     if (!Array.isArray(file?.features)) throw new Error(`Could not read ${name} from Atlas. Press the button in Atlas again.`);
-    return [name, file.features] as const;
+    return [name, (file.features as AtlasShape[]).map(plainShape)] as const;
   }))) as AtlasSources;
 }
