@@ -1,3 +1,4 @@
+import { HolidayName } from '@/components/plan/holiday-name';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { MoreHorizontal, Plus, Settings2, Users, ArrowLeft, ArrowRight, RotateCcw, ChevronLeft, ChevronRight, ClipboardList, Trash2, CheckCircle2 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
@@ -792,6 +793,7 @@ export default function CrewPlanPage() {
                       <div className={`flex flex-col ${isToday ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--foreground))]'}`}>
                          <span className="text-sm font-semibold">{dayName} {dayNumber}</span>
                         <span className="text-xs font-normal text-[hsl(var(--muted-foreground))]">{monthName}</span>
+                        <HolidayName date={date} className="mt-1" />
                         {isToday && <span className="mt-1 text-[9px] uppercase font-mono bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] px-1.5 py-0.5 rounded-sm w-max">Today</span>}
                       </div>
                     </th>

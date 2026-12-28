@@ -35,11 +35,13 @@ const task = (input: Partial<FarmTask>): FarmTask => ({
 function renderAgenda({
   tasks = [],
   canManageTeam = true,
+  dates = [localAucklandDateKey()],
   currentView = 'team',
   currentStatusFilter = 'all',
 }: {
   tasks?: FarmTask[];
   canManageTeam?: boolean;
+  dates?: string[];
   currentView?: 'team' | 'mine';
   currentStatusFilter?: 'open' | 'all';
 } = {}) {
@@ -61,7 +63,7 @@ function renderAgenda({
       ]}
       currentUserId="tom"
       canManageTeam={canManageTeam}
-      visibleDateKeys={[today]}
+      visibleDateKeys={dates}
       currentStartDate={today}
       syncState="synced"
       pendingCount={0}
@@ -276,5 +278,14 @@ describe('MobileCrewAgenda', () => {
     expect(screen.getByTestId('mobile-crew-next').className).toContain('min-h-11');
     expect(screen.getByTestId('mobile-crew-task-phone-targets-complete-action').className).toContain('min-h-11');
     expect(screen.getByTestId('mobile-crew-task-phone-targets-edit').className).toContain('min-h-11');
+  });
+
+  it('names a public holiday beside its day', () => {
+    renderAgenda({ dates: ['2027-02-08', '2027-02-09'], tasks: [
+      task({ id: 'a', calendarStart: '2027-02-08', scheduledDates: ['2027-02-08'] }),
+      task({ id: 'b', calendarStart: '2027-02-09', scheduledDates: ['2027-02-09'] }),
+    ] });
+    expect(within(screen.getByTestId('mobile-crew-date-group-2027-02-08')).getByTestId('public-holiday').textContent).toBe('Waitangi Day');
+    expect(screen.getAllByTestId('public-holiday')).toHaveLength(1);
   });
 });

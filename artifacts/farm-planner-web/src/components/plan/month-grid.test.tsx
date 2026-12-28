@@ -35,4 +35,17 @@ describe('MonthGrid', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
     expect(onMonth).toHaveBeenCalledWith('2027-01');
   });
+
+  it('names the public holidays on their day, and lists them under the month', () => {
+    render(<MonthGrid month="2026-12" tasks={tasks} today="2026-12-16" onPickDay={vi.fn()} onMonth={vi.fn()} />);
+    expect(screen.getByTestId('month-day-2026-12-25').textContent).toContain('Christmas Day');
+    // Boxing Day is a Saturday, so it is kept on the Monday.
+    expect(screen.getByTestId('month-day-2026-12-28').textContent).toContain('Boxing Day');
+    expect(screen.getByTestId('month-holidays').textContent).toBe('Fri 25Christmas DayMon 28Boxing Day');
+  });
+
+  it('has no list in a month without public holidays', () => {
+    render(<MonthGrid month="2026-11" tasks={[]} today="2026-12-16" onPickDay={vi.fn()} onMonth={vi.fn()} />);
+    expect(screen.queryByTestId('month-holidays')).toBeNull();
+  });
 });

@@ -2,6 +2,7 @@ import type { FarmTask } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { sortDay, taskDays } from '@workspace/planner-rules';
 import { addDays, dayLabel } from '@/lib/plan-layout';
+import { HolidayName } from './holiday-name';
 import { PlanJobRow } from './plan-job-row';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -26,6 +27,7 @@ export function DayView({ date, tasks, pinnedTaskId, today, onOpen, onDate }: {
         <button type="button" aria-label="Next day" onClick={() => onDate(addDays(date, 1))} className="rounded-lg border border-[hsl(var(--border))] p-2"><ChevronRight size={16} /></button>
         <button type="button" onClick={() => onDate(today)} disabled={date === today} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-sm disabled:opacity-50">Today</button>
       </div>
+      <HolidayName date={date} className="mx-auto mb-3" />
       {rows.length ? (
         <ol className="space-y-1.5">
           {rows.map((task) => (

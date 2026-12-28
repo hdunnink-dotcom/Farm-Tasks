@@ -38,4 +38,11 @@ describe('DayView', () => {
     render(<DayView date="2026-12-19" tasks={tasks} onOpen={vi.fn()} onDate={vi.fn()} today="2026-12-16" />);
     expect(screen.getByText('Nothing on this day.')).toBeTruthy();
   });
+
+  it('says when it is a public holiday', () => {
+    const { rerender } = render(<DayView date="2027-02-08" tasks={tasks} onOpen={vi.fn()} onDate={vi.fn()} today="2026-12-16" />);
+    expect(screen.getByTestId('public-holiday').textContent).toBe('Waitangi Day');
+    rerender(<DayView date={THU} tasks={tasks} onOpen={vi.fn()} onDate={vi.fn()} today="2026-12-16" />);
+    expect(screen.queryByTestId('public-holiday')).toBeNull();
+  });
 });

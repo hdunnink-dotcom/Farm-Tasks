@@ -66,4 +66,10 @@ describe('WeekGrid', () => {
     render(<WeekGrid weekStart="2026-12-14" columns={planColumns(390, false)} tasks={[]} people={people} today="2026-12-16" onOpen={vi.fn()} />);
     expect(screen.getByTestId('plan-week-2026-12-14').getAttribute('data-layout')).toBe('stacked');
   });
+
+  it('names a public holiday on its day only', () => {
+    render(<WeekGrid weekStart="2027-02-08" columns={planColumns(1400, false)} tasks={[]} people={people} today="2026-12-16" onOpen={vi.fn()} />);
+    expect(within(screen.getByTestId('plan-day-2027-02-08')).getByTestId('public-holiday').textContent).toBe('Waitangi Day');
+    expect(screen.getAllByTestId('public-holiday')).toHaveLength(1);
+  });
 });

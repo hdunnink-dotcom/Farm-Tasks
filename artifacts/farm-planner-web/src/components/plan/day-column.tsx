@@ -4,6 +4,7 @@ import { dayLabel } from '@/lib/plan-layout';
 import { LoadLine } from './load-line';
 import { PlanJobRow } from './plan-job-row';
 import { DropGap } from './drop-gap';
+import { HolidayName } from './holiday-name';
 
 export function DayColumn({ date, size, jobs, loads, people, today, onOpen, liftedId, gap }: {
   date: string;
@@ -30,6 +31,7 @@ export function DayColumn({ date, size, jobs, loads, people, today, onOpen, lift
         <h3 className="font-serif text-base font-semibold">{dayLabel(date)}</h3>
         {date === today && <span className="font-mono text-[10px] uppercase tracking-wider text-[hsl(var(--accent))]">Today</span>}
       </header>
+      <HolidayName date={date} />
       <LoadLine loads={loads} people={people} />
       <div className="flex flex-col gap-1.5" data-day-list={date}>
         {jobs.map((task, index) => (

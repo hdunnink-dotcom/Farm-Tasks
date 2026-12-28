@@ -1,3 +1,4 @@
+import { HolidayName } from '@/components/plan/holiday-name';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Circle, CloudOff, LoaderCircle, Pencil, Plus, RefreshCw, RotateCcw, UsersRound } from 'lucide-react';
 import type { FarmTask, TaskInput } from '@workspace/api-client-react';
@@ -477,6 +478,7 @@ export function MobileCrewAgenda({
                     <Plus size={14} aria-hidden="true" /> Add
                   </button>}
                 </div>
+                <HolidayName date={dateKey} className="-mt-2 mb-3" />
                 <div className="space-y-3">
                   {dayTasks.map((task) => <AgendaTaskRow key={task.id} task={task} workers={workers} saving={savingTaskIds.has(task.id)} onComplete={handleComplete} onOpen={onOpenTask} />)}
                 </div>
