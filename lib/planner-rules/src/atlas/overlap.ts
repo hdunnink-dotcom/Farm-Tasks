@@ -12,9 +12,9 @@ export const polygons = (geometry: AtlasGeometry | null | undefined): Polygon[] 
 function inRing(ring: Ring, x: number, y: number): boolean {
   let within = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i]!;
-    const [bx, by] = ring[j]!;
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) within = !within;
+    const a = ring[i]!;
+    const b = ring[j]!;
+    if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) within = !within;
   }
   return within;
 }
@@ -30,8 +30,8 @@ function boxOf(ring: Ring): [number, number, number, number] {
   return box;
 }
 function near(ring: Ring, x: number, y: number): boolean {
-  const [west, south, east, north] = boxOf(ring);
-  return x >= west && x <= east && y >= south && y <= north;
+  const box = boxOf(ring);
+  return x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3];
 }
 
 const inPolygon = (rings: Polygon, x: number, y: number): boolean => near(rings[0], x, y) && inRing(rings[0], x, y) && !rings.some((hole, index) => index > 0 && near(hole, x, y) && inRing(hole, x, y));

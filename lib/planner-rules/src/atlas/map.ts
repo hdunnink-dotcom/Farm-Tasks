@@ -5,6 +5,8 @@
 import { detailMaker, plantType } from "./details";
 import { isLeftOut, plantingYear, type AtlasGeometry, type AtlasSources } from "./shapes";
 
+export type { AtlasSources } from "./shapes";
+
 type Properties = Record<string, unknown>;
 type Kept = { name?: string; year?: number; ha?: number; status?: string; kind?: string };
 type Source = [layer: string, keep: (properties: Properties) => Kept | null];

@@ -72,6 +72,7 @@ const WeekPage = lazyPage(() => import('@/pages/week'));
 const PlanPage = lazyPage(() => import('@/pages/plan'));
 const NeedsYouPage = lazyPage(() => import('@/pages/needs-you'));
 const SettingsPage = lazyPage(() => import('@/pages/settings'));
+const MapUpdatePage = lazyPage(() => import('@/pages/map-update'));
 const AssistantPage = lazyPage(() => import('@/pages/assistant'));
 const CrewPlanPage = lazyPage(() => import('@/pages/crew-plan'));
 const HoursPage = lazyPage(() => import('@/pages/hours'));
@@ -106,6 +107,7 @@ function Router() {
             <Route path="/stock">{() => <ProtectedPage component={StockPage} />}</Route>
             <Route path="/sprays">{() => <ProtectedPage component={SpraysPage} />}</Route>
             <Route path="/map">{() => <ProtectedPage component={MapPage} />}</Route>
+            <Route path="/map/update">{() => <ProtectedPage component={MapUpdatePage} />}</Route>
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
           <Route component={NotFound} />
