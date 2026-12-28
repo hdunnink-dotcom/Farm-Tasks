@@ -93,6 +93,11 @@ import type {
   SavedMixSaved,
   SendMonthInput,
   SendMonthResult,
+  ShoppingChange,
+  ShoppingInput,
+  ShoppingItem,
+  ShoppingList,
+  ShoppingMark,
   SkippedTaskList,
   SprayImportResult,
   SprayPlan,
@@ -4308,6 +4313,298 @@ export const useCloseStockFlag = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCloseStockFlagMutationOptions(options));
+    }
+
+export const getListShoppingUrl = () => {
+
+
+
+
+  return `/api/shopping`
+}
+
+/**
+ * @summary The shopping list, with what was bought today
+ */
+export const listShopping = async ( options?: Parameters<typeof customFetch>[1]): Promise<ShoppingList> => {
+
+  return customFetch<ShoppingList>(getListShoppingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListShoppingQueryKey = () => {
+    return [
+    `/api/shopping`
+    ] as const;
+    }
+
+
+export const getListShoppingQueryOptions = <TData = Awaited<ReturnType<typeof listShopping>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShopping>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListShoppingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listShopping>>> = ({ signal }) => listShopping({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listShopping>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListShoppingQueryResult = NonNullable<Awaited<ReturnType<typeof listShopping>>>
+export type ListShoppingQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The shopping list, with what was bought today
+ */
+
+export function useListShopping<TData = Awaited<ReturnType<typeof listShopping>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listShopping>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListShoppingQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddShoppingUrl = () => {
+
+
+
+
+  return `/api/shopping`
+}
+
+/**
+ * @summary Anyone puts something on the shopping list. Sending the same id again adds nothing.
+ */
+export const addShopping = async (shoppingInput: ShoppingInput, options?: Parameters<typeof customFetch>[1]): Promise<ShoppingItem> => {
+
+  return customFetch<ShoppingItem>(getAddShoppingUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(shoppingInput)
+  }
+);}
+
+
+
+
+
+export const getAddShoppingMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addShopping>>, TError,{data: BodyType<ShoppingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addShopping>>, TError,{data: BodyType<ShoppingInput>}, TContext> => {
+
+const mutationKey = ['addShopping'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addShopping>>, {data: BodyType<ShoppingInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addShopping(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddShoppingMutationResult = NonNullable<Awaited<ReturnType<typeof addShopping>>>
+    export type AddShoppingMutationBody = BodyType<ShoppingInput>
+    export type AddShoppingMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Anyone puts something on the shopping list. Sending the same id again adds nothing.
+ */
+export const useAddShopping = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addShopping>>, TError,{data: BodyType<ShoppingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addShopping>>,
+        TError,
+        {data: BodyType<ShoppingInput>},
+        TContext
+      > => {
+      return useMutation(getAddShoppingMutationOptions(options));
+    }
+
+export const getChangeShoppingUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/shopping/${itemId}`
+}
+
+/**
+ * @summary Change something on the list. Shoppers, and whoever added it.
+ */
+export const changeShopping = async (itemId: string,
+    shoppingChange: ShoppingChange, options?: Parameters<typeof customFetch>[1]): Promise<ShoppingItem> => {
+
+  return customFetch<ShoppingItem>(getChangeShoppingUrl(itemId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(shoppingChange)
+  }
+);}
+
+
+
+
+
+export const getChangeShoppingMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeShopping>>, TError,{itemId: string;data: BodyType<ShoppingChange>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeShopping>>, TError,{itemId: string;data: BodyType<ShoppingChange>}, TContext> => {
+
+const mutationKey = ['changeShopping'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeShopping>>, {itemId: string;data: BodyType<ShoppingChange>}> = (props) => {
+          const {itemId,data} = props ?? {};
+
+          return  changeShopping(itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeShoppingMutationResult = NonNullable<Awaited<ReturnType<typeof changeShopping>>>
+    export type ChangeShoppingMutationBody = BodyType<ShoppingChange>
+    export type ChangeShoppingMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Change something on the list. Shoppers, and whoever added it.
+ */
+export const useChangeShopping = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeShopping>>, TError,{itemId: string;data: BodyType<ShoppingChange>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof changeShopping>>,
+        TError,
+        {itemId: string;data: BodyType<ShoppingChange>},
+        TContext
+      > => {
+      return useMutation(getChangeShoppingMutationOptions(options));
+    }
+
+export const getMarkShoppingUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/shopping/${itemId}/mark`
+}
+
+/**
+ * @summary Shoppers tick it bought or ordered, or put it back. Whoever added it can take it off.
+ */
+export const markShopping = async (itemId: string,
+    shoppingMark: ShoppingMark, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getMarkShoppingUrl(itemId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(shoppingMark)
+  }
+);}
+
+
+
+
+
+export const getMarkShoppingMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markShopping>>, TError,{itemId: string;data: BodyType<ShoppingMark>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markShopping>>, TError,{itemId: string;data: BodyType<ShoppingMark>}, TContext> => {
+
+const mutationKey = ['markShopping'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markShopping>>, {itemId: string;data: BodyType<ShoppingMark>}> = (props) => {
+          const {itemId,data} = props ?? {};
+
+          return  markShopping(itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkShoppingMutationResult = NonNullable<Awaited<ReturnType<typeof markShopping>>>
+    export type MarkShoppingMutationBody = BodyType<ShoppingMark>
+    export type MarkShoppingMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Shoppers tick it bought or ordered, or put it back. Whoever added it can take it off.
+ */
+export const useMarkShopping = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markShopping>>, TError,{itemId: string;data: BodyType<ShoppingMark>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markShopping>>,
+        TError,
+        {itemId: string;data: BodyType<ShoppingMark>},
+        TContext
+      > => {
+      return useMutation(getMarkShoppingMutationOptions(options));
     }
 
 export const getSetSprayRulesUrl = () => {

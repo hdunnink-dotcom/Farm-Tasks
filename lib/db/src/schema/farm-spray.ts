@@ -45,7 +45,10 @@ export const farmStockMoves = pgTable("farm_stock_moves", {
   index("farm_stock_moves_record_idx").on(table.recordId),
 ]);
 
-/** "Running low" from the crew or a low count, on the To order list until it arrives or is closed. */
+/**
+ * The shopping list. "Running low", a low count, or anything typed in or needed for a job,
+ * until it is bought ("arrived") or taken off ("closed"). Without a product id it is not a stock product.
+ */
 export const farmStockFlags = pgTable("farm_stock_flags", {
   id: text("id").primaryKey(),
   productId: text("product_id").notNull(),
@@ -55,6 +58,13 @@ export const farmStockFlags = pgTable("farm_stock_flags", {
   raisedById: text("raised_by_id").notNull().default(""),
   raisedByName: text("raised_by_name").notNull().default(""),
   source: text("source").notNull().default("crew"),
+  /** As typed: "2 bags". */
+  amount: text("amount").notNull().default(""),
+  shop: text("shop").notNull().default(""),
+  /** YYYY-MM-DD, or empty for the day of the job. */
+  neededBy: text("needed_by").notNull().default(""),
+  taskId: text("task_id").notNull().default(""),
+  closedByName: text("closed_by_name").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   orderedAt: timestamp("ordered_at", { withTimezone: true }),
   closedAt: timestamp("closed_at", { withTimezone: true }),

@@ -155,6 +155,13 @@
       "when": 1798424192838,
       "tag": "0021_manager_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798425815266,
+      "tag": "0022_shopping_list",
+      "breakpoints": true
     }
   ]
 }

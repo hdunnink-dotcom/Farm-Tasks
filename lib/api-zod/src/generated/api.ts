@@ -2888,6 +2888,154 @@ export const CloseStockFlagResponse = zod.object({
 
 
 /**
+ * @summary The shopping list, with what was bought today
+ */
+export const ListShoppingResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "amount": zod.string().describe('As typed in.'),
+  "shop": zod.string(),
+  "neededBy": zod.string().describe('The day typed in'),
+  "by": zod.string().describe('The day it is needed by'),
+  "note": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'bought']),
+  "productId": zod.string().describe('The stock product'),
+  "unit": zod.enum(['L', 'kg', '']).describe('The unit the stock is counted in.'),
+  "checkPortal": zod.boolean().describe('Not approved on the farm\'s BioGro list'),
+  "taskId": zod.string(),
+  "taskName": zod.string().describe('Empty when the job is private or gone.'),
+  "addedByName": zod.string(),
+  "mine": zod.boolean().describe('I added it.'),
+  "orderedAt": zod.string().nullable(),
+  "boughtAt": zod.string().nullable(),
+  "boughtByName": zod.string()
+})),
+  "shops": zod.array(zod.string()).describe('Shops used before'),
+  "canShop": zod.boolean().describe('I may tick things off.')
+})
+
+
+/**
+ * @summary Anyone puts something on the shopping list. Sending the same id again adds nothing.
+ */
+export const addShoppingBodyIdMax = 100;
+
+export const addShoppingBodyNameMax = 120;
+
+export const addShoppingBodyAmountMax = 60;
+
+export const addShoppingBodyShopMax = 60;
+
+export const addShoppingBodyNeededByRegExp = new RegExp('^(\\d{4}-\\d{2}-\\d{2})?$');
+export const addShoppingBodyNoteMax = 300;
+
+export const addShoppingBodyTaskIdMax = 300;
+
+
+
+export const AddShoppingBody = zod.object({
+  "id": zod.string().min(1).max(addShoppingBodyIdMax),
+  "name": zod.string().min(1).max(addShoppingBodyNameMax),
+  "amount": zod.string().max(addShoppingBodyAmountMax).optional(),
+  "shop": zod.string().max(addShoppingBodyShopMax).optional(),
+  "neededBy": zod.string().regex(addShoppingBodyNeededByRegExp).optional(),
+  "note": zod.string().max(addShoppingBodyNoteMax).optional(),
+  "taskId": zod.string().max(addShoppingBodyTaskIdMax).optional()
+})
+
+export const AddShoppingResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "amount": zod.string().describe('As typed in.'),
+  "shop": zod.string(),
+  "neededBy": zod.string().describe('The day typed in'),
+  "by": zod.string().describe('The day it is needed by'),
+  "note": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'bought']),
+  "productId": zod.string().describe('The stock product'),
+  "unit": zod.enum(['L', 'kg', '']).describe('The unit the stock is counted in.'),
+  "checkPortal": zod.boolean().describe('Not approved on the farm\'s BioGro list'),
+  "taskId": zod.string(),
+  "taskName": zod.string().describe('Empty when the job is private or gone.'),
+  "addedByName": zod.string(),
+  "mine": zod.boolean().describe('I added it.'),
+  "orderedAt": zod.string().nullable(),
+  "boughtAt": zod.string().nullable(),
+  "boughtByName": zod.string()
+})
+
+
+/**
+ * @summary Change something on the list. Shoppers, and whoever added it.
+ */
+export const ChangeShoppingParams = zod.object({
+  "itemId": zod.coerce.string()
+})
+
+export const changeShoppingBodyNameMax = 120;
+
+export const changeShoppingBodyAmountMax = 60;
+
+export const changeShoppingBodyShopMax = 60;
+
+export const changeShoppingBodyNeededByRegExp = new RegExp('^(\\d{4}-\\d{2}-\\d{2})?$');
+export const changeShoppingBodyNoteMax = 300;
+
+
+
+export const ChangeShoppingBody = zod.object({
+  "name": zod.string().min(1).max(changeShoppingBodyNameMax).optional(),
+  "amount": zod.string().max(changeShoppingBodyAmountMax).optional(),
+  "shop": zod.string().max(changeShoppingBodyShopMax).optional(),
+  "neededBy": zod.string().regex(changeShoppingBodyNeededByRegExp).optional(),
+  "note": zod.string().max(changeShoppingBodyNoteMax).optional()
+})
+
+export const ChangeShoppingResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "amount": zod.string().describe('As typed in.'),
+  "shop": zod.string(),
+  "neededBy": zod.string().describe('The day typed in'),
+  "by": zod.string().describe('The day it is needed by'),
+  "note": zod.string(),
+  "status": zod.enum(['needed', 'ordered', 'bought']),
+  "productId": zod.string().describe('The stock product'),
+  "unit": zod.enum(['L', 'kg', '']).describe('The unit the stock is counted in.'),
+  "checkPortal": zod.boolean().describe('Not approved on the farm\'s BioGro list'),
+  "taskId": zod.string(),
+  "taskName": zod.string().describe('Empty when the job is private or gone.'),
+  "addedByName": zod.string(),
+  "mine": zod.boolean().describe('I added it.'),
+  "orderedAt": zod.string().nullable(),
+  "boughtAt": zod.string().nullable(),
+  "boughtByName": zod.string()
+})
+
+
+/**
+ * @summary Shoppers tick it bought or ordered, or put it back. Whoever added it can take it off.
+ */
+export const MarkShoppingParams = zod.object({
+  "itemId": zod.coerce.string()
+})
+
+export const markShoppingBodyStockAmountMin = 0;
+export const markShoppingBodyStockAmountMax = 1000000;
+
+
+
+export const MarkShoppingBody = zod.object({
+  "status": zod.enum(['needed', 'ordered', 'bought', 'removed']),
+  "stockAmount": zod.number().min(markShoppingBodyStockAmountMin).max(markShoppingBodyStockAmountMax).nullish().describe('What goes on the stock count'),
+  "at": zod.string().optional().describe('When it was ticked')
+})
+
+export const MarkShoppingResponse = zod.void()
+
+
+/**
  * @summary Harnold saves the mixing rules
  */
 export const setSprayRulesBodyRulesItemTagsAItemMax = 40;

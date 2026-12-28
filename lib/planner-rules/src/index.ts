@@ -14,3 +14,4 @@ export * from "./job-draft";
 export * from "./tick-lists";
 export * from "./ph";
 export * from "./product-facts";
+export * from "./shopping";

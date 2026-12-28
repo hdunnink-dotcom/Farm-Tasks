@@ -791,6 +791,125 @@ export interface StockList {
   flags: StockFlag[];
 }
 
+export type ShoppingItemStatus = typeof ShoppingItemStatus[keyof typeof ShoppingItemStatus];
+
+
+export const ShoppingItemStatus = {
+  needed: 'needed',
+  ordered: 'ordered',
+  bought: 'bought',
+} as const;
+
+/**
+ * The unit the stock is counted in.
+ */
+export type ShoppingItemUnit = typeof ShoppingItemUnit[keyof typeof ShoppingItemUnit];
+
+
+export const ShoppingItemUnit = {
+  L: 'L',
+  kg: 'kg',
+  '': '',
+} as const;
+
+export interface ShoppingItem {
+  id: string;
+  name: string;
+  /** As typed in. */
+  amount: string;
+  shop: string;
+  /** The day typed in */
+  neededBy: string;
+  /** The day it is needed by */
+  by: string;
+  note: string;
+  status: ShoppingItemStatus;
+  /** The stock product */
+  productId: string;
+  /** The unit the stock is counted in. */
+  unit: ShoppingItemUnit;
+  /** Not approved on the farm's BioGro list */
+  checkPortal: boolean;
+  taskId: string;
+  /** Empty when the job is private or gone. */
+  taskName: string;
+  addedByName: string;
+  /** I added it. */
+  mine: boolean;
+  orderedAt: string | null;
+  boughtAt: string | null;
+  boughtByName: string;
+}
+
+export interface ShoppingList {
+  items: ShoppingItem[];
+  /** Shops used before */
+  shops: string[];
+  /** I may tick things off. */
+  canShop: boolean;
+}
+
+export interface ShoppingInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /** @maxLength 60 */
+  amount?: string;
+  /** @maxLength 60 */
+  shop?: string;
+  /** @pattern ^(\d{4}-\d{2}-\d{2})?$ */
+  neededBy?: string;
+  /** @maxLength 300 */
+  note?: string;
+  /** @maxLength 300 */
+  taskId?: string;
+}
+
+export interface ShoppingChange {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name?: string;
+  /** @maxLength 60 */
+  amount?: string;
+  /** @maxLength 60 */
+  shop?: string;
+  /** @pattern ^(\d{4}-\d{2}-\d{2})?$ */
+  neededBy?: string;
+  /** @maxLength 300 */
+  note?: string;
+}
+
+export type ShoppingMarkStatus = typeof ShoppingMarkStatus[keyof typeof ShoppingMarkStatus];
+
+
+export const ShoppingMarkStatus = {
+  needed: 'needed',
+  ordered: 'ordered',
+  bought: 'bought',
+  removed: 'removed',
+} as const;
+
+export interface ShoppingMark {
+  status: ShoppingMarkStatus;
+  /**
+     * What goes on the stock count
+     * @minimum 0
+     * @maximum 1000000
+     */
+  stockAmount?: number | null;
+  /** When it was ticked */
+  at?: string;
+}
+
 export interface StockCountInput {
   /**
      * @minimum 0

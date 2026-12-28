@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   requireMember: vi.fn(),
   isMaster: vi.fn(),
+  mayShop: vi.fn(),
   store: {
     listStock: vi.fn(), setStock: vi.fn(), takeOff: vi.fn(), raiseFlag: vi.fn(),
     orderFlag: vi.fn(), arriveFlag: vi.fn(), closeFlag: vi.fn(),
@@ -11,7 +12,7 @@ const state = vi.hoisted(() => ({
   syncStockSheet: vi.fn(),
 }));
 
-vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
+vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster, mayShop: state.mayShop }));
 vi.mock("../lib/stock-store", () => state.store);
 vi.mock("../lib/stock-sync", () => ({ syncStockSheet: state.syncStockSheet }));
 
@@ -54,6 +55,7 @@ const FLAG = { id: "f1", productId: "p1", productName: "Sea tonic", status: "nee
 beforeEach(() => {
   vi.clearAllMocks();
   state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
+  state.mayShop.mockImplementation((member: { role: string; shops?: boolean }) => member.role === "master" || member.shops === true);
   state.requireMember.mockResolvedValue(KIT);
   state.store.listStock.mockResolvedValue(LIST);
   state.store.setStock.mockResolvedValue(true);
@@ -80,6 +82,12 @@ describe("stock routes", () => {
     expect(state.store.orderFlag).not.toHaveBeenCalled();
     expect(state.store.arriveFlag).not.toHaveBeenCalled();
     expect(state.store.closeFlag).not.toHaveBeenCalled();
+  });
+
+  it("lets whoever does the shopping look after orders, not the counts", async () => {
+    state.requireMember.mockResolvedValue({ ...KIT, shops: true });
+    expect((await request("POST", "/stock/flags/f1/arrived", { amount: 10 })).status).toBe(200);
+    expect((await request("PUT", "/stock/p1", { onHand: 3, lowAt: 1 })).status).toBe(403);
   });
 
   it("saves Harnold's count and low level", async () => {

@@ -858,6 +858,65 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/StockList" }
+  /shopping:
+    get:
+      operationId: listShopping
+      tags: [stock]
+      summary: The shopping list, with what was bought today
+      responses:
+        "200":
+          description: What to buy, what is ordered and what was bought today
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShoppingList" }
+    post:
+      operationId: addShopping
+      tags: [stock]
+      summary: Anyone puts something on the shopping list. Sending the same id again adds nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShoppingInput" }
+      responses:
+        "200":
+          description: The item, or the one already on the list for the same stock product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShoppingItem" }
+  /shopping/{itemId}:
+    patch:
+      operationId: changeShopping
+      tags: [stock]
+      summary: Change something on the list. Shoppers, and whoever added it.
+      parameters:
+        - { in: path, name: itemId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShoppingChange" }
+      responses:
+        "200":
+          description: The item after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShoppingItem" }
+  /shopping/{itemId}/mark:
+    post:
+      operationId: markShopping
+      tags: [stock]
+      summary: Shoppers tick it bought or ordered, or put it back. Whoever added it can take it off.
+      parameters:
+        - { in: path, name: itemId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShoppingMark" }
+      responses:
+        "204":
+          description: Saved
   /spray/rules:
     put:
       operationId: setSprayRules
@@ -2116,6 +2175,61 @@ components:
         items: { type: array, items: { $ref: "#/components/schemas/StockItem" } }
         flags: { type: array, items: { $ref: "#/components/schemas/StockFlag" }, description: Open flags, needed and ordered. }
       required: [items, flags]
+    ShoppingItem:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        amount: { type: string, description: As typed in. }
+        shop: { type: string }
+        neededBy: { type: string, description: The day typed in, or empty. }
+        by: { type: string, description: The day it is needed by, from the job when none was typed in. }
+        note: { type: string }
+        status: { type: string, enum: [needed, ordered, bought] }
+        productId: { type: string, description: The stock product, or empty. }
+        unit: { type: string, enum: [L, kg, ""], description: The unit the stock is counted in. }
+        checkPortal: { type: boolean, description: Not approved on the farm's BioGro list, or it sounds like an input. }
+        taskId: { type: string }
+        taskName: { type: string, description: Empty when the job is private or gone. }
+        addedByName: { type: string }
+        mine: { type: boolean, description: I added it. }
+        orderedAt: { type: string, nullable: true }
+        boughtAt: { type: string, nullable: true }
+        boughtByName: { type: string }
+      required: [id, name, amount, shop, neededBy, by, note, status, productId, unit, checkPortal, taskId, taskName, addedByName, mine, orderedAt, boughtAt, boughtByName]
+    ShoppingList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ShoppingItem" } }
+        shops: { type: array, items: { type: string }, description: Shops used before, latest first. }
+        canShop: { type: boolean, description: I may tick things off. }
+      required: [items, shops, canShop]
+    ShoppingInput:
+      type: object
+      properties:
+        id: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        amount: { type: string, maxLength: 60 }
+        shop: { type: string, maxLength: 60 }
+        neededBy: { type: string, pattern: '^(\d{4}-\d{2}-\d{2})?$' }
+        note: { type: string, maxLength: 300 }
+        taskId: { type: string, maxLength: 300 }
+      required: [id, name]
+    ShoppingChange:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        amount: { type: string, maxLength: 60 }
+        shop: { type: string, maxLength: 60 }
+        neededBy: { type: string, pattern: '^(\d{4}-\d{2}-\d{2})?$' }
+        note: { type: string, maxLength: 300 }
+    ShoppingMark:
+      type: object
+      properties:
+        status: { type: string, enum: [needed, ordered, bought, removed] }
+        stockAmount: { type: number, nullable: true, minimum: 0, maximum: 1000000, description: What goes on the stock count, for a stock product. }
+        at: { type: string, description: When it was ticked, for a phone that had no signal. }
+      required: [status]
     StockCountInput:
       type: object
       properties:

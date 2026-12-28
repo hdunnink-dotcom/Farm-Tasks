@@ -3,7 +3,7 @@ import {
   CloseStockFlagResponse, FlagStockLowBody, FlagStockLowResponse, ListStockResponse, MarkStockArrivedBody, MarkStockArrivedResponse,
   MarkStockOrderedResponse, SetStockBody, SetStockResponse, UseStockBody, UseStockResponse,
 } from "@workspace/api-zod";
-import { isMaster, requireMember } from "../lib/farm-access";
+import { isMaster, mayShop, requireMember } from "../lib/farm-access";
 import * as store from "../lib/stock-store";
 import { syncStockSheet } from "../lib/stock-sync";
 
@@ -80,7 +80,7 @@ router.post("/stock/:productId/low", async (req, res): Promise<void> => {
 const flagRoute = (action: "ordered" | "arrived" | "close", what: string, run: (flagId: string, member: Member, body: unknown) => Promise<boolean | "bad">) =>
   router.post(`/stock/flags/:flagId/${action}`, async (req, res): Promise<void> => {
     const member = await requireMember(req, res);
-    if (!member || !harnoldOnly(member, res, what)) return;
+    if (!member || (!mayShop(member) && !harnoldOnly(member, res, what))) return;
     try {
       const done = await run(req.params.flagId, member, req.body);
       if (done === "bad") { res.status(400).json({ error: "The amount is a number, 0 or more." }); return; }

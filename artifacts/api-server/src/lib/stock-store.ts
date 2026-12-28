@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, farmSprayProducts, farmStockFlags, farmStockMoves } from "@workspace/db";
 import { isLow, toStockUnit, type SprayUnit, type StockUnit } from "@workspace/planner-rules";
 import { logger } from "./logger";
@@ -14,7 +14,7 @@ export type StockList = { items: StockItem[]; flags: StockFlag[] };
 export type StockLine = { productId: string; amount: number; unit: SprayUnit };
 export type StockReason = "sprayed" | "used" | "arrived" | "count";
 
-const OPEN = ["needed", "ordered"];
+export const OPEN = ["needed", "ordered"];
 const NOTE_MAX = 300;
 const num = (value: string | null): number | null => (value === null || value === undefined ? null : Number(value));
 const text = (value: number | null): string | null => (value === null ? null : String(value));
@@ -43,7 +43,7 @@ export function appendNote(old: string, note: string): string {
   return (old ? `${old} / ${extra}` : extra).slice(0, NOTE_MAX);
 }
 
-function flagOut(row: typeof farmStockFlags.$inferSelect): StockFlag {
+export function flagOut(row: typeof farmStockFlags.$inferSelect): StockFlag {
   return {
     id: row.id, productId: row.productId, productName: row.productName, status: row.status as StockFlag["status"],
     note: row.note, raisedByName: row.raisedByName, source: row.source === "count" ? "count" : "crew",
@@ -54,7 +54,7 @@ function flagOut(row: typeof farmStockFlags.$inferSelect): StockFlag {
 export async function listStock(): Promise<StockList> {
   const [products, flags] = await Promise.all([
     db.select().from(farmSprayProducts).where(eq(farmSprayProducts.hidden, false)).orderBy(farmSprayProducts.position, farmSprayProducts.name),
-    db.select().from(farmStockFlags).where(inArray(farmStockFlags.status, OPEN)).orderBy(farmStockFlags.createdAt),
+    db.select().from(farmStockFlags).where(and(inArray(farmStockFlags.status, OPEN), ne(farmStockFlags.productId, ""))).orderBy(farmStockFlags.createdAt),
   ]);
   return {
     items: products.map((row) => {
@@ -158,20 +158,25 @@ export async function orderFlag(flagId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** The order came in: the amount goes on the count (or is the count). False when the flag is not open. */
-export async function arriveFlag(flagId: string, amount: number | null, by: StockBy): Promise<boolean> {
-  const [flag] = await db.update(farmStockFlags).set({ status: "arrived", closedAt: new Date() })
-    .where(and(eq(farmStockFlags.id, flagId), inArray(farmStockFlags.status, OPEN))).returning();
-  if (!flag) return false;
-  if (amount === null || amount <= 0) return true;
-  const [product] = await db.select().from(farmSprayProducts).where(eq(farmSprayProducts.id, flag.productId)).limit(1);
-  if (!product) return true;
-  await db.update(farmSprayProducts).set({ onHand: text(arrivedOnHand(num(product.onHand), amount)), updatedAt: new Date() })
-    .where(eq(farmSprayProducts.id, product.id));
-  await db.insert(farmStockMoves).values({
-    id: randomUUID(), productId: product.id, productName: product.name, change: String(amount), reason: "arrived", byId: by.id, byName: by.name,
+/** The moves that came from one line of the shopping list. */
+export const boughtRecord = (flagId: string) => `shopping:${flagId}`;
+
+/** It came in, or was bought: the amount goes on the count (or is the count). False when it is not in one of these states. */
+export async function arriveFlag(flagId: string, amount: number | null, by: StockBy, at = new Date(), from = OPEN): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [flag] = await tx.update(farmStockFlags).set({ status: "arrived", closedAt: at, closedByName: by.name })
+      .where(and(eq(farmStockFlags.id, flagId), inArray(farmStockFlags.status, from))).returning();
+    if (!flag) return false;
+    if (!flag.productId || amount === null || amount <= 0) return true;
+    const [product] = await tx.select().from(farmSprayProducts).where(eq(farmSprayProducts.id, flag.productId)).limit(1).for("update");
+    if (!product) return true;
+    await tx.update(farmSprayProducts).set({ onHand: text(arrivedOnHand(num(product.onHand), amount)), updatedAt: new Date() })
+      .where(eq(farmSprayProducts.id, product.id));
+    await tx.insert(farmStockMoves).values({
+      id: randomUUID(), productId: product.id, productName: product.name, change: String(amount), reason: "arrived", recordId: boughtRecord(flagId), byId: by.id, byName: by.name,
+    });
+    return true;
   });
-  return true;
 }
 
 /** Off the To order list without ordering. False when the flag is not open. */

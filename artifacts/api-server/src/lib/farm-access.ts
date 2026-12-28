@@ -88,6 +88,7 @@ export async function currentMember(req: Request): Promise<FarmMember | null> {
       status: "active",
       workDays: [1, 2, 3, 4, 5],
       oddJobs: false,
+      shops: false,
       createdAt: new Date(0),
       updatedAt: new Date(0),
     };
@@ -119,6 +120,11 @@ export async function currentMember(req: Request): Promise<FarmMember | null> {
 export function isManager(member: FarmMember | null): boolean {
   return (member?.role === "manager" || member?.role === "master")
     && member.status === "active";
+}
+
+/** Managers, and members with "Does the shopping" on, may tick things off the shopping list. */
+export function mayShop(member: FarmMember | null): boolean {
+  return isManager(member) || (member?.status === "active" && member.shops);
 }
 
 /** Backward-compatible name used by older routes and stored owner records. */
