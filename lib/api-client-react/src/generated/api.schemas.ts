@@ -1495,6 +1495,139 @@ export interface PaySettingsInput {
   departments?: PaySettingsInputDepartments;
 }
 
+export type PlantMarkKind = typeof PlantMarkKind[keyof typeof PlantMarkKind];
+
+
+export const PlantMarkKind = {
+  released: 'released',
+  part: 'part',
+  planted: 'planted',
+  unplanted: 'unplanted',
+} as const;
+
+export interface PlantMark {
+  id: string;
+  placeId: string;
+  kind: PlantMarkKind;
+  /** The Auckland day the work was done. */
+  day: string;
+  note: string;
+  byName: string;
+  /** The hand release job it finished or came from. */
+  taskId: string;
+  /** Worked out from a job */
+  fromJob: boolean;
+  at: string;
+}
+
+export interface Plantings {
+  /** The day the hand release round started. */
+  releaseFrom: string;
+  marks: PlantMark[];
+}
+
+export interface ReleaseRound {
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$ */
+  from: string;
+}
+
+export interface PlantMarkInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  placeId: string;
+  kind: PlantMarkKind;
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$ */
+  day: string;
+  /** @maxLength 300 */
+  note?: string;
+  /** @maxLength 200 */
+  taskId?: string;
+}
+
+export interface TrapCheck {
+  id: string;
+  day: string;
+  /** Empty when nothing was caught. */
+  caught: string;
+  count: number;
+  newBait: boolean;
+  note: string;
+  byId: string;
+  byName: string;
+}
+
+export interface Trap {
+  id: string;
+  name: string;
+  kind: string;
+  latitude: number;
+  longitude: number;
+  everyDays: number;
+  note: string;
+  setDay: string;
+  removed: boolean;
+  /** Newest first. */
+  checks: TrapCheck[];
+}
+
+export interface TrapList {
+  traps: Trap[];
+}
+
+export interface TrapInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  kind: string;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  latitude: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  longitude: number;
+  /**
+     * @minimum 1
+     * @maximum 365
+     */
+  everyDays: number;
+  /** @maxLength 300 */
+  note?: string;
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$ */
+  setDay: string;
+}
+
+export interface TrapCheckInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  trapId: string;
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$ */
+  day: string;
+  /** @maxLength 60 */
+  caught?: string;
+  /**
+     * @minimum 0
+     * @maximum 999
+     */
+  count?: number;
+  newBait?: boolean;
+  /** @maxLength 300 */
+  note?: string;
+}
+
 /**
  * GeoJSON features per layer key.
  */

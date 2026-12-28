@@ -1,3 +1,5 @@
+import { plantingSeason } from "./plantings";
+
 /**
  * The map layers the app knows, in the order they are drawn. The shapes come
  * from Atlas and live in the database only, never in this public repo.
@@ -46,11 +48,6 @@ const RULES: Array<{ words: RegExp; layers: MapLayerKey[]; planting?: "season" |
   { words: /\b(stock|steers?|cattle|cows?|sheep|graz\w+|muster\w*|next break)\b/, layers: ["gates", "connections", "troughs", "yards"] },
   { words: /\bgull(y|ies)\b/, layers: ["gullies"] },
 ];
-
-/** The planting winter a job is for: this year's until August, then next year's. */
-function plantingSeason(today: string): number {
-  return Number(today.slice(0, 4)) + (today.slice(5, 7) >= "09" ? 1 : 0);
-}
 
 /** The extra layers a job opens with, from its words, then its type of work, then its category. */
 export function jobMapView(job: { task: string; group?: string | null; workType?: string | null }, today: string): JobMapView {

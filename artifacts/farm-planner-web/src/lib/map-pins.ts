@@ -12,6 +12,9 @@ export type MapPin = {
   label: string;
   number: number;
   done: boolean;
+  /** In place of the number and the usual green, for pins that are not jobs. */
+  text?: string;
+  color?: string;
   /** What the pin's card says about the job. */
   rows?: Array<[label: string, value: string]>;
   /** When several jobs share the spot: one card for each. */

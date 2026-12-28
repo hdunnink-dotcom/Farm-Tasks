@@ -11,6 +11,8 @@ export const farmSettings = pgTable("farm_settings", {
   defaultGroup: text("default_group").notNull().default("Orchards"),
   defaultUrgency: text("default_urgency").notNull().default("Medium"),
   defaultLocation: text("default_location").notNull().default(""),
+  /** The hand release round started on this day: only what was released since counts as done. */
+  releaseFrom: text("release_from").notNull().default("2026-09-01"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 

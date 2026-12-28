@@ -3674,6 +3674,193 @@ export const UpdatePlaceResponse = zod.object({
 
 
 /**
+ * @summary What is released and planted, from ticks on the map and finished hand release jobs
+ */
+export const ListPlantingsResponse = zod.object({
+  "releaseFrom": zod.string().describe('The day the hand release round started.'),
+  "marks": zod.array(zod.object({
+  "id": zod.string(),
+  "placeId": zod.string(),
+  "kind": zod.enum(['released', 'part', 'planted', 'unplanted']),
+  "day": zod.string().describe('The Auckland day the work was done.'),
+  "note": zod.string(),
+  "byName": zod.string(),
+  "taskId": zod.string().describe('The hand release job it finished or came from.'),
+  "fromJob": zod.boolean().describe('Worked out from a job'),
+  "at": zod.string()
+}))
+})
+
+
+/**
+ * @summary A manager starts a hand release round. Only what was released since counts as done.
+ */
+export const setReleaseRoundBodyFromRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+
+
+export const SetReleaseRoundBody = zod.object({
+  "from": zod.string().regex(setReleaseRoundBodyFromRegExp)
+})
+
+export const SetReleaseRoundResponse = zod.void()
+
+
+/**
+ * @summary A manager ticks off a planting area. Sending the same id again adds nothing.
+ */
+export const AddPlantMarkParams = zod.object({
+  "markId": zod.coerce.string()
+})
+
+export const addPlantMarkBodyPlaceIdMax = 80;
+
+export const addPlantMarkBodyDayRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+export const addPlantMarkBodyNoteMax = 300;
+
+export const addPlantMarkBodyTaskIdMax = 200;
+
+
+
+export const AddPlantMarkBody = zod.object({
+  "placeId": zod.string().min(1).max(addPlantMarkBodyPlaceIdMax),
+  "kind": zod.enum(['released', 'part', 'planted', 'unplanted']),
+  "day": zod.string().regex(addPlantMarkBodyDayRegExp),
+  "note": zod.string().max(addPlantMarkBodyNoteMax).optional(),
+  "taskId": zod.string().max(addPlantMarkBodyTaskIdMax).optional()
+})
+
+export const AddPlantMarkResponse = zod.void()
+
+
+/**
+ * @summary A manager takes a wrong tick off
+ */
+export const RemovePlantMarkParams = zod.object({
+  "markId": zod.coerce.string()
+})
+
+export const RemovePlantMarkResponse = zod.void()
+
+
+/**
+ * @summary Every trap with its checks, also traps that were taken away
+ */
+export const ListTrapsResponse = zod.object({
+  "traps": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "kind": zod.string(),
+  "latitude": zod.number(),
+  "longitude": zod.number(),
+  "everyDays": zod.number(),
+  "note": zod.string(),
+  "setDay": zod.string(),
+  "removed": zod.boolean(),
+  "checks": zod.array(zod.object({
+  "id": zod.string(),
+  "day": zod.string(),
+  "caught": zod.string().describe('Empty when nothing was caught.'),
+  "count": zod.number(),
+  "newBait": zod.boolean(),
+  "note": zod.string(),
+  "byId": zod.string(),
+  "byName": zod.string()
+})).describe('Newest first.')
+}))
+})
+
+
+/**
+ * @summary A manager sets a trap on the map, or changes one
+ */
+export const SaveTrapParams = zod.object({
+  "trapId": zod.coerce.string()
+})
+
+export const saveTrapBodyNameMax = 60;
+
+export const saveTrapBodyKindMax = 60;
+
+export const saveTrapBodyLatitudeMin = -90;
+export const saveTrapBodyLatitudeMax = 90;
+
+export const saveTrapBodyLongitudeMin = -180;
+export const saveTrapBodyLongitudeMax = 180;
+
+export const saveTrapBodyEveryDaysMax = 365;
+export const saveTrapBodyEveryDaysMultipleOf = 1;
+
+export const saveTrapBodyNoteMax = 300;
+
+export const saveTrapBodySetDayRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+
+
+export const SaveTrapBody = zod.object({
+  "name": zod.string().min(1).max(saveTrapBodyNameMax),
+  "kind": zod.string().min(1).max(saveTrapBodyKindMax),
+  "latitude": zod.number().min(saveTrapBodyLatitudeMin).max(saveTrapBodyLatitudeMax),
+  "longitude": zod.number().min(saveTrapBodyLongitudeMin).max(saveTrapBodyLongitudeMax),
+  "everyDays": zod.number().min(1).max(saveTrapBodyEveryDaysMax).multipleOf(saveTrapBodyEveryDaysMultipleOf),
+  "note": zod.string().max(saveTrapBodyNoteMax).optional(),
+  "setDay": zod.string().regex(saveTrapBodySetDayRegExp)
+})
+
+export const SaveTrapResponse = zod.void()
+
+
+/**
+ * @summary A manager takes a trap away. Its records stay.
+ */
+export const RemoveTrapParams = zod.object({
+  "trapId": zod.coerce.string()
+})
+
+export const RemoveTrapResponse = zod.void()
+
+
+/**
+ * @summary Anyone logs a trap check. Sending the same id again adds nothing.
+ */
+export const AddTrapCheckParams = zod.object({
+  "checkId": zod.coerce.string()
+})
+
+export const addTrapCheckBodyTrapIdMax = 80;
+
+export const addTrapCheckBodyDayRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+export const addTrapCheckBodyCaughtMax = 60;
+
+export const addTrapCheckBodyCountMin = 0;
+export const addTrapCheckBodyCountMax = 999;
+export const addTrapCheckBodyCountMultipleOf = 1;
+
+export const addTrapCheckBodyNoteMax = 300;
+
+
+
+export const AddTrapCheckBody = zod.object({
+  "trapId": zod.string().min(1).max(addTrapCheckBodyTrapIdMax),
+  "day": zod.string().regex(addTrapCheckBodyDayRegExp),
+  "caught": zod.string().max(addTrapCheckBodyCaughtMax).optional(),
+  "count": zod.number().min(addTrapCheckBodyCountMin).max(addTrapCheckBodyCountMax).multipleOf(addTrapCheckBodyCountMultipleOf).optional(),
+  "newBait": zod.boolean().optional(),
+  "note": zod.string().max(addTrapCheckBodyNoteMax).optional()
+})
+
+export const AddTrapCheckResponse = zod.void()
+
+
+/**
+ * @summary Take a wrong check off, your own or any for a manager
+ */
+export const RemoveTrapCheckParams = zod.object({
+  "checkId": zod.coerce.string()
+})
+
+export const RemoveTrapCheckResponse = zod.void()
+
+
+/**
  * @summary The shapes on the farm map, for signed-in members
  */
 export const GetMapLayersResponse = zod.object({

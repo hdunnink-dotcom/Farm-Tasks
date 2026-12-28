@@ -1135,6 +1135,113 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Place" }
+  /plantings:
+    get:
+      operationId: listPlantings
+      tags: [places]
+      summary: What is released and planted, from ticks on the map and finished hand release jobs
+      responses:
+        "200":
+          description: What is known now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plantings" }
+  /plantings/round:
+    put:
+      operationId: setReleaseRound
+      tags: [places]
+      summary: A manager starts a hand release round. Only what was released since counts as done.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReleaseRound" }
+      responses:
+        "204":
+          description: Saved
+  /plantings/marks/{markId}:
+    put:
+      operationId: addPlantMark
+      tags: [places]
+      summary: A manager ticks off a planting area. Sending the same id again adds nothing.
+      parameters:
+        - { in: path, name: markId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlantMarkInput" }
+      responses:
+        "204":
+          description: Saved
+    delete:
+      operationId: removePlantMark
+      tags: [places]
+      summary: A manager takes a wrong tick off
+      parameters:
+        - { in: path, name: markId, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Saved
+  /traps:
+    get:
+      operationId: listTraps
+      tags: [places]
+      summary: Every trap with its checks, also traps that were taken away
+      responses:
+        "200":
+          description: What is known now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrapList" }
+  /traps/{trapId}:
+    put:
+      operationId: saveTrap
+      tags: [places]
+      summary: A manager sets a trap on the map, or changes one
+      parameters:
+        - { in: path, name: trapId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TrapInput" }
+      responses:
+        "204":
+          description: Saved
+    delete:
+      operationId: removeTrap
+      tags: [places]
+      summary: A manager takes a trap away. Its records stay.
+      parameters:
+        - { in: path, name: trapId, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Saved
+  /trap-checks/{checkId}:
+    put:
+      operationId: addTrapCheck
+      tags: [places]
+      summary: Anyone logs a trap check. Sending the same id again adds nothing.
+      parameters:
+        - { in: path, name: checkId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TrapCheckInput" }
+      responses:
+        "204":
+          description: Saved
+    delete:
+      operationId: removeTrapCheck
+      tags: [places]
+      summary: Take a wrong check off, your own or any for a manager
+      parameters:
+        - { in: path, name: checkId, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Saved
   /map/layers:
     get:
       operationId: getMapLayers
@@ -2746,6 +2853,92 @@ components:
         writesToSheet: { type: boolean }
         employeeCodes: { type: object, additionalProperties: { type: string } }
         departments: { type: object, additionalProperties: { type: string } }
+    PlantMarkKind: { type: string, enum: [released, part, planted, unplanted] }
+    PlantMark:
+      type: object
+      properties:
+        id: { type: string }
+        placeId: { type: string }
+        kind: { $ref: "#/components/schemas/PlantMarkKind" }
+        day: { type: string, description: The Auckland day the work was done. }
+        note: { type: string }
+        byName: { type: string }
+        taskId: { type: string, description: The hand release job it finished or came from. }
+        fromJob: { type: boolean, description: Worked out from a job, so there is no tick to take off. }
+        at: { type: string }
+      required: [id, placeId, kind, day, note, byName, taskId, fromJob, at]
+    Plantings:
+      type: object
+      properties:
+        releaseFrom: { type: string, description: The day the hand release round started. }
+        marks: { type: array, items: { $ref: "#/components/schemas/PlantMark" } }
+      required: [releaseFrom, marks]
+    ReleaseRound:
+      type: object
+      properties:
+        from: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$' }
+      required: [from]
+    PlantMarkInput:
+      type: object
+      properties:
+        placeId: { type: string, minLength: 1, maxLength: 80 }
+        kind: { $ref: "#/components/schemas/PlantMarkKind" }
+        day: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$' }
+        note: { type: string, maxLength: 300 }
+        taskId: { type: string, maxLength: 200 }
+      required: [placeId, kind, day]
+    TrapCheck:
+      type: object
+      properties:
+        id: { type: string }
+        day: { type: string }
+        caught: { type: string, description: Empty when nothing was caught. }
+        count: { type: number }
+        newBait: { type: boolean }
+        note: { type: string }
+        byId: { type: string }
+        byName: { type: string }
+      required: [id, day, caught, count, newBait, note, byId, byName]
+    Trap:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string }
+        latitude: { type: number }
+        longitude: { type: number }
+        everyDays: { type: number }
+        note: { type: string }
+        setDay: { type: string }
+        removed: { type: boolean }
+        checks: { type: array, items: { $ref: "#/components/schemas/TrapCheck" }, description: Newest first. }
+      required: [id, name, kind, latitude, longitude, everyDays, note, setDay, removed, checks]
+    TrapList:
+      type: object
+      properties:
+        traps: { type: array, items: { $ref: "#/components/schemas/Trap" } }
+      required: [traps]
+    TrapInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        kind: { type: string, minLength: 1, maxLength: 60 }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        everyDays: { type: number, minimum: 1, maximum: 365, multipleOf: 1 }
+        note: { type: string, maxLength: 300 }
+        setDay: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$' }
+      required: [name, kind, latitude, longitude, everyDays, setDay]
+    TrapCheckInput:
+      type: object
+      properties:
+        trapId: { type: string, minLength: 1, maxLength: 80 }
+        day: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$' }
+        caught: { type: string, maxLength: 60 }
+        count: { type: number, minimum: 0, maximum: 999, multipleOf: 1 }
+        newBait: { type: boolean }
+        note: { type: string, maxLength: 300 }
+      required: [trapId, day]
     FarmMapLayers:
       type: object
       properties:

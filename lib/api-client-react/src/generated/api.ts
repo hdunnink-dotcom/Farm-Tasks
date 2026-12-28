@@ -87,7 +87,10 @@ import type {
   PlaceImportResult,
   PlaceInput,
   PlaceUpdate,
+  PlantMarkInput,
+  Plantings,
   PrepareFarmEvent200,
+  ReleaseRound,
   SavedMixApplied,
   SavedMixInput,
   SavedMixList,
@@ -129,6 +132,9 @@ import type {
   TaskUpdate,
   TickInput,
   TickListInput,
+  TrapCheckInput,
+  TrapInput,
+  TrapList,
   WorkTypes,
   WorkedHours
 } from './api.schemas';
@@ -5657,6 +5663,660 @@ export const useUpdatePlace = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdatePlaceMutationOptions(options));
+    }
+
+export const getListPlantingsUrl = () => {
+
+
+
+
+  return `/api/plantings`
+}
+
+/**
+ * @summary What is released and planted, from ticks on the map and finished hand release jobs
+ */
+export const listPlantings = async ( options?: Parameters<typeof customFetch>[1]): Promise<Plantings> => {
+
+  return customFetch<Plantings>(getListPlantingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPlantingsQueryKey = () => {
+    return [
+    `/api/plantings`
+    ] as const;
+    }
+
+
+export const getListPlantingsQueryOptions = <TData = Awaited<ReturnType<typeof listPlantings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlantings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlantingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlantings>>> = ({ signal }) => listPlantings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlantings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPlantingsQueryResult = NonNullable<Awaited<ReturnType<typeof listPlantings>>>
+export type ListPlantingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary What is released and planted, from ticks on the map and finished hand release jobs
+ */
+
+export function useListPlantings<TData = Awaited<ReturnType<typeof listPlantings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPlantings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPlantingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetReleaseRoundUrl = () => {
+
+
+
+
+  return `/api/plantings/round`
+}
+
+/**
+ * @summary A manager starts a hand release round. Only what was released since counts as done.
+ */
+export const setReleaseRound = async (releaseRound: ReleaseRound, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getSetReleaseRoundUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(releaseRound)
+  }
+);}
+
+
+
+
+
+export const getSetReleaseRoundMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setReleaseRound>>, TError,{data: BodyType<ReleaseRound>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setReleaseRound>>, TError,{data: BodyType<ReleaseRound>}, TContext> => {
+
+const mutationKey = ['setReleaseRound'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setReleaseRound>>, {data: BodyType<ReleaseRound>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setReleaseRound(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetReleaseRoundMutationResult = NonNullable<Awaited<ReturnType<typeof setReleaseRound>>>
+    export type SetReleaseRoundMutationBody = BodyType<ReleaseRound>
+    export type SetReleaseRoundMutationError = ErrorType<unknown>
+
+    /**
+ * @summary A manager starts a hand release round. Only what was released since counts as done.
+ */
+export const useSetReleaseRound = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setReleaseRound>>, TError,{data: BodyType<ReleaseRound>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setReleaseRound>>,
+        TError,
+        {data: BodyType<ReleaseRound>},
+        TContext
+      > => {
+      return useMutation(getSetReleaseRoundMutationOptions(options));
+    }
+
+export const getAddPlantMarkUrl = (markId: string,) => {
+
+
+
+
+  return `/api/plantings/marks/${markId}`
+}
+
+/**
+ * @summary A manager ticks off a planting area. Sending the same id again adds nothing.
+ */
+export const addPlantMark = async (markId: string,
+    plantMarkInput: PlantMarkInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getAddPlantMarkUrl(markId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(plantMarkInput)
+  }
+);}
+
+
+
+
+
+export const getAddPlantMarkMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPlantMark>>, TError,{markId: string;data: BodyType<PlantMarkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addPlantMark>>, TError,{markId: string;data: BodyType<PlantMarkInput>}, TContext> => {
+
+const mutationKey = ['addPlantMark'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addPlantMark>>, {markId: string;data: BodyType<PlantMarkInput>}> = (props) => {
+          const {markId,data} = props ?? {};
+
+          return  addPlantMark(markId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddPlantMarkMutationResult = NonNullable<Awaited<ReturnType<typeof addPlantMark>>>
+    export type AddPlantMarkMutationBody = BodyType<PlantMarkInput>
+    export type AddPlantMarkMutationError = ErrorType<unknown>
+
+    /**
+ * @summary A manager ticks off a planting area. Sending the same id again adds nothing.
+ */
+export const useAddPlantMark = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPlantMark>>, TError,{markId: string;data: BodyType<PlantMarkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addPlantMark>>,
+        TError,
+        {markId: string;data: BodyType<PlantMarkInput>},
+        TContext
+      > => {
+      return useMutation(getAddPlantMarkMutationOptions(options));
+    }
+
+export const getRemovePlantMarkUrl = (markId: string,) => {
+
+
+
+
+  return `/api/plantings/marks/${markId}`
+}
+
+/**
+ * @summary A manager takes a wrong tick off
+ */
+export const removePlantMark = async (markId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemovePlantMarkUrl(markId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemovePlantMarkMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePlantMark>>, TError,{markId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removePlantMark>>, TError,{markId: string}, TContext> => {
+
+const mutationKey = ['removePlantMark'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removePlantMark>>, {markId: string}> = (props) => {
+          const {markId} = props ?? {};
+
+          return  removePlantMark(markId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemovePlantMarkMutationResult = NonNullable<Awaited<ReturnType<typeof removePlantMark>>>
+
+    export type RemovePlantMarkMutationError = ErrorType<unknown>
+
+    /**
+ * @summary A manager takes a wrong tick off
+ */
+export const useRemovePlantMark = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePlantMark>>, TError,{markId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removePlantMark>>,
+        TError,
+        {markId: string},
+        TContext
+      > => {
+      return useMutation(getRemovePlantMarkMutationOptions(options));
+    }
+
+export const getListTrapsUrl = () => {
+
+
+
+
+  return `/api/traps`
+}
+
+/**
+ * @summary Every trap with its checks, also traps that were taken away
+ */
+export const listTraps = async ( options?: Parameters<typeof customFetch>[1]): Promise<TrapList> => {
+
+  return customFetch<TrapList>(getListTrapsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTrapsQueryKey = () => {
+    return [
+    `/api/traps`
+    ] as const;
+    }
+
+
+export const getListTrapsQueryOptions = <TData = Awaited<ReturnType<typeof listTraps>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTraps>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTrapsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTraps>>> = ({ signal }) => listTraps({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTraps>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListTrapsQueryResult = NonNullable<Awaited<ReturnType<typeof listTraps>>>
+export type ListTrapsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Every trap with its checks, also traps that were taken away
+ */
+
+export function useListTraps<TData = Awaited<ReturnType<typeof listTraps>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTraps>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListTrapsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveTrapUrl = (trapId: string,) => {
+
+
+
+
+  return `/api/traps/${trapId}`
+}
+
+/**
+ * @summary A manager sets a trap on the map, or changes one
+ */
+export const saveTrap = async (trapId: string,
+    trapInput: TrapInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getSaveTrapUrl(trapId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(trapInput)
+  }
+);}
+
+
+
+
+
+export const getSaveTrapMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveTrap>>, TError,{trapId: string;data: BodyType<TrapInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveTrap>>, TError,{trapId: string;data: BodyType<TrapInput>}, TContext> => {
+
+const mutationKey = ['saveTrap'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveTrap>>, {trapId: string;data: BodyType<TrapInput>}> = (props) => {
+          const {trapId,data} = props ?? {};
+
+          return  saveTrap(trapId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveTrapMutationResult = NonNullable<Awaited<ReturnType<typeof saveTrap>>>
+    export type SaveTrapMutationBody = BodyType<TrapInput>
+    export type SaveTrapMutationError = ErrorType<unknown>
+
+    /**
+ * @summary A manager sets a trap on the map, or changes one
+ */
+export const useSaveTrap = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveTrap>>, TError,{trapId: string;data: BodyType<TrapInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveTrap>>,
+        TError,
+        {trapId: string;data: BodyType<TrapInput>},
+        TContext
+      > => {
+      return useMutation(getSaveTrapMutationOptions(options));
+    }
+
+export const getRemoveTrapUrl = (trapId: string,) => {
+
+
+
+
+  return `/api/traps/${trapId}`
+}
+
+/**
+ * @summary A manager takes a trap away. Its records stay.
+ */
+export const removeTrap = async (trapId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemoveTrapUrl(trapId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveTrapMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeTrap>>, TError,{trapId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeTrap>>, TError,{trapId: string}, TContext> => {
+
+const mutationKey = ['removeTrap'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeTrap>>, {trapId: string}> = (props) => {
+          const {trapId} = props ?? {};
+
+          return  removeTrap(trapId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveTrapMutationResult = NonNullable<Awaited<ReturnType<typeof removeTrap>>>
+
+    export type RemoveTrapMutationError = ErrorType<unknown>
+
+    /**
+ * @summary A manager takes a trap away. Its records stay.
+ */
+export const useRemoveTrap = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeTrap>>, TError,{trapId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeTrap>>,
+        TError,
+        {trapId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveTrapMutationOptions(options));
+    }
+
+export const getAddTrapCheckUrl = (checkId: string,) => {
+
+
+
+
+  return `/api/trap-checks/${checkId}`
+}
+
+/**
+ * @summary Anyone logs a trap check. Sending the same id again adds nothing.
+ */
+export const addTrapCheck = async (checkId: string,
+    trapCheckInput: TrapCheckInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getAddTrapCheckUrl(checkId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(trapCheckInput)
+  }
+);}
+
+
+
+
+
+export const getAddTrapCheckMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addTrapCheck>>, TError,{checkId: string;data: BodyType<TrapCheckInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addTrapCheck>>, TError,{checkId: string;data: BodyType<TrapCheckInput>}, TContext> => {
+
+const mutationKey = ['addTrapCheck'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addTrapCheck>>, {checkId: string;data: BodyType<TrapCheckInput>}> = (props) => {
+          const {checkId,data} = props ?? {};
+
+          return  addTrapCheck(checkId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddTrapCheckMutationResult = NonNullable<Awaited<ReturnType<typeof addTrapCheck>>>
+    export type AddTrapCheckMutationBody = BodyType<TrapCheckInput>
+    export type AddTrapCheckMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Anyone logs a trap check. Sending the same id again adds nothing.
+ */
+export const useAddTrapCheck = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addTrapCheck>>, TError,{checkId: string;data: BodyType<TrapCheckInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addTrapCheck>>,
+        TError,
+        {checkId: string;data: BodyType<TrapCheckInput>},
+        TContext
+      > => {
+      return useMutation(getAddTrapCheckMutationOptions(options));
+    }
+
+export const getRemoveTrapCheckUrl = (checkId: string,) => {
+
+
+
+
+  return `/api/trap-checks/${checkId}`
+}
+
+/**
+ * @summary Take a wrong check off, your own or any for a manager
+ */
+export const removeTrapCheck = async (checkId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemoveTrapCheckUrl(checkId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveTrapCheckMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeTrapCheck>>, TError,{checkId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeTrapCheck>>, TError,{checkId: string}, TContext> => {
+
+const mutationKey = ['removeTrapCheck'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeTrapCheck>>, {checkId: string}> = (props) => {
+          const {checkId} = props ?? {};
+
+          return  removeTrapCheck(checkId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveTrapCheckMutationResult = NonNullable<Awaited<ReturnType<typeof removeTrapCheck>>>
+
+    export type RemoveTrapCheckMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Take a wrong check off, your own or any for a manager
+ */
+export const useRemoveTrapCheck = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeTrapCheck>>, TError,{checkId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeTrapCheck>>,
+        TError,
+        {checkId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveTrapCheckMutationOptions(options));
     }
 
 export const getGetMapLayersUrl = () => {

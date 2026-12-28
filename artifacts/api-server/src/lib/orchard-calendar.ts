@@ -7,6 +7,7 @@ import {
   updateSheetTask,
   legacySheetBackingEnabledForTests,
 } from "./farm-sheet";
+import { fromSeries } from "./calendar-series";
 import { logger } from "./logger";
 import { parseIcsCalendar } from "./ics";
 import { CALENDAR_RATE_LIMIT_MESSAGE, requestGoogleCalendar } from "./calendar-request";
@@ -231,12 +232,11 @@ async function icsEvents(source: CalendarSource): Promise<{ events: CalendarEven
   return { events, errors: parsed.errors, unsupportedRrules: parsed.unsupportedRrules };
 }
 
-function eventChanged(existing: SheetTask, next: ReturnType<typeof normalizedEventTask>): boolean {
+/** Only what a sync writes: the category and the place belong to the farm. */
+export function eventChanged(existing: SheetTask, next: ReturnType<typeof normalizedEventTask>): boolean {
   return existing.calendarUpdated !== next.calendarUpdated
     || existing.task !== next.task
-    || existing.group !== next.group
     || existing.month !== next.month
-    || existing.location !== next.location
     || existing.notes !== next.notes
     || existing.link !== next.link
     || existing.calendarStart !== next.calendarStart
@@ -277,7 +277,7 @@ async function syncSource(source: CalendarSource, calendarId: string, tasks: She
         }
       } else if (!existing) {
         await createSheetTask({
-          ...next,
+          ...fromSeries(next, tasks),
           id: source.kind === "ics"
             ? `ics-${encodeURIComponent(calendarId)}-${encodeURIComponent(event.id)}`
             : `gcal-${calendarId}-${event.id}`,

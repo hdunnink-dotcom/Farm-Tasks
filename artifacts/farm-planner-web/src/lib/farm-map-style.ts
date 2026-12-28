@@ -121,3 +121,18 @@ export const ALWAYS_ON: ShownKey = 'boundary';
 export const BOUNDARY_COLOR: Record<MapLook, string> = { simple: '#24332b', aerial: '#ffe45c' };
 
 export const START_LAYERS: ShownKey[] = SHOWN_LAYERS.filter((layer) => layer.start).map((layer) => layer.key);
+
+/** The areas of an overview, such as hand release, each in its own colour. */
+export const AREAS_SOURCE = 'farm-areas';
+export function areaLayers(): LayerSpecification[] {
+  const color: ExpressionSpecification = ['get', 'color'];
+  return [
+    { id: `${AREAS_SOURCE}:fill`, type: 'fill', source: AREAS_SOURCE, paint: { 'fill-color': color, 'fill-opacity': 0.55 } },
+    { id: `${AREAS_SOURCE}:line`, type: 'line', source: AREAS_SOURCE, layout: { 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': 2.5 } },
+    {
+      id: `${AREAS_SOURCE}:label`, type: 'symbol', source: AREAS_SOURCE, minzoom: 14.5,
+      layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-max-width': 8 },
+      paint: { 'text-color': '#24332b', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 },
+    },
+  ];
+}

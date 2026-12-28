@@ -4,11 +4,11 @@ import { aucklandDate, geometryBounds, type MapFeature } from '@workspace/planne
 import { MapCard } from '@/components/map-card';
 import { MapLayersPanel } from '@/components/map-layers-panel';
 import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
-import { ALWAYS_ON, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, shapeKind, shapeLayers, type MapLook } from '@/lib/farm-map-style';
+import { ALWAYS_ON, areaLayers, AREAS_SOURCE, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, shapeKind, shapeLayers, type MapLook } from '@/lib/farm-map-style';
 import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
 import { joinChoice, keepChoice, keptChoice, NOTHING_CHOSEN, openingChoice, shownLayers, switchGroup, tickLayer, type LayerChoice } from '@/lib/map-layer-choice';
 import type { MapPin } from '@/lib/map-pins';
-import { cardOf, jobLayers, plantingLegend, SHOWN_LAYERS, shownShapes, type CardInfo, type ShownKey } from '@/lib/shown-layers';
+import { cardOf, isPlanting, jobLayers, plantingLegend, SHOWN_LAYERS, shownShapes, type CardInfo, type ShownKey } from '@/lib/shown-layers';
 import { placeAt } from '@/lib/where-rules';
 
 export type FarmMapProps = {
@@ -37,7 +37,23 @@ export type FarmMapProps = {
   job?: MapJob;
   /** The map is the page: one finger moves it, a pin always shows its card, and it only moves to go to a place. */
   page?: boolean;
+  /** As high as the box it is in. */
+  fill?: boolean;
+  /** An overview with its own list and details next to the map, such as hand release. */
+  field?: FieldOverview;
 };
+
+export type FieldOverview = {
+  /** Coloured in and tapped in place of the farm's own shapes. */
+  areas?: FieldArea[];
+  openId?: string | null;
+  onTap?: (id: string | null) => void;
+  /** Brought into view each time a new one is given. */
+  goTo: [number, number, number, number] | null;
+  /** The open one's details, for full screen, where the list can't be seen. */
+  card?: { title: string; content: ReactNode };
+};
+export type FieldArea = { id: string; name: string; color: string; shapes: MapFeature[] };
 
 const LOOK_KEY = 'farm-map-look';
 const NO_LAYERS: Record<string, unknown[]> = {};
@@ -88,8 +104,8 @@ function pinElement(pin: MapPin, selected: boolean, movable: boolean, onClick: (
   const holder = document.createElement('div');
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = String(pin.number);
-  button.setAttribute('aria-label', pin.jobs ? pin.label : `Task ${pin.number}: ${pin.label}`);
+  button.textContent = pin.text?.slice(0, 4) ?? String(pin.number);
+  button.setAttribute('aria-label', pin.jobs || pin.text !== undefined ? pin.label : `Task ${pin.number}: ${pin.label}`);
   const size = selected || movable ? 36 : 28;
   // A finger needs more room than the marker shows.
   if (movable) holder.style.padding = '6px';
@@ -98,7 +114,7 @@ function pinElement(pin: MapPin, selected: boolean, movable: boolean, onClick: (
     height: `${size}px`,
     borderRadius: '50%',
     border: '2px solid #ffffff',
-    background: pin.done ? '#6b7f73' : '#2f6b4f',
+    background: pin.color ?? (pin.done ? '#6b7f73' : '#2f6b4f'),
     color: '#ffffff',
     font: '700 13px/1 system-ui, sans-serif',
     boxShadow: selected ? '0 0 0 4px rgba(47,107,79,.35), 0 2px 6px rgba(0,0,0,.5)' : '0 1px 4px rgba(0,0,0,.55)',
@@ -126,7 +142,7 @@ export function useJobFocus(job?: MapJob): { focus: JobFocus | null; layers: Rec
 const PHONE = '(max-width: 1023px)';
 const TAP_SETTLES_MS = 600;
 
-function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, onAdd, onMovePin, still = false, overlay, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false }: FarmMapProps) {
+function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, onAdd, onMovePin, still = false, overlay, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false, fill = false, field }: FarmMapProps) {
   const picking = Boolean(onPick);
   const { focus, layers, atlasLink } = useJobFocus(picking ? { task: '', placeIds: pickedIds ?? [] } : job);
   const areas = usePlaceShapes(picking).data;
@@ -139,7 +155,9 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
   const shapes = useMemo(() => shownShapes(layers), [layers]);
   const jobKeys = focus ? jobLayers(focus.view, shapes).join() : '';
   const choice = useMemo(() => joinChoice(openingChoice(kept, jobKeys.split(',').filter(Boolean) as ShownKey[]), byHand), [kept, byHand, jobKeys]);
-  const shown = useMemo(() => shownLayers(choice), [choice]);
+  const hasAreas = Boolean(field?.areas);
+  // The overview's own colours take the place of the planting layers.
+  const shown = useMemo(() => new Set([...shownLayers(choice)].filter((key) => !hasAreas || !isPlanting(key))), [choice, hasAreas]);
   const choose = (change: LayerChoice) => {
     setByHand(joinChoice(byHand, change));
     keepChoice(change);
@@ -155,17 +173,17 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
   const mapRef = useRef<MapLibreMap | null>(null);
   const libRef = useRef<typeof import('maplibre-gl') | null>(null);
   const markers = useRef<Marker[]>([]);
-  const latest = useRef({ pins, onSelect, onPick, onAdd, onMovePin, still, areas, large: page, cards: page });
+  const latest = useRef({ pins, onSelect, onPick, onAdd, onMovePin, still, areas, field, large: page, cards: page });
   /** Nothing about the job shows beside the map, so its card shows on it. */
   const large = page || fullScreen;
   /** On a phone the card would cover a small map, so it waits for full screen. */
   const showCards = large || !window.matchMedia?.(PHONE).matches;
-  latest.current = { pins, onSelect, onPick, onAdd, onMovePin, still, areas, large, cards: showCards };
+  latest.current = { pins, onSelect, onPick, onAdd, onMovePin, still, areas, field, large, cards: showCards };
   const movable = Boolean(onMovePin);
   const tapping = Boolean(onPick || onAdd);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const pinKey = pins.map((pin) => `${pin.id}:${pin.lat}:${pin.lng}:${pin.number}:${pin.done}`).join('|');
+  const pinKey = pins.map((pin) => `${pin.id}:${pin.lat}:${pin.lng}:${pin.number}:${pin.done}:${pin.text ?? ''}:${pin.color ?? ''}`).join('|');
 
   useEffect(() => {
     if (!box.current) return;
@@ -214,6 +232,13 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
             onPick?.(lat, lng, placeAt(latest.current.areas ?? [], lat, lng)?.id ?? null);
             return;
           }
+          const overview = latest.current.field;
+          if (overview) {
+            const id = overview.areas ? live.queryRenderedFeatures(event.point).find((hit) => hit.source === AREAS_SOURCE)?.properties.place : undefined;
+            overview.onTap?.(typeof id === 'string' ? id : null);
+            latest.current.onSelect?.(null);
+            return;
+          }
           const hits = latest.current.cards ? tappedShapes(live, event.point) : [];
           setTapped(hits.length ? { shapes: hits, at: 0 } : null);
           if (hits.length) setPanelOpen(false);
@@ -225,13 +250,16 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
           for (const { key } of SHOWN_LAYERS) live.addSource(layerSource(key), { type: 'geojson', data: collection([]) });
           live.addSource('farm-fade', { type: 'geojson', data: collection([]) });
           live.addSource('farm-tapped', { type: 'geojson', data: collection([]) });
+          live.addSource(AREAS_SOURCE, { type: 'geojson', data: collection([]) });
           live.addSource('farm-focus', { type: 'geojson', data: collection([]) });
           SHOWN_LAYERS.forEach(({ key }) => shapeLayers(key).forEach((layer) => live.addLayer(layer)));
+          areaLayers().filter(({ type }) => type !== 'symbol').forEach((layer) => live.addLayer(layer));
           live.addLayer({ id: 'farm-fade', type: 'fill', source: 'farm-fade', paint: { 'fill-color': '#eef0e2', 'fill-opacity': 0.55, 'fill-antialias': false } });
           live.addLayer({ id: 'farm-picked', type: 'fill', source: 'farm-focus', paint: { 'fill-color': '#2f6b4f', 'fill-opacity': 0 } });
           live.addLayer({ id: 'farm-focus', type: 'line', source: 'farm-focus', paint: { 'line-color': '#1f3d2d', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } });
           live.moveLayer(`${layerSource(ALWAYS_ON)}:line`);
           SHOWN_LAYERS.forEach(({ key }) => { const label = labelLayer(key); if (label) live.addLayer(label); });
+          areaLayers().filter(({ type }) => type === 'symbol').forEach((layer) => live.addLayer(layer));
           live.addLayer({ id: 'farm-tapped:edge', type: 'line', source: 'farm-tapped', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } });
           live.addLayer({ id: 'farm-tapped:line', type: 'line', source: 'farm-tapped', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#d53f8c', 'line-width': 3.5 } });
           live.addLayer({ id: 'farm-tapped:point', type: 'circle', source: 'farm-tapped', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 12, 'circle-opacity': 0, 'circle-stroke-color': '#d53f8c', 'circle-stroke-width': 3.5 } });
@@ -292,6 +320,24 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
     map.setPaintProperty('farm-picked', 'fill-opacity', picking ? 0.45 : 0);
   }, [loaded, focus, picking]);
 
+  // The overview's areas, the open one with an edge, and going to the one picked from the list.
+  const fieldAreas = field?.areas;
+  useEffect(() => {
+    if (!loaded) return;
+    const features = (fieldAreas ?? []).flatMap(({ id, name, color, shapes }) => shapes.map(({ type, geometry }) => ({ type, geometry, properties: { place: id, name, color } })));
+    (mapRef.current?.getSource(AREAS_SOURCE) as GeoJSONSource | undefined)?.setData(collection(features));
+  }, [loaded, fieldAreas]);
+  const openArea = field?.openId;
+  useEffect(() => {
+    if (!loaded || !fieldAreas) return;
+    const shapes = fieldAreas.find(({ id }) => id === openArea)?.shapes ?? [];
+    (mapRef.current?.getSource('farm-tapped') as GeoJSONSource | undefined)?.setData(collection(shapes.map(({ type, geometry }) => ({ type, geometry, properties: {} }))));
+  }, [loaded, fieldAreas, openArea, tappedShape, focus]);
+  const goTo = field?.goTo;
+  useEffect(() => {
+    if (loaded && goTo) mapRef.current?.fitBounds(goTo, { padding: 48, maxZoom: 17, duration: 400 });
+  }, [loaded, goTo]);
+
   const lit = selectedId ?? (page && tapped && 'pin' in tapped ? tapped.pin : null);
   const wentTo = useRef<JobFocus | 'farm' | null>(null);
   useEffect(() => {
@@ -301,7 +347,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
     markers.current.forEach((marker) => marker.remove());
     markers.current = latest.current.pins.map((pin) => {
       const element = pinElement(pin, pin.id === lit, movable, () => {
-        if (!movable) { setTapped({ pin: pin.id, at: 0 }); setPanelOpen(false); }
+        if (!movable && !latest.current.field) { setTapped({ pin: pin.id, at: 0 }); setPanelOpen(false); }
         latest.current.onSelect?.(pin.id);
       });
       const marker = new lib.Marker({ element, draggable: movable }).setLngLat([pin.lng, pin.lat]).addTo(map);
@@ -365,9 +411,11 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
     else map.cooperativeGestures.enable();
   }, [loaded, tapping, page]);
 
-  if (failed) return <MapUnavailable height={height} />;
+  const size = fill ? '100%' : height;
+  const fieldCard = fullScreen ? field?.card : undefined;
+  if (failed) return <MapUnavailable height={size} />;
   return (
-    <div ref={frameBox} className={frame} style={{ height }} data-testid="farm-map">
+    <div ref={frameBox} className={frame} style={{ height: size }} data-testid="farm-map">
       <div ref={box} role="application" aria-label={ariaLabel} style={{ width: '100%', height: '100%' }} />
       <div className="absolute left-2 top-2 flex gap-2">
         <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen(!panelOpen)} className={`${mapButton} bg-[hsl(var(--card))]`}>Layers</button>
@@ -380,6 +428,12 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
         </div>
       )}
       {!panelOpen && !cards.length && overlay}
+      {fieldCard && !panelOpen && (
+        <section aria-label={fieldCard.title} data-testid="field-card" className="absolute bottom-9 left-2 right-2 max-h-[55%] overflow-y-auto overscroll-contain rounded-lg bg-[hsl(var(--card))] p-3 shadow-lg sm:left-auto sm:right-14 sm:max-h-[75%] sm:w-96">
+          <h3 className="mb-1 text-base font-semibold">{fieldCard.title}</h3>
+          {fieldCard.content}
+        </section>
+      )}
       <MapCard
         cards={cards} at={tapped?.at ?? 0} workLinks={workLinks}
         onPick={(at) => setTapped(tapped && { ...tapped, at })}
@@ -390,7 +444,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
   );
 }
 
-function MapUnavailable({ height }: { height: number }) {
+function MapUnavailable({ height }: { height: number | string }) {
   return (
     <div className={`${frame} flex items-center justify-center p-4 text-center text-xs text-[hsl(var(--muted-foreground))]`} style={{ height }} data-testid="farm-map-unavailable">
       The map cannot open on this device. Pins and coordinates still save with each task.
@@ -401,6 +455,6 @@ function MapUnavailable({ height }: { height: number }) {
 /** The farm map: the farm's shapes, drawn simply or on the 2024 photo, with numbered task pins. */
 export function FarmMap(props: FarmMapProps) {
   const [supported] = useState(webglAvailable);
-  if (!supported) return <MapUnavailable height={props.height ?? 280} />;
+  if (!supported) return <MapUnavailable height={props.fill ? '100%' : props.height ?? 280} />;
   return <LiveFarmMap {...props} />;
 }

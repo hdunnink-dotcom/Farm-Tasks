@@ -26,3 +26,4 @@ export * from "./farm-tasks";export * from "./google-connection";
 export * from "./farm-places";
 export * from "./farm-spray";
 export * from "./farm-map";
+export * from "./farm-field-log";

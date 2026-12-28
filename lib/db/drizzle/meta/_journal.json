@@ -169,6 +169,13 @@
       "when": 1798426545863,
       "tag": "0023_record_prefill",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798451391819,
+      "tag": "0024_field_log",
+      "breakpoints": true
     }
   ]
 }

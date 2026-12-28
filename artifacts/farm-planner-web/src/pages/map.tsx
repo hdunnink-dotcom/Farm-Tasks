@@ -4,6 +4,8 @@ import { useLocation, useSearch } from 'wouter';
 import { aucklandDate, PLACE_GROUPS } from '@workspace/planner-rules';
 import { FarmMap } from '@/components/farm-map';
 import { PlannerShell, TaskDetailsDialog } from '@/components/farm-planner';
+import { PlantingsView } from '@/components/field/plantings-view';
+import { TrapsView } from '@/components/field/traps-view';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { AUTH_DISABLED } from '@/lib/auth-config';
@@ -13,6 +15,9 @@ import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { hasTaskCoordinates } from '@/lib/task-map-links';
 
 const SMALLEST = 320;
+/** What the map is about. The last three have their own list. */
+const VIEWS = { jobs: 'Jobs', release: 'Hand release', planting: 'Planting', traps: 'Traps' };
+type View = keyof typeof VIEWS;
 
 /** The room from an element down to the menu bar, or to the bottom of the window. */
 function useRoomBelow() {
@@ -55,7 +60,9 @@ export default function MapPage() {
   const asked = params.get('jobs') ?? '';
   const which = (asked in MAP_JOBS ? asked : 'week') as MapJobs;
   const place = places.find((item) => item.id === params.get('place'));
-  const choose = (key: 'jobs' | 'place', value: string) => {
+  const wanted = params.get('show') ?? '';
+  const view = (wanted in VIEWS ? wanted : 'jobs') as View;
+  const choose = (key: 'jobs' | 'place' | 'show', value: string) => {
     if (value) params.set(key, value); else params.delete(key);
     navigate(params.size ? `/map?${params}` : '/map', { replace: true });
   };
@@ -75,7 +82,13 @@ export default function MapPage() {
   return (
     <PlannerShell loadSourceQuery={false}>
       <h1 className="sr-only">Farm map</h1>
-      <div className="flex flex-wrap items-center gap-2 p-2">
+      <div role="group" aria-label="What the map shows" className="flex gap-1 px-2 pt-2 sm:max-w-xl">
+        {(Object.keys(VIEWS) as View[]).map((key) => (
+          <button key={key} type="button" aria-pressed={view === key} onClick={() => choose('show', key === 'jobs' ? '' : key)}
+            className={`min-h-11 flex-auto rounded-lg border px-2 text-sm font-semibold ${view === key ? 'border-transparent bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))]'}`}>{VIEWS[key]}</button>
+        ))}
+      </div>
+      {view === 'jobs' ? <div className="flex flex-wrap items-center gap-2 p-2">
         <label className="min-w-0 flex-1 sm:max-w-60"><span className="sr-only">Jobs on the map</span>
           <select value={which} onChange={(event) => choose('jobs', event.target.value)} className={field}>
             {Object.entries(MAP_JOBS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -88,9 +101,13 @@ export default function MapPage() {
           </select>
         </label>
         {unplaced > 0 && <p role="status" className="w-full text-xs text-[hsl(var(--muted-foreground))] sm:w-auto">{unplaced} {unplaced === 1 ? 'job has' : 'jobs have'} no place on the map yet.</p>}
-      </div>
+      </div> : <div className="h-2" />}
       <div ref={ref}>
-        <FarmMap page pins={pins} job={place ? { task: '', placeIds: [place.id], latitude: place.latitude, longitude: place.longitude } : undefined} onOpen={setOpenId} workLinks height={height} />
+        {view === 'jobs' && <FarmMap page pins={pins} job={place ? { task: '', placeIds: [place.id], latitude: place.latitude, longitude: place.longitude } : undefined} onOpen={setOpenId} workLinks height={height} />}
+        {me && (view === 'release' || view === 'planting') && (
+          <PlantingsView key={view} view={view} scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} tasks={tasks} places={places} height={height} today={today} onOpenJob={setOpenId} onSaveTask={offline.saveTask} />
+        )}
+        {me && view === 'traps' && <TrapsView scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} height={height} today={today} />}
       </div>
       <TaskDetailsDialog task={open} places={places} noteScope={scope} isHarnold={isManager} onClose={() => setOpenId(null)}
         onMarkers={isManager ? saveMarkers(offline.saveTask) : undefined}

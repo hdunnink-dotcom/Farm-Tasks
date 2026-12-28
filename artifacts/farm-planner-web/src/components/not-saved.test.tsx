@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const api = vi.hoisted(() => ({ hours: vi.fn(), note: vi.fn() }));
-vi.mock('@workspace/api-client-react', async (importOriginal) => ({ ...(await importOriginal<typeof import('@workspace/api-client-react')>()), setMyTaskHours: api.hours, addCrewNote: api.note }));
+const api = vi.hoisted(() => ({ hours: vi.fn(), note: vi.fn(), check: vi.fn() }));
+vi.mock('@workspace/api-client-react', async (importOriginal) => ({ ...(await importOriginal<typeof import('@workspace/api-client-react')>()), setMyTaskHours: api.hours, addCrewNote: api.note, addTrapCheck: api.check }));
 
 import { flushHours, queueHours, refusedHours } from '@/lib/hours-outbox';
 import { flushNotes, queueNote, refusedNotes } from '@/lib/notes-outbox';
+import { flushField, queueCheck, refusedField } from '@/lib/field-outbox';
 import { NotSaved } from './not-saved';
 
 const refuse = () => Promise.reject(Object.assign(new Error('December 2026 is approved.'), { status: 409 }));
@@ -37,4 +38,17 @@ it('keeps the words of a refused note until they are removed', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
   expect(screen.queryByTestId('not-saved')).toBeNull();
   expect(refusedNotes('kit')).toEqual([]);
+});
+
+it('shows a refused trap check and sends it again', async () => {
+  const input = { trapId: 't1', day: '2026-12-29', caught: 'Rat', count: 1, newBait: false, note: '' };
+  queueCheck('kit', 'c1', input, 'Trap 1');
+  await flushField('kit', { mark: refuse, check: refuse, trap: refuse });
+  render(<NotSaved scope="kit" />);
+  expect(screen.getByTestId('not-saved').textContent).toContain('Check of Trap 1');
+  api.check.mockResolvedValue(undefined);
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.queryByTestId('not-saved')).toBeNull());
+  expect(api.check).toHaveBeenCalledWith('c1', input);
+  expect(refusedField('kit')).toEqual([]);
 });

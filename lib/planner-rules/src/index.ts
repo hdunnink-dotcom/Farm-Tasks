@@ -16,3 +16,5 @@ export * from "./tick-lists";
 export * from "./ph";
 export * from "./product-facts";
 export * from "./shopping";
+export * from "./plantings";
+export * from "./traps";

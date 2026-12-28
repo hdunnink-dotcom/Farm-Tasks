@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aucklandDate } from '@workspace/planner-rules';
 import { testJob } from '@/components/plan/plan-test-data';
 
-const shown = vi.hoisted(() => ({ map: {} as Record<string, any>, tasks: [] as unknown[] }));
+const shown = vi.hoisted(() => ({ map: {} as Record<string, any>, field: {} as Record<string, any>, tasks: [] as unknown[] }));
 vi.mock('@clerk/react', () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: 'kit' }) }));
 vi.mock('@/hooks/use-me', () => ({ useMe: () => ({ data: { clerkId: 'kit', role: 'worker', isManager: false } }) }));
 vi.mock('@/hooks/use-places', () => ({ usePlaces: () => ({ data: [
@@ -17,6 +17,9 @@ vi.mock('@/components/farm-planner', () => ({
   PlannerShell: ({ children }: { children: React.ReactNode }) => children,
   TaskDetailsDialog: ({ task }: { task?: { task: string } }) => task ? <p>Open: {task.task}</p> : null,
 }));
+
+vi.mock('@/components/field/plantings-view', () => ({ PlantingsView: (props: Record<string, any>) => { shown.field = props; return <p>Areas: {props.view}</p>; } }));
+vi.mock('@/components/field/traps-view', () => ({ TrapsView: () => <p>Traps here</p> }));
 
 import MapPage from './map';
 
@@ -49,5 +52,21 @@ describe('the map page', () => {
     expect(screen.queryByText('Somewhere')).toBeNull();
     fireEvent.change(screen.getByLabelText('Go to a place'), { target: { value: '' } });
     expect(shown.map.job).toBeUndefined();
+  });
+
+  it('switches between jobs, hand release, planting and traps, and keeps it in the address', async () => {
+    shown.tasks = [testJob('a', { task: 'Mow' })];
+    const memory = show('/map?show=release');
+    expect(await screen.findByText('Areas: release')).toBeTruthy();
+    expect(screen.queryByLabelText('Jobs on the map')).toBeNull();
+    shown.field.onOpenJob('a');
+    expect(await screen.findByText('Open: Mow')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Planting' }));
+    expect(screen.getByText('Areas: planting')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Traps' }));
+    expect(await screen.findByText('Traps here')).toBeTruthy();
+    expect(memory.history?.at(-1)).toBe('/map?show=traps');
+    fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
+    expect(screen.getByLabelText('Jobs on the map')).toBeTruthy();
   });
 });
