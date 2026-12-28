@@ -76,7 +76,8 @@ box["env"] = [item for item in box.get("env", []) if item["name"] not in own] + 
     {"name": "FARM_PUBLIC_ORIGIN", "value": f"https://{copy}-{number}.{region}.run.app"},
     {"name": "FARM_IN_PROCESS_SCHEDULERS", "value": "false"},
 ]
-json.dump({"apiVersion": live["apiVersion"], "kind": live["kind"], "metadata": {"name": copy, "namespace": number, "annotations": keep},
+# No namespace: with one, gcloud looks up the project number through the Cloud Resource Manager API, which this project has off.
+json.dump({"apiVersion": live["apiVersion"], "kind": live["kind"], "metadata": {"name": copy, "annotations": keep},
            "spec": {"template": {"metadata": {"annotations": shape}, "spec": template["spec"]}, "traffic": [{"percent": 100, "latestRevision": True}]}},
           open(f"{work}/copy.json", "w"))
 open(f"{work}/account", "w").write(template["spec"].get("serviceAccountName") or f"{number}-compute@developer.gserviceaccount.com")
