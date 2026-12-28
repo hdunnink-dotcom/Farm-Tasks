@@ -367,8 +367,8 @@ export default function TasksPage() {
     const next = order[(order.indexOf(task.urgency) + 1) % order.length];
     void offline.saveTask(task, { task: task.task, urgency: next }).then(() => setFeedback(`Priority changed to ${next}.`));
   };
+  // The card's own Delete window has already asked.
   const remove = (task: FarmTask) => {
-    if (!window.confirm(`Delete “${task.task}”? This removes it from the connected sheet.`)) return;
     void offline.removeTask(task).then(() => setFeedback(offline.online ? 'Task deleted from the fieldbook.' : 'Task deleted offline. Pending sync.'));
   };
   const retryPending = async () => {

@@ -244,8 +244,8 @@ export default function HomePage() {
     }
   };
 
+  // The card's own Delete window has already asked.
   const handleDelete = (task: FarmTask) => {
-    if (!window.confirm(`Remove “${task.task}” from the fieldbook?`)) return;
     void offline.removeTask(task).then(() => {
       setFeedback(offline.online ? 'Task removed.' : 'Task removed offline. Pending sync.');
     });

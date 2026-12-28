@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FarmTask } from '@workspace/api-client-react';
-import { TaskDetailsDialog } from './farm-planner';
+import { TaskCard, TaskDetailsDialog } from './farm-planner';
 
 vi.mock('@clerk/react', () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: true }) }));
 vi.mock('@/hooks/use-me', () => ({ useMe: () => ({ data: undefined }) }));
@@ -226,5 +226,16 @@ describe('Changes straight from the card', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     rerender(<TaskDetailsDialog task={job({ reviewStatus: 'approved', submittedById: 'w1' } as Partial<FarmTask>)} myId="w1" isHarnold={false} onEdit={onEdit} onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+});
+
+describe('Delete on a task card', () => {
+  it.each([['Cancel', 0], ['Delete', 1]])('%s asks once and does not open the job behind it', (answer, deleted) => {
+    const onDelete = vi.fn(); const onOpen = vi.fn();
+    render(<TaskCard task={job()} onToggle={vi.fn()} onEdit={vi.fn()} onDelete={onDelete} onOpen={onOpen} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Plant the swale' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: answer }));
+    expect(onDelete).toHaveBeenCalledTimes(deleted);
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });

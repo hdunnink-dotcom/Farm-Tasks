@@ -42,6 +42,7 @@ const state = vi.hoisted(() => ({
   },
   offlineTasks: [] as Array<Record<string, unknown>>,
   serverChecked: false,
+  removeTask: vi.fn(async () => undefined),
     settings: undefined as { groups: string[]; locations: string[] } | undefined,
 }));
 
@@ -110,7 +111,7 @@ vi.mock('@/lib/offline-fieldbook', () => {
       refresh: vi.fn(),
       refetch: vi.fn(),
       saveTask: vi.fn(),
-      removeTask: vi.fn(),
+      removeTask: state.removeTask,
       resolveConflict: vi.fn(),
     }),
   };
@@ -125,7 +126,7 @@ vi.mock('@/components/farm-planner', () => ({
   SourcePill: () => null,
   SyncNotice: () => null,
       RetryPendingChangesButton: () => null,
-  TaskCard: ({ task }: { task: { id: string; task: string } }) => <div data-testid={`task-card-${task.id}`}>{task.task}</div>,
+  TaskCard: ({ task, onDelete }: { task: { id: string; task: string }; onDelete: () => void }) => <div data-testid={`task-card-${task.id}`}>{task.task}<button type="button" onClick={onDelete}>Confirmed delete {task.id}</button></div>,
   TaskSkeleton: () => <div data-testid="tasks-loading" />,
   UrgencyPill: () => null,
   TaskDetailsDialog: () => null,
@@ -258,6 +259,16 @@ describe('All Tasks search', () => {
     expect(searchRow.contains(searchInput)).toBe(true);
     expect(searchRow.compareDocumentPosition(filterCriteria) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(searchInput.className).toContain('min-h-12');
+  });
+
+  it('does not ask again once Delete is confirmed on the card', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderReadyTasks();
+    await screen.findByTestId('task-card-task-a');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmed delete task-a' })); });
+    expect(ask).not.toHaveBeenCalled();
+    expect(state.removeTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-a' }));
+    ask.mockRestore();
   });
 
   it('filters task results as search text is entered', async () => {

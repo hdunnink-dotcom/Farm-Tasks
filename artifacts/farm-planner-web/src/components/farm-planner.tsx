@@ -477,7 +477,8 @@ export function TaskCard({ task, onToggle, onEdit, onDelete, onOpen, onToggleSub
             )}
           </div>
         </div>
-        <div className="flex shrink-0 gap-1 opacity-100 transition-opacity">
+        {/* Clicks in the Delete window reach the card too, and would open the job behind it. */}
+        <div onClick={(event) => event.stopPropagation()} className="flex shrink-0 gap-1 opacity-100 transition-opacity">
           <button type="button" onClick={(event) => { event.stopPropagation(); onEdit(); }} data-testid={`button-edit-task-${task.id}`} className="flex size-11 items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]" aria-label={`Edit ${task.task}`}><Settings2 size={17} /></button>
           <AlertDialog.Root>
             <AlertDialog.Trigger asChild>
