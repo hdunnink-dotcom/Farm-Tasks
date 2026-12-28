@@ -6,6 +6,7 @@ import { db, farmMembers } from "@workspace/db";
 import { currentMember, isHarnold, isMaster, requireMember } from "../lib/farm-access";
 import { migrateSheetTaskAssignee } from "../lib/farm-sheet";
 import { isPracticeCopy, refusedInPractice } from "../lib/practice";
+import { viewAsId } from "../lib/view-as";
 import { publicOrigin } from "../lib/public-origin";
 
 const router: IRouter = Router();
@@ -27,7 +28,8 @@ router.get("/me", async (req, res): Promise<void> => {
       });
       return;
     }
-    res.json({ ...member, isManager: isMaster(member), isHarnold: isHarnold(member), practice: isPracticeCopy() });
+    const viewing = viewAsId(req) === member.clerkId && getAuth(req).userId !== member.clerkId;
+    res.json({ ...member, isManager: isMaster(member), isHarnold: isHarnold(member), practice: isPracticeCopy(), viewing });
   } catch (error) {
     req.log?.error?.({ err: error }, "Could not finish farm member sign-in");
     res.status(503).json({

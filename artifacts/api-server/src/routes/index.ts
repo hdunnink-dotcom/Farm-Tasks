@@ -22,9 +22,11 @@ import stockRouter from "./stock";
 import placesRouter from "./places";
 import googleConnectionRouter from "./google-connection";
 import internalRouter from "./internal";
+import { lookOnly } from "../lib/view-as";
 
 const router: IRouter = Router();
 
+router.use(lookOnly);
 router.use(healthRouter);
 router.use(tasksRouter);
 router.use(attachmentsRouter);

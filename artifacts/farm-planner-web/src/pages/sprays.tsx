@@ -7,14 +7,15 @@ import { usePlaces } from '@/hooks/use-places';
 import { useSprayPlan } from '@/hooks/use-spray-plan';
 import { withOwnJobs } from '@/lib/spray-plan';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { activeIdentity } from '@/lib/view-as';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 
 /** Every planned spray for the whole crew, to read or print. */
 export default function SpraysPage() {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const member = useMe(AUTH_DISABLED || Boolean(isLoaded && isSignedIn)).data;
-  const activeIdentity = AUTH_DISABLED ? 'test-master' : userId ?? null;
-  const scope = member && member.clerkId === activeIdentity ? member.clerkId : null;
+  const identity = activeIdentity(userId);
+  const scope = member && member.clerkId === identity ? member.clerkId : null;
   const offline = useOfflineFieldbook(true, scope);
   const places = usePlaces(Boolean(scope)).data ?? [];
   const mine = scope && offline.readyForScope ? offline.tasks : [];

@@ -11,6 +11,7 @@ import { TrapsView } from '@/components/field/traps-view';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { activeIdentity } from '@/lib/view-as';
 import { isRegularJob, keepRegularJobs, MAP_JOBS, mapJobs, movedJobs, regularJobsKept, spotPins, type MapJobs } from '@/lib/map-jobs';
 import type { MapPicture } from '@/lib/map-picture';
 import { saveMarkers } from '@/lib/save-markers';
@@ -57,8 +58,8 @@ function printWhenReady() {
 export default function MapPage() {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const member = useMe(AUTH_DISABLED || Boolean(isLoaded && isSignedIn)).data;
-  const activeIdentity = AUTH_DISABLED ? 'test-master' : userId ?? null;
-  const me = member && member.clerkId === activeIdentity ? member : null;
+  const identity = activeIdentity(userId);
+  const me = member && member.clerkId === identity ? member : null;
   const scope = me?.clerkId ?? null;
   const isManager = me?.role === 'master';
   const offline = useOfflineFieldbook(true, scope);

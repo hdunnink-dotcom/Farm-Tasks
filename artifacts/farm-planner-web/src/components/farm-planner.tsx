@@ -5,6 +5,7 @@ import { JobMap } from '@/components/job-map';
 import type { withMarkers } from '@/lib/job-markers';
 import { useAuth, UserButton } from '@clerk/react';
 import { PracticeBar } from '@/components/practice-bar';
+import { ViewAsBar } from '@/components/view-as-bar';
 import { NotSaved } from '@/components/not-saved';
 import { useMe } from '@/hooks/use-me';
 import { useNeedsYouCount } from '@/hooks/use-moves';
@@ -194,6 +195,7 @@ export function PlannerShell({
       </aside>
       <main className="planner-main">
         {shellMe?.practice && <PracticeBar />}
+        {shellMe && <ViewAsBar me={shellMe} />}
         <header className="mobile-topbar items-center justify-between border-b border-[hsl(var(--border))] bg-[hsl(42_45%_97%/.92)] px-5 py-4 backdrop-blur-md">
           <Link href="/" data-testid="link-mobile-brand"><FieldMark compact /></Link>
           <div className="flex min-w-0 items-center gap-1">

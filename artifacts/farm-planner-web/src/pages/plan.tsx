@@ -28,6 +28,7 @@ import { ToBuyCounts } from '@/components/plan/to-buy';
 import { useRainyDays } from '@/hooks/use-rainy-days';
 import { toast } from '@/hooks/use-toast';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { activeIdentity } from '@/lib/view-as';
 import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { useMe } from '@/hooks/use-me';
@@ -39,8 +40,8 @@ export default function PlanPage() {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const canReadTasks = AUTH_DISABLED || (isLoaded && isSignedIn);
   const memberQuery = useMe(canReadTasks);
-  const activeIdentity = AUTH_DISABLED ? 'test-master' : userId ?? null;
-  const member = memberQuery.data?.clerkId === activeIdentity ? memberQuery.data : null;
+  const identity = activeIdentity(userId);
+  const member = memberQuery.data?.clerkId === identity ? memberQuery.data : null;
   const accountScope = member?.clerkId ?? null;
   const offline = useOfflineFieldbook(true, accountScope);
   const width = useWindowWidth();

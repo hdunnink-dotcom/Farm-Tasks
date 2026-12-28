@@ -24,6 +24,7 @@ import { TaskFormDialog } from '@/components/task-form-dialog';
 import { CompactTaskCreate } from '@/components/compact-task-create';
 import { uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { activeIdentity } from '@/lib/view-as';
 import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { HoursReminder } from '@/components/hours/hours-reminder';
@@ -63,10 +64,10 @@ function readHomeView(): HomeView {
 export default function HomePage() {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const canReadTasks = AUTH_DISABLED || (isLoaded && isSignedIn);
-  const activeIdentity = AUTH_DISABLED ? 'test-master' : userId ?? null;
+  const identity = activeIdentity(userId);
   const queryClient = useQueryClient();
   const memberQuery = useMe(canReadTasks);
-  const member = memberQuery.data?.clerkId === activeIdentity ? memberQuery.data : null;
+  const member = memberQuery.data?.clerkId === identity ? memberQuery.data : null;
   const workersQuery = useWorkers(member?.role === 'master');
   const workers = workersQuery.data ?? [];
 
@@ -82,7 +83,7 @@ export default function HomePage() {
   // Ticked-off work stays in place (struck through) until the next refresh, so a mis-tap is easy to undo.
   const [justCompleted, setJustCompleted] = useState<Set<string>>(() => new Set());
   const stagedCreatedTask = useRef<FarmTask | null>(null);
-  const accountScope = member?.clerkId === activeIdentity ? member.clerkId : null;
+  const accountScope = member?.clerkId === identity ? member.clerkId : null;
   const offline = useOfflineFieldbook(false, accountScope);
   useEffect(() => {
     setDetailTask(undefined);
@@ -91,7 +92,7 @@ export default function HomePage() {
     setQuickOpen(false);
     setFilled(undefined);
     setFeedback('');
-  }, [activeIdentity]);
+  }, [identity]);
   const isOwner = member?.role === 'master';
   const savedMixes = useSavedMixes(Boolean(accountScope) && isOwner).data;
   const sprayProducts = useSpraySetup(Boolean(accountScope) && isOwner).data?.products;

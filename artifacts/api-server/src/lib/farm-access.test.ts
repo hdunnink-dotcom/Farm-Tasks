@@ -243,3 +243,49 @@ describe("farm access invitation linking", () => {
     } as never)).toBe(false);
   });
 });
+
+describe("seeing the app as one of the crew", () => {
+  const kit = { clerkId: "user_worker_1", displayName: "Kit", role: "master", status: "active" };
+  const lou = { clerkId: "lou", displayName: "Lou", role: "worker", status: "active" };
+  const asLou = { headers: { "x-farm-view-as": "lou" } } as never;
+  const answers = (...rows: unknown[][]) => rows.forEach((found) => state.select.mockReturnValueOnce({ from: () => ({ where: () => Promise.resolve(found) }) }));
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv("FARM_AUTH_DISABLED", "false");
+    vi.stubEnv("FARM_MASTER_CLERK_USER_ID", "user_worker_1");
+    state.select.mockReset();
+    state.update.mockReset();
+  });
+
+  it("shows a manager what that worker sees", async () => {
+    answers([kit], [lou]);
+    const { currentMember } = await import("./farm-access");
+    await expect(currentMember(asLou)).resolves.toEqual(lou);
+  });
+
+  it("never lets a worker see it as somebody else", async () => {
+    vi.stubEnv("FARM_MASTER_CLERK_USER_ID", "somebody-else");
+    const sam = { ...kit, displayName: "Sam", role: "worker" };
+    answers([sam], [lou]);
+    const { currentMember } = await import("./farm-access");
+    await expect(currentMember(asLou)).resolves.toEqual(sam);
+    expect(state.select).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["another manager", { ...lou, role: "manager" }],
+    ["someone who has left", { ...lou, status: "revoked" }],
+  ])("stays the manager's own view for %s", async (_who, found) => {
+    answers([kit], [found]);
+    const { currentMember } = await import("./farm-access");
+    await expect(currentMember(asLou)).resolves.toEqual(kit);
+  });
+
+  it("asks nothing extra in the normal view", async () => {
+    answers([kit]);
+    const { currentMember } = await import("./farm-access");
+    await expect(currentMember({ headers: {} } as never)).resolves.toEqual(kit);
+    expect(state.select).toHaveBeenCalledOnce();
+  });
+});

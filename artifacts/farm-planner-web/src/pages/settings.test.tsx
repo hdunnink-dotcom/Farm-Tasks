@@ -199,3 +199,17 @@ describe('Farm Defaults ordering', () => {
     expect(link.textContent).toContain('Spray list');
   });
 });
+
+describe('The view of the crew', () => {
+  it('opens from the team list, for people who have signed in', async () => {
+    const worker = { role: 'worker', email: 'x@example.com' };
+    vi.mocked(global.fetch).mockImplementation(async (input) => ({
+      ok: true,
+      json: async () => String(input).includes('/api/me') ? { isManager: true, role: 'manager' }
+        : String(input).includes('/api/team') ? [{ ...worker, clerkId: 'lou', displayName: 'Lou', status: 'active' }, { ...worker, clerkId: 'ari', displayName: 'Ari', status: 'invited' }] : [],
+    } as Response));
+    render(<SettingsPage />);
+    expect(await screen.findByRole('button', { name: 'See the app as Lou' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'See the app as Ari' })).toBeNull();
+  });
+});

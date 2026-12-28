@@ -13,6 +13,8 @@ export interface MeResponse {
   oddJobs?: boolean;
   /** This is the copy to try things in, not the real plan. */
   practice?: boolean;
+  /** A manager has this worker's view open. */
+  viewing?: boolean;
 }
 
 export function apiErrorStatus(error: unknown): number | null {

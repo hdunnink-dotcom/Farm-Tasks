@@ -20,6 +20,7 @@ import { CompactTaskCreate } from '@/components/compact-task-create';
 import { CURRENT_MONTH, localMonthKey, monthLabel, monthOptions } from '@/lib/task-month';
 import { attachmentErrorMessage, uploadFarmAttachment } from '@/lib/farm-attachment-upload';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { activeIdentity } from '@/lib/view-as';
 import { saveMarkers } from '@/lib/save-markers';
 import { defaultTaskViewPreferences, normalizeTaskViewPreferences, readTaskViewPreferences, useOfflineFieldbook, writeTaskViewPreferences, type TaskViewPreferences } from '@/lib/offline-fieldbook';
 import { useFinishJob } from '@/hooks/use-finish-job';
@@ -58,9 +59,9 @@ export default function TasksPage() {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const clerk = useClerk();
   const canReadTasks = AUTH_DISABLED || (isLoaded && isSignedIn);
-  const activeIdentity = AUTH_DISABLED ? 'test-master' : userId ?? null;
+  const identity = activeIdentity(userId);
   const memberQuery = useMe(canReadTasks);
-  const member = memberQuery.data?.clerkId === activeIdentity ? memberQuery.data : null;
+  const member = memberQuery.data?.clerkId === identity ? memberQuery.data : null;
   const workersQuery = useWorkers(member?.role === 'master');
   const workers = workersQuery.data ?? [];
   const queryClient = useQueryClient();
@@ -84,7 +85,7 @@ export default function TasksPage() {
   const [renewingAccess, setRenewingAccess] = useState(false);
   const [formError, setFormError] = useState('');
   const [handoffError, setHandoffError] = useState('');
-  const accountScope = member?.clerkId === activeIdentity ? member.clerkId : null;
+  const accountScope = member?.clerkId === identity ? member.clerkId : null;
   const places = usePlaces(Boolean(accountScope)).data ?? [];
   const savedMixesQuery = useSavedMixes(Boolean(accountScope) && member?.role === 'master');
   const savedMixes = savedMixesQuery.data;
@@ -103,7 +104,7 @@ export default function TasksPage() {
     setDialogOpen(false);
     setHandoffError('');
     handledHandoff.current = '';
-  }, [activeIdentity]);
+  }, [identity]);
   const farmSettingsQuery = useGetFarmSettings({
     query: {
       queryKey: getGetFarmSettingsQueryKey(),

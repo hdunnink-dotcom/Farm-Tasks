@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight, RefreshCw, CalendarDays, MapPin, Prin
 import { type FarmTask } from '@workspace/api-client-react';
 import { ErrorState, PageHeader, PlannerShell, RetryPendingChangesButton, SourcePill, SyncNotice, TaskDetailsDialog } from '@/components/farm-planner';
 import { AUTH_DISABLED } from '@/lib/auth-config';
+import { activeIdentity } from '@/lib/view-as';
 import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { useFinishJob } from '@/hooks/use-finish-job';
@@ -27,11 +28,11 @@ export default function WeekPage() {
   const { isLoaded, isSignedIn, userId } = useAuth();
   const canReadTasks = AUTH_DISABLED || (isLoaded && isSignedIn);
   const memberQuery = useMe(canReadTasks);
-  const activeIdentity = AUTH_DISABLED ? 'test-master' : userId ?? null;
-  const member = memberQuery.data?.clerkId === activeIdentity ? memberQuery.data : null;
+  const identity = activeIdentity(userId);
+  const member = memberQuery.data?.clerkId === identity ? memberQuery.data : null;
   const workersQuery = useWorkers(member?.role === 'master');
   const workers = workersQuery.data ?? [];
-  const accountScope = member?.clerkId === activeIdentity ? member.clerkId : null;
+  const accountScope = member?.clerkId === identity ? member.clerkId : null;
   const places = usePlaces(Boolean(accountScope)).data ?? [];
   const offline = useOfflineFieldbook(true, accountScope);
   const myPin = (usePins(Boolean(accountScope)).data ?? []).find((pin) => pin.memberId === accountScope);
@@ -47,7 +48,7 @@ export default function WeekPage() {
   useEffect(() => {
     setDetailTask(undefined);
     setSelectedWorkerId('me');
-  }, [activeIdentity]);
+  }, [identity]);
 
   const tasks = accountScope && offline.readyForScope ? offline.tasks : [];
 

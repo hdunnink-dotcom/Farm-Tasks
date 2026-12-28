@@ -111,7 +111,7 @@ async function getTeam(): Promise<{ status: number; body: unknown }> {
   }
 }
 
-async function getMe(): Promise<{ status: number; body: unknown }> {
+async function getMe(headers: Record<string, string> = {}): Promise<{ status: number; body: unknown }> {
   const app = express();
   app.use(router);
   const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
@@ -120,7 +120,7 @@ async function getMe(): Promise<{ status: number; body: unknown }> {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Test server did not expose a TCP port.");
   try {
-    const response = await fetch(`http://127.0.0.1:${address.port}/me`);
+    const response = await fetch(`http://127.0.0.1:${address.port}/me`, { headers });
     return { status: response.status, body: await response.json() };
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
@@ -509,6 +509,19 @@ describe("GET /team", () => {
     expect(response.status).toBe(403);
     expect(response.body).toEqual({ error: "Only the farm owner can manage workers." });
     expect(state.select).not.toHaveBeenCalled();
+  });
+});
+
+describe("the view of one of the crew", () => {
+  it("tells the screen that it is somebody else's", async () => {
+    state.currentMember.mockResolvedValue({ clerkId: "lou", role: "worker" });
+    expect((await getMe({ "x-farm-view-as": "lou" })).body).toMatchObject({ clerkId: "lou", viewing: true });
+    expect((await getMe()).body).toMatchObject({ viewing: false });
+  });
+
+  it("doesn't when the manager got the own view", async () => {
+    state.currentMember.mockResolvedValue({ clerkId: "user_worker_1", role: "manager" });
+    expect((await getMe({ "x-farm-view-as": "gone" })).body).toMatchObject({ viewing: false });
   });
 });
 

@@ -4,6 +4,7 @@ import { db, farmMembers, type FarmMember } from "@workspace/db";
 import type { Request } from "express";
 import { migrateSheetTaskAssignee } from "./farm-sheet";
 import { internalMemberId } from "./internal-auth";
+import { viewAsId } from "./view-as";
 
 export type FarmRole = "manager" | "master" | "worker";
 
@@ -77,7 +78,16 @@ async function bootstrapOwner(member: FarmMember): Promise<FarmMember> {
   return promoted ?? member;
 }
 
+/** Whoever is signed in, or the worker whose view a manager has open. */
 export async function currentMember(req: Request): Promise<FarmMember | null> {
+  const member = await signedInMember(req);
+  const asked = viewAsId(req);
+  if (!asked || !isMaster(member)) return member;
+  const [seen] = await db.select().from(farmMembers).where(eq(farmMembers.clerkId, asked));
+  return seen && isWorker(seen) ? seen : member;
+}
+
+async function signedInMember(req: Request): Promise<FarmMember | null> {
   if (authDisabled) {
     return {
       clerkId: "test-master",

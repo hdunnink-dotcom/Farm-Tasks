@@ -50,6 +50,13 @@ export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
   _authTokenGetter = getter;
 }
 
+let _requestHeaders: (() => Record<string, string>) | null = null;
+
+/** Headers to send with every request. Asked again each time; `null` clears it. */
+export function setRequestHeaders(getter: (() => Record<string, string>) | null): void {
+  _requestHeaders = getter;
+}
+
 function isRequest(input: RequestInfo | URL): input is Request {
   return typeof Request !== "undefined" && input instanceof Request;
 }
@@ -363,6 +370,8 @@ export async function customFetch<T = unknown>(
       headers.set("authorization", `Bearer ${token}`);
     }
   }
+
+  for (const [name, value] of Object.entries(_requestHeaders?.() ?? {})) headers.set(name, value);
 
   const requestInfo = { method, url: resolveUrl(input) };
 

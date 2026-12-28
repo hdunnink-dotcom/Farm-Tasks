@@ -3,10 +3,12 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { keepAtlasLinks } from '@/lib/atlas-links';
+import { sendViewAs } from '@/lib/view-as';
 
 import './index.css';
 
 keepAtlasLinks();
+sendViewAs();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
