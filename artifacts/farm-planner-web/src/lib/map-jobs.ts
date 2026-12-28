@@ -5,7 +5,7 @@ import { pinRows, type MapPin } from '@/lib/map-pins';
 import { hasTaskCoordinates } from '@/lib/task-map-links';
 
 export const MAP_JOBS = {
-  today: 'Today', week: 'This week', month: 'This month', months3: 'Next 3 months', months6: 'Next half year', year: 'Next year', open: 'All open jobs', none: 'No jobs',
+  today: 'Today', week: 'This week', month: 'This month', nextMonth: 'Next month', months3: 'Next 3 months', months6: 'Next half year', year: 'Next year', open: 'All open jobs', none: 'No jobs',
 } as const;
 export type MapJobs = keyof typeof MAP_JOBS;
 
@@ -29,7 +29,10 @@ function range(which: Exclude<MapJobs, 'open' | 'none'>, today: string): [from: 
     const monday = daysOn(today, -((dayOfWeek(today) + 6) % 7));
     return [monday, daysOn(monday, 6)];
   }
-  if (which === 'month') return [`${today.slice(0, 7)}-01`, `${today.slice(0, 7)}-31`];
+  if (which === 'month' || which === 'nextMonth') {
+    const month = (which === 'month' ? today : monthsOn(`${today.slice(0, 7)}-01`, 1)).slice(0, 7);
+    return [`${month}-01`, `${month}-31`];
+  }
   return [today, monthsOn(today, { months3: 3, months6: 6, year: 12 }[which])];
 }
 

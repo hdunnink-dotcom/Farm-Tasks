@@ -32,6 +32,12 @@ describe('jobs on the map page', () => {
     expect(ids(mapJobs([at('in', { scheduledDates: ['2027-02-28'] }), at('out', { scheduledDates: ['2027-03-01'] })], 'months6', '2026-08-31'))).toBe('in');
   });
 
+  it('shows next month from its first to its last day, over new year too', () => {
+    const jobs = [at('this', { scheduledDates: ['2026-12-31'] }), at('first', { scheduledDates: ['2027-01-01'] }), at('last', { scheduledDates: ['2027-01-31'] }), at('after', { scheduledDates: ['2027-02-01'] })];
+    expect(ids(mapJobs(jobs, 'nextMonth', '2026-12-31'))).toBe('first last');
+    expect(ids(mapJobs(jobs, 'nextMonth', '2027-01-31'))).toBe('after');
+  });
+
   it('puts jobs on the same spot under one pin that says how many', () => {
     const pins = spotPins([at('a', { task: 'Mow' }), at('b', { task: 'Prune' }), at('c', { latitude: -41.2 }), at('d', { latitude: null })]);
     expect(pins.map(({ id, number, label }) => ({ id, number, label }))).toEqual([{ id: 'a', number: 2, label: '2 jobs here' }, { id: 'c', number: 1, label: expect.any(String) }]);
