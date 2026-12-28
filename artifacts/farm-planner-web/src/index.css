@@ -1152,3 +1152,73 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
 }
 
+
+/* The printed farm map: the map on its own page, lying down when the view is wide, then its jobs. */
+@page farm-map-wide {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  /* Nothing of the app may come before it, or the printer adds an empty page. */
+  body:has(> .map-print) > :not(.map-print) {
+    display: none !important;
+  }
+
+  .map-print-page {
+    break-after: page;
+    break-inside: avoid;
+  }
+
+  .map-print-page.is-wide {
+    page: farm-map-wide;
+  }
+
+  .map-print-page:last-child {
+    break-after: auto;
+  }
+
+  .map-print-picture {
+    position: relative;
+    width: 100%;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .map-print-picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 1px solid #8a968f;
+  }
+
+  .map-print-pin {
+    position: absolute;
+    min-width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border: 1.5px solid #fff;
+    border-radius: 10px;
+    background: #1f3d2d;
+    color: #fff;
+    font-size: 8.5pt;
+    font-weight: 700;
+    line-height: 17px;
+    text-align: center;
+  }
+
+  .map-print-jobs {
+    margin-top: 0;
+  }
+
+  .map-print .route-print-number {
+    width: auto;
+    min-width: 17px;
+    padding: 0 3px;
+    border-radius: 9px;
+  }
+
+  .map-print-row {
+    white-space: pre-line;
+  }
+}

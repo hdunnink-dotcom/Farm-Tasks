@@ -41,6 +41,7 @@ vi.mock("@workspace/db", () => ({
 
 vi.mock("../lib/farm-access", () => ({
   currentMember: state.currentMember,
+  isHarnold: () => false,
   isMaster: state.isMaster,
   requireMember: state.requireMember,
 }));
@@ -508,5 +509,26 @@ describe("GET /team", () => {
     expect(response.status).toBe(403);
     expect(response.body).toEqual({ error: "Only the farm owner can manage workers." });
     expect(state.select).not.toHaveBeenCalled();
+  });
+});
+
+describe("the practice copy", () => {
+  beforeEach(() => vi.stubEnv("PRACTICE_COPY", "true"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("says that it is one", async () => {
+    state.currentMember.mockResolvedValue({ clerkId: "lou", role: "worker" });
+    expect((await getMe()).body).toMatchObject({ clerkId: "lou", practice: true });
+  });
+
+  it("sends no real invitations", async () => {
+    vi.clearAllMocks();
+    state.requireMember.mockResolvedValue({ clerkId: "kit", role: "manager" });
+    state.isMaster.mockReturnValue(true);
+    for (const response of [await postInvite({ email: "ari@example.com", displayName: "Ari" }), await postResend("pending:1")]) {
+      expect(response).toMatchObject({ status: 409, body: { error: expect.stringMatching(/practice copy/i) } });
+    }
+    expect(state.clerkCreate).not.toHaveBeenCalled();
+    expect(state.clerkRevoke).not.toHaveBeenCalled();
   });
 });

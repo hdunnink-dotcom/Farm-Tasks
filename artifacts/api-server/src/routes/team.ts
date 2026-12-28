@@ -5,6 +5,7 @@ import { clerkClient, getAuth } from "@clerk/express";
 import { db, farmMembers } from "@workspace/db";
 import { currentMember, isHarnold, isMaster, requireMember } from "../lib/farm-access";
 import { migrateSheetTaskAssignee } from "../lib/farm-sheet";
+import { isPracticeCopy, refusedInPractice } from "../lib/practice";
 import { publicOrigin } from "../lib/public-origin";
 
 const router: IRouter = Router();
@@ -26,7 +27,7 @@ router.get("/me", async (req, res): Promise<void> => {
       });
       return;
     }
-    res.json({ ...member, isManager: isMaster(member), isHarnold: isHarnold(member) });
+    res.json({ ...member, isManager: isMaster(member), isHarnold: isHarnold(member), practice: isPracticeCopy() });
   } catch (error) {
     req.log?.error?.({ err: error }, "Could not finish farm member sign-in");
     res.status(503).json({
@@ -47,6 +48,7 @@ router.post("/team/invite", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member) return;
    if (!isMaster(member)) { res.status(403).json({ error: "Only the farm owner can invite workers." }); return; }
+  if (refusedInPractice(req, res)) return;
   const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
   const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : "";
    const requestedRole = req.body?.role === "manager" ? "manager" : "worker";
@@ -81,6 +83,7 @@ router.post("/team/:memberId/resend", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member) return;
     if (!isMaster(member)) { res.status(403).json({ error: "Only the farm owner can resend worker invitations." }); return; }
+  if (refusedInPractice(req, res)) return;
 
    const [invitee] = await db.select().from(farmMembers).where(eq(farmMembers.clerkId, req.params.memberId));
    if (!invitee || !["worker", "manager"].includes(invitee.role) || invitee.status !== "invited") {
@@ -117,6 +120,7 @@ router.post("/team/:memberId/revoke", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member) return;
     if (!isMaster(member)) { res.status(403).json({ error: "Only the farm owner can revoke worker invitations." }); return; }
+  if (refusedInPractice(req, res)) return;
 
   const [revoked] = await db.update(farmMembers)
     .set({ status: "revoked" })

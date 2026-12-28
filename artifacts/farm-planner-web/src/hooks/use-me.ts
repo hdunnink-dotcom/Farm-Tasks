@@ -11,6 +11,8 @@ export interface MeResponse {
   isHarnold: boolean;
   workDays?: number[];
   oddJobs?: boolean;
+  /** This is the copy to try things in, not the real plan. */
+  practice?: boolean;
 }
 
 export function apiErrorStatus(error: unknown): number | null {

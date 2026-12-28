@@ -53,4 +53,12 @@ describe("the scheduled tick", () => {
     expect(response.body.calendar).toEqual({ ok: true, result: "off" });
     expect(state.dailyPlan).toHaveBeenCalledOnce();
   });
+
+  it("does nothing in the practice copy", async () => {
+    vi.stubEnv("PRACTICE_COPY", "true");
+    expect((await tick()).body).toEqual({ practice: true });
+    expect(state.outbox).not.toHaveBeenCalled();
+    expect(state.remind).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
 });

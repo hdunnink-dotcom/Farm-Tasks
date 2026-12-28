@@ -7,7 +7,7 @@ function Priority({ urgency }: { urgency: FarmTask['urgency'] }) {
   return <span className={`route-print-priority is-${urgency.toLowerCase()}`}>{urgency}</span>;
 }
 
-function NoteBlocks({ blocks }: { blocks: NoteBlock[] }) {
+export function NoteBlocks({ blocks }: { blocks: NoteBlock[] }) {
   return (
     <>
       {blocks.map((block, index) => {

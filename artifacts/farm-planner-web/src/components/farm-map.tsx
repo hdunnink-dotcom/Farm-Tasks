@@ -9,6 +9,8 @@ import { ALWAYS_ON, areaLayers, AREAS_SOURCE, areaShade, BOUNDARY_COLOR, FARM_BO
 import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
 import { joinChoice, keepChoice, keptChoice, NOTHING_CHOSEN, openingChoice, quickView, shownLayers, switchGroup, tickLayer, type LayerChoice } from '@/lib/map-layer-choice';
 import type { MapPin } from '@/lib/map-pins';
+import { takeMapPicture, type MapPicture } from '@/lib/map-picture';
+import { toast } from '@/hooks/use-toast';
 import { cardOf, isPlanting, jobLayers, plantingLegend, SHOWN_LAYERS, shownShapes, type CardInfo, type ShownKey } from '@/lib/shown-layers';
 import { placeAt } from '@/lib/where-rules';
 
@@ -40,6 +42,10 @@ export type FarmMapProps = {
   page?: boolean;
   /** As high as the box it is in. */
   fill?: boolean;
+  /** A button on the map that turns something on or off, in full screen too. */
+  toggle?: { label: string; on: boolean; onClick: () => void };
+  /** Adds a Print button. It gives the picture of what the map shows, once full screen is closed. */
+  onPrint?: (picture: MapPicture) => void;
   /** An overview with its own list and details next to the map, such as hand release. */
   field?: FieldOverview;
 };
@@ -151,7 +157,7 @@ function onTop(map: HTMLElement | null, on: boolean) {
   if (on) { map.popover = 'manual'; map.showPopover(); } else map.removeAttribute('popover');
 }
 
-function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, onAdd, onMovePin, still = false, overlay, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false, fill = false, field }: FarmMapProps) {
+function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, onAdd, onMovePin, still = false, overlay, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false, fill = false, toggle, onPrint, field }: FarmMapProps) {
   const picking = Boolean(onPick);
   const { focus, layers, atlasLink } = useJobFocus(picking ? { task: '', placeIds: pickedIds ?? [] } : job);
   const areas = usePlaceShapes(picking).data;
@@ -409,9 +415,26 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
   const number = pin && !pin.jobs ? pin.number : undefined;
   const cards: CardInfo[] = pin ? jobs.map(({ title, rows }) => ({ title, number, kind: 'Job', rows, place: '' }))
     : tapped && 'shapes' in tapped && tappedShape ? tapped.shapes.map(({ key, index }) => cardOf(key, shapes[key]?.[index]?.properties ?? {})) : [];
+  const leaveFullScreen = () => frameBox.current?.querySelector<HTMLButtonElement>('.maplibregl-ctrl-shrink')?.click();
+  const [printing, setPrinting] = useState(false);
+  const print = async () => {
+    const [lib, map] = [libRef.current, mapRef.current];
+    if (!lib || !map) return;
+    setPrinting(true);
+    try {
+      const picture = await takeMapPicture(lib as never, map);
+      // The paper lies behind a map that fills the screen.
+      leaveFullScreen();
+      onPrint?.(picture);
+    } catch {
+      toast({ title: 'The map could not be printed. Try again.', variant: 'destructive' });
+    } finally {
+      setPrinting(false);
+    }
+  };
   const openPin = () => {
     // The job opens over the page, which full screen hides.
-    frameBox.current?.querySelector<HTMLButtonElement>('.maplibregl-ctrl-shrink')?.click();
+    leaveFullScreen();
     const opened = jobs[tapped?.at ?? 0];
     if (opened) onOpen?.(opened.id);
   };
@@ -436,9 +459,11 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
   return (
     <div ref={frameBox} className={frame} style={{ height: size }} data-testid="farm-map">
       <div ref={box} role="application" aria-label={ariaLabel} style={{ width: '100%', height: '100%' }} />
-      <div className="absolute left-2 top-2 flex gap-2">
+      <div className="pointer-events-none absolute left-2 right-14 top-2 flex flex-wrap gap-2 *:pointer-events-auto">
         <button type="button" aria-expanded={panelOpen} onClick={() => setPanelOpen(!panelOpen)} className={`${mapButton} bg-[hsl(var(--card))]`}>Layers</button>
         <button type="button" aria-pressed={photoOn} onClick={switchLook} className={`${mapButton} ${photoOn ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--card))]'}`}>2024 photo</button>
+        {toggle && <button type="button" aria-pressed={toggle.on} onClick={toggle.onClick} className={`${mapButton} ${toggle.on ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--card))]'}`}>{toggle.label}</button>}
+        {onPrint && loaded && <button type="button" disabled={printing} onClick={() => void print()} className={`${mapButton} bg-[hsl(var(--card))]`}>{printing ? 'Drawing…' : 'Print'}</button>}
       </div>
       {note && !panelOpen && <p role="status" data-testid="map-note" className="pointer-events-none absolute left-2 right-14 top-14 rounded-lg bg-[hsl(var(--card))] p-2 text-xs shadow">{note}</p>}
       {panelOpen && (

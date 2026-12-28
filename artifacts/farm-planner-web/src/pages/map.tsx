@@ -1,23 +1,25 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { useLocation, useSearch } from 'wouter';
 import { aucklandDate, PLACE_GROUPS } from '@workspace/planner-rules';
 import { FarmMap } from '@/components/farm-map';
 import { PlannerShell, TaskDetailsDialog } from '@/components/farm-planner';
+import { MapPrintSheet } from '@/components/map-print-sheet';
 import { PlantingsView } from '@/components/field/plantings-view';
 import { usePinMover } from '@/components/pin-mover';
 import { TrapsView } from '@/components/field/traps-view';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { AUTH_DISABLED } from '@/lib/auth-config';
-import { MAP_JOBS, mapJobs, movedJobs, spotPins, type MapJobs } from '@/lib/map-jobs';
+import { isRegularJob, keepRegularJobs, MAP_JOBS, mapJobs, movedJobs, regularJobsKept, spotPins, type MapJobs } from '@/lib/map-jobs';
+import type { MapPicture } from '@/lib/map-picture';
 import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { hasTaskCoordinates } from '@/lib/task-map-links';
 
 const SMALLEST = 320;
-/** What the map is about. The last three have their own list. */
-const VIEWS = { jobs: 'Jobs', release: 'Hand release', planting: 'Planting', traps: 'Traps' };
+/** What the map is about. Hand release, planting and traps have their own list. */
+const VIEWS = { jobs: 'Jobs', release: 'Hand release', planting: 'Planting', traps: 'Traps', orchard: 'Orchard' };
 type View = keyof typeof VIEWS;
 
 /** The room from an element down to the menu bar, or to the bottom of the window. */
@@ -40,6 +42,15 @@ function useRoomBelow() {
     return () => { window.removeEventListener('resize', measure); watch?.disconnect(); };
   }, []);
   return { ref, height };
+}
+
+/** Waits for the picture, and for full screen to close, or the paper stays white. */
+function printWhenReady() {
+  let stopped = false;
+  void Promise.all([...document.querySelectorAll<HTMLImageElement>('.map-print img')].map((image) => image.decode?.().catch(() => undefined)))
+    .then(() => new Promise((resolve) => setTimeout(resolve, document.fullscreenElement ? 600 : 50)))
+    .then(() => { if (!stopped) window.print(); });
+  return () => { stopped = true; };
 }
 
 /** The whole farm on one page, one tap from anywhere. */
@@ -69,11 +80,20 @@ export default function MapPage() {
   };
 
   const today = aucklandDate(new Date());
-  const { jobs, pins, unplaced } = useMemo(() => {
-    const jobs = mapJobs(tasks, which, today);
-    const spots = spotPins(jobs);
-    return { jobs, pins: spots, unplaced: jobs.filter((job) => !hasTaskCoordinates(job)).length };
-  }, [tasks, which, today]);
+  const orchard = view === 'orchard';
+  const onJobs = view === 'jobs' || orchard;
+  const [regular, setRegular] = useState(regularJobsKept);
+  const { jobs, pins, unplaced, hidden } = useMemo(() => {
+    const inTime = mapJobs(tasks, which, today);
+    const jobs = inTime.filter((job) => (orchard ? job.group === 'Orchards' : regular || !isRegularJob(job)));
+    return { jobs, pins: spotPins(jobs), unplaced: jobs.filter((job) => !hasTaskCoordinates(job)).length, hidden: orchard ? 0 : inTime.length - jobs.length };
+  }, [tasks, which, today, orchard, regular]);
+  const hiddenText = `${hidden} regular ${hidden === 1 ? 'job' : 'jobs'}`;
+
+  const [picture, setPicture] = useState<MapPicture | null>(null);
+  // The page's own choices may change after printing, and then the paper no longer fits.
+  useEffect(() => setPicture(null), [which, view, regular]);
+  useEffect(() => { if (picture) return printWhenReady(); return undefined; }, [picture]);
   const mover = usePinMover({
     pins, allowed: isManager,
     onSave: async (moves) => { for (const { task, spots } of movedJobs(jobs, moves, new Date().toISOString())) await offline.saveTask(task, { task: task.task, ...spots }); },
@@ -93,7 +113,7 @@ export default function MapPage() {
             className={`min-h-11 flex-auto rounded-lg border px-2 text-sm font-semibold ${view === key ? 'border-transparent bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))]'}`}>{VIEWS[key]}</button>
         ))}
       </div>
-      {view === 'jobs' ? <div className="flex flex-wrap items-center gap-2 p-2">
+      {onJobs ? <div className="flex flex-wrap items-center gap-2 p-2">
         <label className="min-w-0 flex-1 sm:max-w-60"><span className="sr-only">Jobs on the map</span>
           <select value={which} disabled={mover.moving} onChange={(event) => choose('jobs', event.target.value)} className={field}>
             {Object.entries(MAP_JOBS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -106,14 +126,16 @@ export default function MapPage() {
           </select>
         </label>
         {unplaced > 0 && <p role="status" className="w-full text-xs text-[hsl(var(--muted-foreground))] sm:w-auto">{unplaced} {unplaced === 1 ? 'job has' : 'jobs have'} no place on the map yet.</p>}
+        {hidden > 0 && <p className="w-full text-xs text-[hsl(var(--muted-foreground))] sm:w-auto">{hiddenText} hidden.</p>}
       </div> : <div className="h-2" />}
       <div ref={ref}>
-        {view === 'jobs' && <FarmMap page {...mover.map} job={place ? { task: '', placeIds: [place.id], latitude: place.latitude, longitude: place.longitude } : undefined} onOpen={setOpenId} workLinks height={height} />}
+        {onJobs && <FarmMap page {...mover.map} toggle={orchard || mover.moving ? undefined : { label: 'Regular jobs', on: regular, onClick: () => { keepRegularJobs(!regular); setRegular(!regular); } }} onPrint={mover.moving ? undefined : setPicture} job={place ? { task: '', placeIds: [place.id], latitude: place.latitude, longitude: place.longitude } : undefined} onOpen={setOpenId} workLinks height={height} />}
         {me && (view === 'release' || view === 'planting') && (
           <PlantingsView key={view} view={view} scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} tasks={tasks} places={places} height={height} today={today} onOpenJob={setOpenId} onSaveTask={offline.saveTask} />
         )}
         {me && view === 'traps' && <TrapsView scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} height={height} today={today} />}
       </div>
+      {picture && <MapPrintSheet title={`${orchard ? 'Orchard jobs' : 'Jobs'}: ${MAP_JOBS[which]}${place ? `, ${place.name}` : ''}`} note={hidden ? `${hiddenText} left out` : ''} jobs={jobs} today={today} picture={picture} />}
       <TaskDetailsDialog task={open} places={places} noteScope={scope} isHarnold={isManager} onClose={() => setOpenId(null)}
         onMarkers={isManager ? saveMarkers(offline.saveTask) : undefined}
         onEdit={isManager ? (job) => navigate(`/jobs?edit=${encodeURIComponent(job.id)}`) : undefined} />

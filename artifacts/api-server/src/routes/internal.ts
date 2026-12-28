@@ -5,6 +5,7 @@ import { scanTaskSourcesIfDue } from "../lib/claude-task-planner";
 import { runScheduledDailyPlanCheck } from "../lib/daily-plan";
 import { logger } from "../lib/logger";
 import { syncOrchardCalendar } from "../lib/orchard-calendar";
+import { isPracticeCopy } from "../lib/practice";
 import { processTaskOutbox } from "../lib/task-outbox";
 import { remindAboutHours } from "../lib/work-days";
 
@@ -37,6 +38,7 @@ router.post("/internal/tick", async (req, res) => {
     res.status(401).json({ error: "Unauthorised" });
     return;
   }
+  if (isPracticeCopy()) { res.json({ practice: true }); return; }
   const outbox = await step("sheet-outbox", processTaskOutbox);
   // The calendar link is off: the app is the plan and the calendar is kept as a backup.
   const calendar = await step("calendar-sync", async () => {

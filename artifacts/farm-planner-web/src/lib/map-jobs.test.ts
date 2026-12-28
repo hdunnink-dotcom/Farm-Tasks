@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { testJob } from '@/components/plan/plan-test-data';
-import { mapJobs, movedJobs, spotPins } from './map-jobs';
+import { mapJobs, isRegularJob, movedJobs, printedMap, spotPins } from './map-jobs';
 
 const at = (id: string, over = {}) => testJob(id, { latitude: -41.21, longitude: 172.9, ...over });
 const ids = (jobs: Array<{ id: string }>) => jobs.map((job) => job.id).join(' ');
@@ -56,5 +56,32 @@ describe('jobs on the map page', () => {
     const pins = spotPins([at('a', { markers: [{ id: 'm2', latitude: -41.3, longitude: 172.8 }] }), at('b', { latitude: -41.3, longitude: 172.8 })]);
     expect(pins.map(({ lat, number, jobs }) => [lat, number, jobs!.map((job) => job.id).join()])).toEqual([[-41.21, 1, 'a'], [-41.3, 2, 'a,b']]);
     expect(new Set(pins.map(({ id }) => id)).size).toBe(2);
+  });
+
+  it('knows the regular jobs: the orchard programme and what comes back often', () => {
+    const regular = (extra: Parameters<typeof testJob>[1]) => isRegularJob(testJob('a', extra));
+    expect(regular({ workType: 'Spraying' })).toBe(true);
+    expect(regular({ workType: 'Mowing and mulching', calendarEventId: 'e1' })).toBe(true);
+    expect(regular({ workType: 'Scouting and monitoring', calendarEventId: 'e1', task: 'Weekly scout' })).toBe(true);
+    expect(regular({ group: 'Gullies & Natives', recurrence: 'monthly' })).toBe(true);
+    expect(regular({ group: 'Gullies & Natives', repeatWeekly: true })).toBe(true);
+    // Once a year, or once, needs somebody's attention.
+    expect(regular({ workType: 'Mowing and mulching' })).toBe(false);
+    expect(regular({ workType: 'Pruning', calendarEventId: 'e1' })).toBe(false);
+    expect(regular({ workType: 'Scouting and monitoring', calendarEventId: 'e1', task: 'PEARS - Take soil test' })).toBe(false);
+    expect(regular({ workType: 'Scouting and monitoring', calendarEventId: 'e1', task: 'Leaf tissue test, pears' })).toBe(false);
+    expect(regular({ group: 'Property & Grounds', recurrence: 'yearly' })).toBe(false);
+    expect(regular({ group: 'Gullies & Natives', workType: 'Spraying' })).toBe(false);
+  });
+
+  it('numbers the spots on a printed map by day, and says at which numbers a job is', () => {
+    const jobs = [
+      at('later', { scheduledDates: ['2027-01-09'], latitude: -41.3 }), at('none', { scheduledDates: [], calendarStart: '', latitude: -41.5 }),
+      at('first', { scheduledDates: ['2026-12-20', '2027-01-02'], markers: [{ id: 'm2', latitude: -41.3, longitude: 172.8 }] }), at('same', { scheduledDates: ['2027-01-05'] }), at('outside', { latitude: -41.9 }), at('nowhere', { latitude: null }),
+      at('at-first-too', { scheduledDates: ['2027-01-09'], latitude: -41.3, longitude: 172.8 }),
+    ];
+    const printed = printedMap(jobs, today, ({ latitude }) => latitude > -41.8);
+    expect(printed.spots.map(({ number, latitude }) => [number, latitude])).toEqual([[1, -41.21], [2, -41.3], [3, -41.3], [4, -41.5]]);
+    expect(printed.jobs.map(({ task, numbers }) => [task.id, numbers.join()])).toEqual([['first', '1,2'], ['same', '1'], ['at-first-too', '2'], ['later', '3'], ['none', '4']]);
   });
 });

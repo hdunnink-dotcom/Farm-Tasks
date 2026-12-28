@@ -101,4 +101,51 @@ describe('the map page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
     expect(screen.getByLabelText('Jobs on the map')).toBeTruthy();
   });
+
+  const pinIds = () => shown.map.pins.flatMap((pin: { jobs: Array<{ id: string }> }) => pin.jobs.map(({ id }) => id));
+  const mixed = () => {
+    const at = { scheduledDates: [aucklandDate(new Date())], latitude: -41.2, longitude: 172.9 };
+    return [testJob('spray', { ...at, workType: 'Spraying' }), testJob('prune', { ...at, workType: 'Pruning' }), testJob('gully', { ...at, group: 'Gullies & Natives' })];
+  };
+
+  it('has the orchard jobs on their own', () => {
+    shown.tasks = mixed();
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Orchard' }));
+    expect(pinIds()).toEqual(['spray', 'prune']);
+    expect(shown.map.toggle).toBeUndefined();
+    expect(screen.getByLabelText('Jobs on the map')).toBeTruthy();
+  });
+
+  it('leaves the regular jobs off until they are switched on again, also the next time', () => {
+    localStorage.clear();
+    shown.tasks = mixed();
+    show();
+    expect(shown.map.toggle).toMatchObject({ label: 'Regular jobs', on: true });
+    act(() => shown.map.toggle.onClick());
+    expect(pinIds()).toEqual(['prune', 'gully']);
+    expect(screen.getByText('1 regular job hidden.')).toBeTruthy();
+    cleanup();
+    show();
+    expect(shown.map.toggle.on).toBe(false);
+    act(() => shown.map.toggle.onClick());
+    expect(pinIds()).toEqual(['spray', 'prune', 'gully']);
+    localStorage.clear();
+  });
+
+  it('prints what is on the map with the details of its jobs', async () => {
+    localStorage.clear();
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    shown.tasks = mixed();
+    show();
+    act(() => shown.map.toggle.onClick());
+    act(() => shown.map.onPrint({ image: 'data:,', width: 1040, height: 610, at: () => ({ x: 0.5, y: 0.5 }) }));
+    const sheet = await screen.findByTestId('map-print-sheet');
+    expect(sheet.textContent).toContain('This week');
+    expect(sheet.textContent).toContain('Job prune');
+    expect(sheet.textContent).toContain('1 regular job left out');
+    expect(sheet.textContent).not.toContain('Job spray');
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    localStorage.clear();
+  });
 });

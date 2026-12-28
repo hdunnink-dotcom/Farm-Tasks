@@ -4,6 +4,7 @@ import { CALENDAR_LINK_ON } from "@workspace/planner-rules";
 import { startOrchardCalendarSchedule } from "./lib/orchard-calendar";
 import { startClaudeTaskPlannerSchedule } from "./lib/claude-task-planner";
 import { startDailyPlanSchedule } from "./lib/daily-plan";
+import { isPracticeCopy, requirePracticeDatabase } from "./lib/practice";
 import { sortOldWork } from "./lib/work-setup";
 import { startTaskOutboxProcessor } from "./lib/task-outbox";
 
@@ -19,6 +20,11 @@ const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
+}
+
+if (isPracticeCopy()) {
+  const { db } = await import("@workspace/db");
+  await requirePracticeDatabase(db);
 }
 
 async function runMigrations(): Promise<void> {
@@ -45,6 +51,8 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  // Its copied queue of sheet changes belongs to the real app.
+  if (isPracticeCopy()) return;
   // On hosts that scale to zero (Cloud Run) these timers are replaced by
   // Cloud Scheduler calling POST /api/internal/tick, so they can be switched off
   // to avoid a calendar sync and Claude scan on every cold start.

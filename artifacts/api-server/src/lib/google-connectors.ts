@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, googleConnection } from "@workspace/db";
+import { isPracticeCopy, PracticeCopyError } from "./practice";
 
 /**
  * Direct Google API access for the farm's Google account (Sheets, Calendar,
@@ -217,6 +218,8 @@ export class GoogleConnectors {
     path: string,
     options?: { method?: string; headers?: Record<string, string>; body?: RequestInit["body"] },
   ): Promise<Response> {
+    // Photos may be looked at in the practice copy; nothing else leaves it.
+    if (isPracticeCopy() && !(service === "google-drive" && (options?.method ?? "GET") === "GET")) throw new PracticeCopyError();
     const url = `${SERVICE_BASE_URLS[service]}${path.startsWith("/") ? path : `/${path}`}`;
     const send = async (token: string) => fetch(url, {
       method: options?.method ?? "GET",

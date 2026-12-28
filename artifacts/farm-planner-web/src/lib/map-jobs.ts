@@ -45,6 +45,26 @@ export function mapJobs(tasks: FarmTask[], which: MapJobs, today: string): FarmT
   return open.filter((task) => taskDays(task).some((day) => day >= from && day <= to));
 }
 
+const OFTEN = ['weekly', 'biweekly', 'every4weeks', 'monthly'];
+const PROGRAMME = ['Spraying', 'Ground application', 'Scouting and monitoring', 'Mowing and mulching'];
+const ONCE_A_YEAR = /\b(?:soil|leaf|tissue|water)\s+(?:re)?tests?\b|\bretest\b/i;
+
+/** Work that comes back all the time: orchard sprays, what the Orchard calendar plans for the season, and jobs that repeat every month or more often. */
+export function isRegularJob(task: FarmTask): boolean {
+  if (task.repeatWeekly || OFTEN.includes(task.recurrence ?? '')) return true;
+  if (task.group !== 'Orchards' || ONCE_A_YEAR.test(task.task)) return false;
+  return task.workType === 'Spraying' || (Boolean(task.calendarEventId) && PROGRAMME.includes(task.workType ?? ''));
+}
+
+const REGULAR_KEY = 'farm-map-regular-jobs';
+/** Whether the regular jobs were left on, on this phone or computer. */
+export function regularJobsKept(): boolean {
+  try { return localStorage.getItem(REGULAR_KEY) !== 'off'; } catch { return true; }
+}
+export function keepRegularJobs(on: boolean): void {
+  try { localStorage.setItem(REGULAR_KEY, on ? 'on' : 'off'); } catch { /* They are on again next time. */ }
+}
+
 const spotKey = ({ latitude, longitude }: { latitude: number; longitude: number }) => `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
 
 /** One pin for each spot, with the number of jobs there. A job shows on every one of its markers. */
@@ -85,4 +105,22 @@ export function movedJobs(tasks: FarmTask[], moves: Record<string, { latitude: n
     }
     return after === before ? [] : [{ task, spots: withMarkers(after, at) }];
   });
+}
+
+export type PrintedMap = { spots: Array<{ number: number; latitude: number; longitude: number }>; jobs: Array<{ task: FarmTask; numbers: number[] }> };
+
+/** The numbers on a printed map, first day first, and the jobs at each. Only what the picture shows. */
+export function printedMap(tasks: FarmTask[], today: string, inView: (spot: { latitude: number; longitude: number }) => boolean): PrintedMap {
+  const dayOf = (task: FarmTask) => { const days = taskDays(task); return days.find((day) => day >= today) ?? days.at(-1) ?? '9999'; };
+  const spots = new Map<string, PrintedMap['spots'][number]>();
+  const jobs = tasks.filter(hasTaskCoordinates).map((task) => ({ task, day: dayOf(task) })).sort((a, b) => a.day.localeCompare(b.day)).flatMap(({ task }) => {
+    const numbers = markersOf(task).filter(inView).map(({ latitude, longitude }) => {
+      const key = spotKey({ latitude, longitude });
+      const spot = spots.get(key) ?? { number: spots.size + 1, latitude, longitude };
+      spots.set(key, spot);
+      return spot.number;
+    });
+    return numbers.length ? [{ task, numbers: [...new Set(numbers)].sort((a, b) => a - b) }] : [];
+  });
+  return { spots: [...spots.values()], jobs: jobs.sort((a, b) => a.numbers[0]! - b.numbers[0]!) };
 }
