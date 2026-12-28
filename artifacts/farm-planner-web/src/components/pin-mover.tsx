@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { FarmMapProps } from '@/components/farm-map';
 import type { MapPin } from '@/lib/map-pins';
 
@@ -7,18 +7,17 @@ export type PinMoves = Record<string, { latitude: number; longitude: number }>;
 const plain = 'min-h-11 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 text-xs font-semibold shadow';
 const strong = 'min-h-11 rounded-lg bg-[hsl(var(--primary))] px-3 text-xs font-semibold text-[hsl(var(--primary-foreground))] disabled:opacity-50';
 
-/** A button on the map to drag its pins to another spot. Nothing changes until it is saved. */
+/** Lets the pins on a map be dragged to another spot, from a button on the map or from a pin's card. Nothing changes until it is saved. */
 export function usePinMover({ pins, allowed, onSave }: { pins: MapPin[]; allowed: boolean; onSave: (moves: PinMoves) => unknown }): {
-  moving: boolean; map: Pick<FarmMapProps, 'pins' | 'overlay' | 'onMovePin' | 'selectedId' | 'onSelect'>;
+  moving: boolean; map: Pick<FarmMapProps, 'pins' | 'overlay' | 'onStartMove' | 'onMovePin' | 'selectedId' | 'onSelect'>;
 } {
   const [moves, setMoves] = useState<PinMoves | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
-  const start = (value: PinMoves | null) => { setMoves(value); setChosen(null); setStatus(''); };
+  const start = (value: PinMoves | null, id: string | null = null) => { setMoves(value); setChosen(id); setStatus(''); };
   if (!moves || !allowed) {
-    const button: ReactNode = allowed && pins.some((pin) => !pin.fixed) ? <button type="button" onClick={() => start({})} className={`${plain} absolute bottom-2 left-2`}>Move pins</button> : undefined;
-    return { moving: false, map: { pins, overlay: button } };
+    return { moving: false, map: { pins, onStartMove: allowed && pins.some((pin) => !pin.fixed) ? (id) => start({}, id) : undefined } };
   }
   const save = async () => {
     setSaving(true);
@@ -41,7 +40,7 @@ export function usePinMover({ pins, allowed, onSave }: { pins: MapPin[]; allowed
       onMovePin: (id, latitude, longitude) => { setMoves({ ...moves, [id]: { latitude, longitude } }); setChosen(id); },
       overlay: (
         <div className="absolute bottom-9 left-2 right-2 space-y-2 rounded-lg bg-[hsl(var(--card))] p-2 shadow-lg sm:right-auto sm:max-w-sm">
-          <p className="text-xs">{pin ? <><b>{pin.label}</b> {together}</> : 'Drag a pin to where it should be.'}</p>
+          <p className="text-xs">{pin ? <><b>{pin.label}</b> Drag it to where it should be. {together}</> : 'Drag a pin to where it should be.'}</p>
           {status && <p role="alert" className="text-xs font-semibold">{status}</p>}
           <div className="flex gap-2">
             <button type="button" disabled={saving} onClick={() => void save()} className={strong}>Save pins</button>

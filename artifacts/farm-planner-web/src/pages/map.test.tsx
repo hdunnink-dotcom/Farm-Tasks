@@ -50,24 +50,24 @@ describe('the map page', () => {
     shown.tasks = [testJob('a', { task: 'Mow', scheduledDates: [today], latitude: -41.2, longitude: 172.9 }), testJob('b', { task: 'Prune', scheduledDates: [today], latitude: -41.3, longitude: 172.9 })];
     shown.role = 'worker';
     show();
-    expect(shown.map.overlay).toBeUndefined();
+    expect(shown.map.onStartMove).toBeUndefined();
     cleanup();
     shown.role = 'master';
     shown.saveTask.mockResolvedValue(undefined);
     show();
-    // The button sits on the map, so it is there in full screen too.
     const onMap = () => { cleanupMap?.unmount(); cleanupMap = render(<>{shown.map.overlay}</>); };
     let cleanupMap: ReturnType<typeof render> | undefined;
-    onMap();
     expect(shown.map.onMovePin).toBeUndefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Move pins' }));
+    act(() => shown.map.onStartMove());
+    expect(shown.map.onStartMove).toBeUndefined();
     act(() => shown.map.onMovePin('a', -41.25, 172.95));
     expect(shown.map.pins[0]).toMatchObject({ id: 'a', lat: -41.25, lng: 172.95 });
     onMap();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(shown.map.pins[0]).toMatchObject({ lat: -41.2 });
-    onMap();
-    fireEvent.click(screen.getByRole('button', { name: 'Move pins' }));
+    // From a pin's own card that pin is the one in hand.
+    act(() => shown.map.onStartMove('a'));
+    expect(shown.map.selectedId).toBe('a');
     act(() => shown.map.onMovePin('a', -41.25, 172.95));
     onMap();
     fireEvent.click(screen.getByRole('button', { name: 'Save pins' }));

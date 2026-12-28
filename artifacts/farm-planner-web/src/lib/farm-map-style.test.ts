@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { areaShade, FARM_BOUNDS, LINZ_ATTRIBUTION, PHOTO_FOLDER, farmMapStyle, labelLayer, layerColor, shapeLayers } from './farm-map-style';
+import { areaLayers, areaShade, FARM_BOUNDS, LINZ_ATTRIBUTION, PHOTO_FOLDER, farmMapStyle, labelLayer, layerColor, shapeLayers } from './farm-map-style';
 import { SHOWN_LAYERS } from './shown-layers';
 
 describe('farmMapStyle', () => {
@@ -58,9 +58,15 @@ describe('the shapes', () => {
     expect(shapeLayers('planting-2027').map((layer) => [layer.id, 'line-dasharray' in (layer.paint ?? {})])).toEqual([['farm-planting-2027:fill', false], ['farm-planting-2027:line', false], ['farm-planting-2027:planned', true]]);
     expect(areaShade('planting-2027', 'aerial')).toBeCloseTo(0.3);
   });
-  it('draws ponds with a fill and dams as points, and says a stream along its line', () => {
+  it('draws ponds with a fill and dams as points, and turns stream names along their lines', () => {
     expect(shapeLayers('ponds').map((layer) => [layer.id, layer.type])).toEqual([['farm-ponds:fill', 'fill'], ['farm-ponds:line', 'line'], ['farm-ponds:point', 'circle']]);
-    expect(labelLayer('streams')?.layout).toMatchObject({ 'symbol-placement': 'line' });
+    expect(labelLayer('streams')?.layout).toMatchObject({ 'text-rotate': ['coalesce', ['get', 'turn'], 0], 'text-rotation-alignment': 'map', 'text-max-width': 40 });
+    // The blocks go by their own names first.
+    expect((labelLayer('streams') as { minzoom: number }).minzoom).toBeGreaterThan((labelLayer('gullies') as { minzoom: number }).minzoom + 1);
+  });
+  it('takes the names from their own spots, so a name is not repeated over the shape', () => {
+    for (const layer of [labelLayer('gullies'), labelLayer('streams'), areaLayers().find(({ type }) => type === 'symbol')]) expect(layer).toMatchObject({ source: expect.stringMatching(/-names$/) });
+    expect(labelLayer('streams')?.layout).not.toHaveProperty('symbol-placement');
   });
   it('gives digger jobs a colour per priority', () => {
     expect(JSON.stringify(shapeLayers('digger')[0]!.paint)).toContain('Priority 5');

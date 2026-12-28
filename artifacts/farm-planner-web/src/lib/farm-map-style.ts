@@ -66,7 +66,7 @@ const DRAWINGS: Record<MapLayerKey, Drawing> = {
   culverts: { kind: 'point', color: '#6b46c1', labelFrom: 15 },
   wetland: { kind: 'mixed', color: '#0f766e', fill: 0.3, width: 2, dash: [2, 1.2], labelFrom: 16 },
   floods: { kind: 'line', color: '#7c3aed', width: 1, wider: ['match', ['get', 'kind'], 'Large', 2.4, 'Medium', 1.6, 1] },
-  streams: { kind: 'mixed', color: '#2f9fd0', width: 1.8, labelFrom: 15, labelAlong: true },
+  streams: { kind: 'mixed', color: '#2f9fd0', width: 1.8, labelFrom: 16, labelAlong: true },
   ponds: { kind: 'mixed', color: '#1f6fa8', fill: 0.65, width: 1.2, labelFrom: 15.5 },
   tracks: { kind: 'line', color: '#a08b6a', width: 1.8 },
   buildings: { kind: 'area', color: '#6d5a4b', fill: 0.75, width: 1, labelFrom: 16.5 },
@@ -91,6 +91,9 @@ export const areaShade = (key: ShownKey, look: MapLook): number => (drawingOf(ke
 export const shapeKind = (key: ShownKey): Drawing['kind'] => drawingOf(key).kind;
 
 export const layerSource = (key: string): string => `farm-${key}`;
+
+/** The spots for a layer's names, apart from its shapes. */
+export const nameSource = (source: string): string => `${source}-names`;
 
 /** The dot or line colour next to a layer's name. */
 export function layerColor(key: ShownKey): string {
@@ -130,8 +133,8 @@ export function labelLayer(key: ShownKey): LayerSpecification | null {
   const { kind, labelFrom, labelAlong } = drawingOf(key);
   if (labelFrom === undefined) return null;
   return {
-    id: `${layerSource(key)}:label`, type: 'symbol', source: layerSource(key), minzoom: labelFrom,
-    layout: { 'text-field': ['coalesce', ['get', 'name'], ''], 'text-size': 12, 'text-max-width': 8, ...(labelAlong ? { 'symbol-placement': 'line' as const } : kind === 'area' ? {} : { 'text-offset': [0, 0.9], 'text-anchor': 'top' }) },
+    id: `${layerSource(key)}:label`, type: 'symbol', source: nameSource(layerSource(key)), minzoom: labelFrom,
+    layout: { 'text-field': ['coalesce', ['get', 'name'], ''], 'text-size': 12, 'text-max-width': labelAlong ? 40 : 8, ...(labelAlong ? { 'text-rotate': ['coalesce', ['get', 'turn'], 0] as ExpressionSpecification, 'text-rotation-alignment': 'map' as const } : kind === 'area' ? {} : { 'text-offset': [0, 0.9], 'text-anchor': 'top' }) },
     paint: { 'text-color': '#24332b', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 },
   };
 }
@@ -150,7 +153,7 @@ export function areaLayers(): LayerSpecification[] {
     { id: `${AREAS_SOURCE}:fill`, type: 'fill', source: AREAS_SOURCE, paint: { 'fill-color': color, 'fill-opacity': 0.55 } },
     { id: `${AREAS_SOURCE}:line`, type: 'line', source: AREAS_SOURCE, layout: { 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': 2.5 } },
     {
-      id: `${AREAS_SOURCE}:label`, type: 'symbol', source: AREAS_SOURCE, minzoom: 14.5,
+      id: `${AREAS_SOURCE}:label`, type: 'symbol', source: nameSource(AREAS_SOURCE), minzoom: 14.5,
       layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-max-width': 8 },
       paint: { 'text-color': '#24332b', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 },
     },

@@ -3,7 +3,7 @@ import { Link } from 'wouter';
 import type { CardInfo } from '@/lib/shown-layers';
 
 /** What was tapped on the map, with its details. It sits inside the map, so it also shows in full screen. */
-export function MapCard({ cards, at, onPick, onClose, onOpen, workLinks }: {
+export function MapCard({ cards, at, onPick, onClose, onOpen, onMove, workLinks }: {
   /** Everything on the tapped spot. */
   cards: CardInfo[];
   at: number;
@@ -11,6 +11,8 @@ export function MapCard({ cards, at, onPick, onClose, onOpen, workLinks }: {
   onClose: () => void;
   /** For a job's pin: opens the job. */
   onOpen?: () => void;
+  /** For a pin that may be moved: starts moving it. */
+  onMove?: () => void;
   /** Links a place to all the work there. */
   workLinks?: boolean;
 }) {
@@ -44,7 +46,12 @@ export function MapCard({ cards, at, onPick, onClose, onOpen, workLinks }: {
           ))}
         </dl>
       )}
-      {onOpen && <button type="button" onClick={onOpen} className={action}>Open job</button>}
+      {(onOpen || onMove) && (
+        <div className="flex flex-wrap gap-x-5">
+          {onOpen && <button type="button" onClick={onOpen} className={action}>Open job</button>}
+          {onMove && <button type="button" onClick={onMove} className={action}>Move this pin</button>}
+        </div>
+      )}
       {workLinks && card.place && <Link href={`/jobs?place=${encodeURIComponent(card.place)}`} className={action}>All work here</Link>}
     </section>
   );

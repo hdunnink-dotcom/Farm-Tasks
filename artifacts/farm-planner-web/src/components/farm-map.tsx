@@ -5,9 +5,10 @@ import { MapCard } from '@/components/map-card';
 import { MapLayersPanel } from '@/components/map-layers-panel';
 import { useMapLayers, usePlaceShapes } from '@/hooks/use-map-layers';
 import { backCloses } from '@/lib/back-closes';
-import { ALWAYS_ON, areaLayers, AREAS_SOURCE, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, shapeKind, shapeLayers, type MapLook } from '@/lib/farm-map-style';
+import { ALWAYS_ON, areaLayers, AREAS_SOURCE, areaShade, BOUNDARY_COLOR, FARM_BOUNDS, farmMapStyle, labelLayer, layerSource, nameSource, shapeKind, shapeLayers, type MapLook } from '@/lib/farm-map-style';
 import { fadeAround, jobFocus, type JobFocus, type MapJob } from '@/lib/job-map';
 import { joinChoice, keepChoice, keptChoice, NOTHING_CHOSEN, openingChoice, quickView, shownLayers, switchGroup, tickLayer, type LayerChoice } from '@/lib/map-layer-choice';
+import { labelSpots } from '@/lib/map-labels';
 import type { MapPin } from '@/lib/map-pins';
 import { takeMapPicture, type MapPicture } from '@/lib/map-picture';
 import { toast } from '@/hooks/use-toast';
@@ -28,6 +29,8 @@ export type FarmMapProps = {
   onAdd?: (latitude: number, longitude: number) => void;
   /** Lets the pins be dragged with a finger or the mouse. */
   onMovePin?: (id: string, latitude: number, longitude: number) => void;
+  /** Adds a Move pins button, and one on the card of a pin, which gives that pin. */
+  onStartMove?: (id?: string) => void;
   /** Keeps the view where it is while the pins change. */
   still?: boolean;
   /** Shown on the map, in full screen too. */
@@ -157,7 +160,7 @@ function onTop(map: HTMLElement | null, on: boolean) {
   if (on) { map.popover = 'manual'; map.showPopover(); } else map.removeAttribute('popover');
 }
 
-function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, onAdd, onMovePin, still = false, overlay, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false, fill = false, toggle, onPrint, field }: FarmMapProps) {
+function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, onAdd, onMovePin, onStartMove, still = false, overlay, pickedIds, height = 280, ariaLabel = 'Farm map', job, page = false, fill = false, toggle, onPrint, field }: FarmMapProps) {
   const picking = Boolean(onPick);
   const { focus, layers, atlasLink } = useJobFocus(picking ? { task: '', placeIds: pickedIds ?? [] } : job);
   const areas = usePlaceShapes(picking).data;
@@ -269,10 +272,9 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
         });
         live.on('load', () => {
           if (cancelled) return;
-          for (const { key } of SHOWN_LAYERS) live.addSource(layerSource(key), { type: 'geojson', data: collection([]) });
+          for (const source of [...SHOWN_LAYERS.map(({ key }) => layerSource(key)), AREAS_SOURCE].flatMap((id) => [id, nameSource(id)])) live.addSource(source, { type: 'geojson', data: collection([]) });
           live.addSource('farm-fade', { type: 'geojson', data: collection([]) });
           live.addSource('farm-tapped', { type: 'geojson', data: collection([]) });
-          live.addSource(AREAS_SOURCE, { type: 'geojson', data: collection([]) });
           live.addSource('farm-focus', { type: 'geojson', data: collection([]) });
           SHOWN_LAYERS.forEach(({ key }) => shapeLayers(key).forEach((layer) => live.addLayer(layer)));
           areaLayers().filter(({ type }) => type !== 'symbol').forEach((layer) => live.addLayer(layer));
@@ -308,7 +310,10 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
   useEffect(() => {
     const map = mapRef.current;
     if (!loaded || !map) return;
-    for (const { key } of SHOWN_LAYERS) (map.getSource(layerSource(key)) as GeoJSONSource | undefined)?.setData(collection((shapes[key] ?? []).map(({ properties: { details: _details, ...properties }, ...shape }, id) => ({ ...shape, id, properties }))));
+    for (const { key } of SHOWN_LAYERS) {
+      (map.getSource(layerSource(key)) as GeoJSONSource | undefined)?.setData(collection((shapes[key] ?? []).map(({ properties: { details: _details, ...properties }, ...shape }, id) => ({ ...shape, id, properties }))));
+      if (labelLayer(key)) (map.getSource(nameSource(layerSource(key))) as GeoJSONSource | undefined)?.setData(collection(labelSpots(shapes[key] ?? [])));
+    }
     setTapped(null);
   }, [loaded, shapes]);
 
@@ -349,6 +354,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
     if (!loaded) return;
     const features = (fieldAreas ?? []).flatMap(({ id, name, color, shapes }) => shapes.map(({ type, geometry }) => ({ type, geometry, properties: { place: id, name, color } })));
     (mapRef.current?.getSource(AREAS_SOURCE) as GeoJSONSource | undefined)?.setData(collection(features));
+    (mapRef.current?.getSource(nameSource(AREAS_SOURCE)) as GeoJSONSource | undefined)?.setData(collection(labelSpots(features)));
   }, [loaded, fieldAreas]);
   const openArea = field?.openId;
   useEffect(() => {
@@ -464,6 +470,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
         <button type="button" aria-pressed={photoOn} onClick={switchLook} className={`${mapButton} ${photoOn ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--card))]'}`}>2024 photo</button>
         {toggle && <button type="button" aria-pressed={toggle.on} onClick={toggle.onClick} className={`${mapButton} ${toggle.on ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'bg-[hsl(var(--card))]'}`}>{toggle.label}</button>}
         {onPrint && loaded && <button type="button" disabled={printing} onClick={() => void print()} className={`${mapButton} bg-[hsl(var(--card))]`}>{printing ? 'Drawing…' : 'Print'}</button>}
+        {onStartMove && loaded && <button type="button" onClick={() => { setPanelOpen(false); onStartMove(); }} className={`${mapButton} bg-[hsl(var(--card))]`}>Move pins</button>}
       </div>
       {note && !panelOpen && <p role="status" data-testid="map-note" className="pointer-events-none absolute left-2 right-14 top-14 rounded-lg bg-[hsl(var(--card))] p-2 text-xs shadow">{note}</p>}
       {panelOpen && (
@@ -484,6 +491,7 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
         onPick={(at) => setTapped(tapped && { ...tapped, at })}
         onClose={() => { setTapped(null); if (pin) onSelect?.(null); }}
         onOpen={pin && onOpen ? openPin : undefined}
+        onMove={pin && !pin.fixed && onStartMove ? () => onStartMove(pin.id) : undefined}
       />
     </div>
   );

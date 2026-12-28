@@ -127,8 +127,8 @@ describe('traps on the map', () => {
     api.listTraps.mockResolvedValue({ traps: [trap('t1', '1', { byId: 'kit' }), trap('t2', '2')] });
     show(false);
     await screen.findByTestId('trap-t2');
+    act(() => shown.map.onStartMove());
     const onMap = render(<>{shown.map.overlay}</>);
-    fireEvent.click(screen.getByRole('button', { name: 'Move pins' }));
     expect(shown.map.pins.filter((pin: { fixed?: boolean }) => !pin.fixed).map((pin: { id: string }) => pin.id)).toEqual(['t1']);
     act(() => shown.map.onMovePin('t1', -41.21, 172.91));
     onMap.rerender(<>{shown.map.overlay}</>);

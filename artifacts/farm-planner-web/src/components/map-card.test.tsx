@@ -46,3 +46,10 @@ it("carries the number of the job's marker", () => {
   rerender(<MapCard cards={[pin]} {...props} />);
   expect(screen.queryByTestId('map-card-number')).toBeNull();
 });
+
+it('starts moving the pin from its own card', () => {
+  const onMove = vi.fn();
+  render(<MapCard cards={[pin]} at={0} onPick={vi.fn()} onClose={vi.fn()} onOpen={vi.fn()} onMove={onMove} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Move this pin' }));
+  expect(onMove).toHaveBeenCalledOnce();
+});
