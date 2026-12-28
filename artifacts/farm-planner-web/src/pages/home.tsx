@@ -28,6 +28,7 @@ import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
 import { HoursReminder } from '@/components/hours/hours-reminder';
 import { TickLists } from '@/components/tick-lists';
+import { ShoppingDue } from '@/components/shopping/shopping-due';
 import { DoingNow } from '@/components/doing-now';
 import { useDoingNow } from '@/hooks/use-doing-now';
 import { useFinishJob } from '@/hooks/use-finish-job';
@@ -274,6 +275,7 @@ export default function HomePage() {
             <DoingNow places={places} onStart={async (what, where) => { setDetailTask(await doingNow(what, where)); }} />
           </div>
         )}
+        {accountScope && member && <ShoppingDue scope={accountScope} today={homeToday} />}
         {accountScope && member && <TickLists scope={accountScope} myName={member.displayName || 'You'} today={homeToday} />}
         {feedback && <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-[hsl(76_28%_67%/.48)] bg-[hsl(76_35%_92%/.7)] px-4 py-3 text-xs font-medium text-[hsl(155_28%_29%)]" role="status" data-testid="status-feedback-home"><span>{feedback}</span><button type="button" onClick={() => setFeedback('')} aria-label="Dismiss message" data-testid="button-dismiss-feedback"><span className="text-lg leading-none">×</span></button></div>}
         <ConflictNotice conflicts={offline.conflicts} onResolve={(conflict, choice) => void offline.resolveConflict(conflict, choice)} />

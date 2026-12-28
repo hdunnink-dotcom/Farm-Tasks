@@ -97,6 +97,40 @@ export const plannerTools = [
     description: "Permanently delete a task. Confirm with the user before calling.",
     inputSchema: { type: "object", properties: { taskId: { type: "string" } }, required: ["taskId"] },
   },
+  {
+    name: "farm_list_shopping",
+    description: "The farm's shopping list: what is still to buy, what is ordered, and what was bought in the last day. checkPortal means check the BioGro portal before buying.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "farm_add_shopping",
+    description: "Put one thing on the shopping list. Use this for things to buy instead of making a task. The name of a stock product adds to that product's line.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "What to buy, up to 120 letters" },
+        amount: { type: "string", description: "In words, e.g. 2 bags" },
+        shop: { type: "string", description: "Where to buy it. Leave out for anywhere." },
+        neededBy: { ...DATE, description: "Needed by, YYYY-MM-DD. Leave out to follow the job's day." },
+        note: { type: "string" },
+        taskId: { type: "string", description: "The task it is for" },
+        requestId: { type: "string", description: "Stable unique id so a retry does not add it twice" },
+      },
+      required: ["name"],
+    },
+  },
+  {
+    name: "farm_mark_shopping",
+    description: "Tick something on the shopping list: bought, ordered, removed, or needed to put it back. Only tick what the user says was done.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        itemId: { type: "string" }, status: { type: "string", enum: ["bought", "ordered", "removed", "needed"] },
+        stockAmount: { type: "number", minimum: 0, description: "For a stock product that was bought: how much goes on the count, in its own unit" },
+      },
+      required: ["itemId", "status"],
+    },
+  },
 ];
 
 export const plannerToolNames = new Set(plannerTools.map((tool) => tool.name));
@@ -302,6 +336,28 @@ export async function callPlannerTool(clerkId: string, name: string, rawArgs: un
       tasks.sort((a, b) => (datesOf(a)[0] ?? "9999").localeCompare(datesOf(b)[0] ?? "9999"));
       const limit = typeof args.limit === "number" ? Math.min(300, Math.max(1, args.limit)) : 80;
       return { text: JSON.stringify({ total: tasks.length, shown: Math.min(limit, tasks.length), tasks: tasks.slice(0, limit).map((task) => summarise(task)) }) };
+    }
+    case "farm_list_shopping": {
+      const result = await api(clerkId, "GET", "/shopping");
+      if (result.status !== 200) return failure(result);
+      const items = result.data.items.map((item: any) => Object.fromEntries(Object.entries({
+        id: item.id, name: item.name, amount: item.amount, shop: item.shop, neededBy: item.by, note: item.note, status: item.status,
+        checkPortal: item.checkPortal, taskId: item.taskId, job: item.taskName, addedBy: item.addedByName, stockUnit: item.unit,
+      }).filter(([, value]) => value)));
+      return { text: JSON.stringify({ shops: result.data.shops, items }) };
+    }
+    case "farm_add_shopping": {
+      if (typeof args.name !== "string" || !args.name.trim()) return { isError: true, text: "Say what to buy." };
+      const { name: _name, requestId, ...rest } = args;
+      const id = (typeof requestId === "string" && requestId ? `claude-${requestId}` : `claude-${randomUUID()}`).slice(0, 100);
+      const result = await api(clerkId, "POST", "/shopping", { ...rest, name: args.name, id });
+      return result.status === 200 ? { text: JSON.stringify({ added: result.data }) } : failure(result);
+    }
+    case "farm_mark_shopping": {
+      if (typeof args.itemId !== "string") return { isError: true, text: "itemId is required. See farm_list_shopping." };
+      const { itemId, ...mark } = args;
+      const result = await api(clerkId, "POST", `/shopping/${encodeURIComponent(itemId as string)}/mark`, mark);
+      return result.status === 204 ? { text: "Saved." } : failure(result);
     }
     case "farm_get_task": {
       const task = typeof args.taskId === "string" ? await findTask(clerkId, args.taskId) : undefined;

@@ -185,7 +185,7 @@ describe('Farm Defaults ordering', () => {
     render(<SettingsPage />);
     const link = await screen.findByTestId('link-stock');
     expect(link.getAttribute('href')).toBe('/stock');
-    expect(link.textContent).toContain('Stock');
+    expect(link.textContent).toContain('Shopping and stock');
   });
 
   it('gives everyone the spray list', async () => {

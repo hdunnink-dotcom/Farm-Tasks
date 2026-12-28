@@ -5,6 +5,8 @@ import { refusedHours, setRefusedHours } from '@/lib/hours-outbox';
 import { dayLabel } from '@/lib/month-check';
 import { refusedNotes, setRefusedNotes } from '@/lib/notes-outbox';
 import { REFUSED_EVENT } from '@/lib/outbox';
+import { shoppingApi } from '@/hooks/use-shopping';
+import { refusedShopping, sendShopping, setRefusedShopping } from '@/lib/shopping-outbox';
 import { refusedTicks, setRefusedTicks } from '@/lib/ticks-outbox';
 
 type Line = { key: string; what: string; text?: string; message: string; send: () => Promise<unknown>; set: (message?: string) => void };
@@ -23,10 +25,14 @@ function lines(scope: string): Line[] {
       key: `${entry.listId}|${entry.taskId}|${entry.period}`, what: `${entry.done ? 'Tick' : 'Tick taken off'}, ${entry.title}`, message: entry.message,
       send: () => setTick(entry.listId, entry.taskId, { period: entry.period, done: entry.done, at: new Date(entry.queuedAt).toISOString() }), set: (message) => setRefusedTicks(scope, entry, message),
     })),
+    ...refusedShopping(scope).map((entry): Line => ({
+      key: `${entry.taskId}|${entry.kind}`, what: `${entry.kind === 'add' ? 'Added to' : 'Tick on'} the shopping list, ${entry.title}`, message: entry.message,
+      send: () => sendShopping(entry, shoppingApi), set: (message) => setRefusedShopping(scope, entry, message),
+    })),
   ];
 }
 
-/** Hours, notes and ticks the server refused, such as hours for a month approved before the phone had signal. Kept until dealt with. */
+/** Hours, notes, ticks and shopping the server refused, such as hours for a month approved before the phone had signal. Kept until dealt with. */
 export function NotSaved({ scope }: { scope: string }) {
   const [, redraw] = useState(0);
   const [busy, setBusy] = useState('');

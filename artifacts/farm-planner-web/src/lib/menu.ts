@@ -16,7 +16,7 @@ export function moreItems(me: Me, needsYou: number): MenuItem[] {
   return [
     ...(me?.role === 'master' || me?.isHarnold ? [{ href: '/needs-you', label: 'Needs you', icon: Inbox, badge: needsYou }] : []),
     { href: '/map', label: 'Farm map', icon: Map },
-    { href: '/stock', label: 'Stock', icon: Boxes },
+    { href: '/stock', label: 'Shopping and stock', icon: Boxes },
     { href: '/assistant', label: 'Assistant', icon: Bot },
     { href: '/settings', label: 'Settings', icon: Settings2, also: ['/spray-setup'] },
   ];
@@ -32,7 +32,7 @@ export function menuItems(me: Me, { phone, needsYou }: { phone: boolean; needsYo
   if (phone) {
     return [today, plan, jobs, hours, { href: '/more', label: 'More', icon: MoreHorizontal, badge: needsYou, also: more.flatMap((item) => [item.href, ...(item.also ?? [])]) }];
   }
-  return [today, plan, ...named('Needs you'), jobs, ...named('Farm map'), hours, ...named('Stock'), ...named('Assistant'), ...named('Settings')];
+  return [today, plan, ...named('Needs you'), jobs, ...named('Farm map'), hours, ...named('Shopping and stock'), ...named('Assistant'), ...named('Settings')];
 }
 
 export function isMenuItemActive(item: MenuItem, path: string): boolean {

@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import { clerkClient, getAuth } from "@clerk/express";
 import { db, farmMembers } from "@workspace/db";
@@ -156,6 +156,17 @@ router.patch("/team/:memberId", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member) return;
     if (!isMaster(member)) { res.status(403).json({ error: "Only the farm owner can manage workers." }); return; }
+  // Who may tick off the shopping list. Can be set before they accept the invitation.
+  if (req.body?.shops !== undefined) {
+    if (typeof req.body.shops !== "boolean") { res.status(400).json({ error: "Does the shopping is yes or no." }); return; }
+    const [updated] = await db.update(farmMembers).set({ shops: req.body.shops }).where(and(
+      eq(farmMembers.clerkId, req.params.memberId),
+      inArray(farmMembers.status, ["active", "invited"]),
+    )).returning();
+    if (!updated) { res.status(404).json({ error: "Team member not found." }); return; }
+    res.json(updated);
+    return;
+  }
   // Harnold sets each person's work days and the odd jobs switch.
   if (req.body?.workDays !== undefined || req.body?.oddJobs !== undefined) {
     const changes: { workDays?: number[]; oddJobs?: boolean } = {};

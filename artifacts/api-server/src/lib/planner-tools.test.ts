@@ -73,4 +73,28 @@ describe("planner tools and the planner fields", () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ tasks: [{ id: "t1", task: "Mow", placeIds: ["g1"], crewNotes: [{ memberName: "Kit", text: "Gate is broken", createdAt: "2026-12-20T01:00:00Z" }] }] }), { status: 200 }));
     expect(JSON.parse((await callPlannerTool("harnold", "farm_get_task", { taskId: "t1" })).text)).toMatchObject({ placeIds: ["g1"], crewNotes: ["Kit, 2026-12-20: Gate is broken"] });
   });
+
+  it("lists the shopping without empty fields", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ canShop: true, shops: ["Hardware"], items: [{ id: "s1", name: "Nails", amount: "", shop: "Hardware", by: "2027-01-08", note: "", status: "needed", checkPortal: true, taskId: "t1", taskName: "Fix the gate", addedByName: "Kit" }] }), { status: 200 }));
+    expect(JSON.parse((await callPlannerTool("harnold", "farm_list_shopping", {})).text)).toEqual({
+      shops: ["Hardware"], items: [{ id: "s1", name: "Nails", shop: "Hardware", neededBy: "2027-01-08", status: "needed", checkPortal: true, taskId: "t1", job: "Fix the gate", addedBy: "Kit" }],
+    });
+  });
+
+  it("adds to the shopping list, the same request only once", async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ id: "claude-r1", name: "Rope", status: "needed", addedByName: "Kit" }), { status: 200 }));
+    await callPlannerTool("harnold", "farm_add_shopping", { name: "Rope", amount: "20 m", shop: "Hardware", neededBy: "2027-01-08", taskId: "t1", requestId: "r1" });
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/api\/shopping$/);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ id: "claude-r1", name: "Rope", amount: "20 m", shop: "Hardware", neededBy: "2027-01-08", taskId: "t1" });
+    expect((await callPlannerTool("harnold", "farm_add_shopping", {})).isError).toBe(true);
+  });
+
+  it("ticks something off the shopping list, and passes on a refusal", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValueOnce(new Response(JSON.stringify({ error: "That is no longer on the shopping list." }), { status: 410 }));
+    const done = await callPlannerTool("harnold", "farm_mark_shopping", { itemId: "s 1", status: "bought", stockAmount: 5 });
+    expect(done.isError).toBeUndefined();
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/api\/shopping\/s%201\/mark$/);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ status: "bought", stockAmount: 5 });
+    expect(await callPlannerTool("harnold", "farm_mark_shopping", { itemId: "s1", status: "bought" })).toEqual({ isError: true, text: "That is no longer on the shopping list." });
+  });
 });

@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
 vi.mock("drizzle-orm", () => ({
   and: state.and,
   eq: (column: unknown, value: unknown) => ({ column, value }),
+  inArray: (column: unknown, values: unknown[]) => ({ column, values }),
 }));
 
 vi.mock("@clerk/express", () => ({
@@ -447,6 +448,18 @@ describe("PATCH /team/:memberId", () => {
       expect((response.body as { error: string }).error).toBe("Pick at least one work day.");
     }
     expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it("lets a manager say who does the shopping, and only yes or no", async () => {
+    state.requireMember.mockResolvedValue({ role: "master", status: "active" });
+    state.isMaster.mockReturnValue(true);
+    const sets: unknown[] = [];
+    state.update.mockReturnValue({
+      set: (values: unknown) => { sets.push(values); return { where: () => ({ returning: () => Promise.resolve([{ clerkId: "worker-1", shops: true }]) }) }; },
+    });
+    expect((await patchMember("worker-1", { shops: true })).status).toBe(200);
+    expect((await patchMember("worker-1", { shops: "yes" })).status).toBe(400);
+    expect(sets).toEqual([{ shops: true }]);
   });
 
   it("denies a worker from changing a display name", async () => {

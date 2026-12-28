@@ -7,8 +7,8 @@ const labels = (me: typeof manager | undefined, phone: boolean) => menuItems(me,
 
 describe('the menu', () => {
   it('is nine items on a PC for the manager and eight for crew', () => {
-    expect(labels(manager, false)).toEqual(['Today', 'Plan', 'Needs you', 'Jobs', 'Farm map', 'Hours', 'Stock', 'Assistant', 'Settings']);
-    expect(labels(crew, false)).toEqual(['Today', 'Plan', 'Jobs', 'Farm map', 'Hours', 'Stock', 'Assistant', 'Settings']);
+    expect(labels(manager, false)).toEqual(['Today', 'Plan', 'Needs you', 'Jobs', 'Farm map', 'Hours', 'Shopping and stock', 'Assistant', 'Settings']);
+    expect(labels(crew, false)).toEqual(['Today', 'Plan', 'Jobs', 'Farm map', 'Hours', 'Shopping and stock', 'Assistant', 'Settings']);
   });
 
   it('is five tabs on a phone, with the rest under More', () => {

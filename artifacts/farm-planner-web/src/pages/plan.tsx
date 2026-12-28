@@ -22,6 +22,9 @@ import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useWorkers } from '@/hooks/use-workers';
 import { cardFromDate, copyInput } from '@/lib/plan-moves';
 import { usePlanActions } from '@/hooks/use-plan-actions';
+import { useShopping } from '@/hooks/use-shopping';
+import { toBuyByJob } from '@/lib/shopping-groups';
+import { ToBuyCounts } from '@/components/plan/to-buy';
 import { useRainyDays } from '@/hooks/use-rainy-days';
 import { toast } from '@/hooks/use-toast';
 import { AUTH_DISABLED } from '@/lib/auth-config';
@@ -65,6 +68,8 @@ export default function PlanPage() {
     if (member?.workDays?.length) byId[member.clerkId] = member.workDays;
     return byId;
   }, [team, member]);
+  const shopping = useShopping(accountScope).list;
+  const toBuy = useMemo(() => toBuyByJob(shopping.items), [shopping]);
   const rainyDays = useRainyDays(Boolean(member));
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
@@ -124,6 +129,7 @@ export default function PlanPage() {
           : member && (
             <>
             <PinPanel pins={pins} tasks={tasks} myId={member.clerkId} isHarnold={isHarnold} onToggleStep={toggleStep} onUnpin={() => void actions.unpin()} onOpen={(task) => setDetail({ taskId: task.id, date: cardFromDate(task, today) })} />
+            <ToBuyCounts.Provider value={toBuy}>
             <PlanView
               key={member.clerkId}
               tasks={tasks}
@@ -148,6 +154,7 @@ export default function PlanPage() {
                 }
               }}
             />
+            </ToBuyCounts.Provider>
             </>
           )}
       </div>

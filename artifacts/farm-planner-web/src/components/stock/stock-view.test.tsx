@@ -14,7 +14,6 @@ function setup(extra: Partial<Parameters<typeof StockView>[0]> = {}) {
   const props = {
     items: ITEMS, flags: [FLAG], isHarnold: false,
     onLow: vi.fn(async () => undefined), onSet: vi.fn(async () => undefined),
-    onOrdered: vi.fn(async () => undefined), onArrived: vi.fn(async () => undefined), onClose: vi.fn(async () => undefined),
     ...extra,
   };
   render(<StockView {...props} />);
@@ -50,10 +49,10 @@ describe('StockView', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Could not tell Harnold. Try again.');
   });
 
-  it('shows a product already on the To order list instead of the button', () => {
+  it('shows a product already on the shopping list instead of the button', () => {
     setup();
     expect(within(row('p3')).queryByRole('button', { name: 'Running low' })).toBeNull();
-    expect(row('p3').textContent).toContain('On the To order list');
+    expect(row('p3').textContent).toContain('On the shopping list');
   });
 
   it('finds a product by name', () => {
@@ -79,28 +78,5 @@ describe('StockView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('alert').textContent).toBe('Counts are numbers, 0 or more.');
     expect(props.onSet).not.toHaveBeenCalled();
-  });
-
-  it('gives Harnold the To order list with Ordered, Arrived and Not needed', async () => {
-    const props = setup({ isHarnold: true });
-    const list = screen.getByTestId('stock-to-order');
-    expect(list.textContent).toContain('Copper powder');
-    expect(list.textContent).toContain('Last bag');
-    expect(list.textContent).toContain('Kit');
-    fireEvent.click(within(list).getByRole('button', { name: 'Ordered' }));
-    await waitFor(() => expect(props.onOrdered).toHaveBeenCalledWith('f1'));
-    fireEvent.click(within(list).getByRole('button', { name: 'Arrived' }));
-    fireEvent.change(screen.getByLabelText('Amount arrived (kg)'), { target: { value: '5' } });
-    fireEvent.click(within(list).getByRole('button', { name: 'Save arrived' }));
-    await waitFor(() => expect(props.onArrived).toHaveBeenCalledWith('f1', 5));
-    fireEvent.click(within(list).getByRole('button', { name: 'Not needed' }));
-    await waitFor(() => expect(props.onClose).toHaveBeenCalledWith('f1'));
-  });
-
-  it('lets the crew see the To order list without buttons', () => {
-    setup();
-    const list = screen.getByTestId('stock-to-order');
-    expect(list.textContent).toContain('Copper powder');
-    expect(within(list).queryAllByRole('button')).toHaveLength(0);
   });
 });

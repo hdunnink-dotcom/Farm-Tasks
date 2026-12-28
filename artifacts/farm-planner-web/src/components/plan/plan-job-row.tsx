@@ -1,5 +1,7 @@
 import type { FarmTask } from '@workspace/api-client-react';
-import { CloudSun, Lock } from 'lucide-react';
+import { useContext } from 'react';
+import { CloudSun, Lock, ShoppingCart } from 'lucide-react';
+import { ToBuyCounts } from './to-buy';
 
 const WEATHER: Record<string, string> = { dry: 'Dry', calm: 'Calm', evening: 'Evening' };
 
@@ -7,6 +9,7 @@ const WEATHER: Record<string, string> = { dry: 'Dry', calm: 'Calm', evening: 'Ev
 export function PlanJobRow({ task, order, from, lifted = false, pinned = false, onOpen }: { task: FarmTask; order: number; from: string; lifted?: boolean; /** The job I am working on now. */ pinned?: boolean; onOpen: () => void }) {
   const waiting = task.reviewStatus === 'pending';
   const movedBy = task.pendingMove?.movedByName;
+  const toBuy = useContext(ToBuyCounts).get(task.id);
   return (
     <button
       type="button"
@@ -24,6 +27,7 @@ export function PlanJobRow({ task, order, from, lifted = false, pinned = false, 
           {task.weatherNeed && WEATHER[task.weatherNeed] && <span className="inline-flex items-center gap-0.5"><CloudSun size={11} aria-hidden="true" />{WEATHER[task.weatherNeed]}</span>}
           {task.fixedDate && <span className="inline-flex items-center gap-0.5"><Lock size={11} aria-hidden="true" />Fixed</span>}
           {task.doBy && <span>by {Number(task.doBy.slice(8, 10))}/{Number(task.doBy.slice(5, 7))}</span>}
+          {toBuy ? <span className="inline-flex items-center gap-0.5"><ShoppingCart size={11} aria-hidden="true" />{toBuy} to buy</span> : null}
           {movedBy && <span className="rounded bg-[hsl(42_74%_88%)] px-1 text-[hsl(30_50%_30%)]">Moved by {movedBy}</span>}
           {waiting && <span className="rounded bg-[hsl(var(--muted))] px-1">Waiting for Harnold</span>}
           {pinned && <span className="rounded bg-[hsl(var(--primary))] px-1 font-semibold text-[hsl(var(--primary-foreground))]">On it</span>}
