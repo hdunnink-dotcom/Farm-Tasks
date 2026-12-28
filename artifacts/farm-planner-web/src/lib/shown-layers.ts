@@ -55,7 +55,7 @@ export function plantingLegend(shapes: Record<string, MapFeature[]>): { notes: P
   return { notes, kinds: Object.keys(PLANT_COLORS).filter((kind) => kinds.has(kind)) };
 }
 
-export type CardInfo = { title: string; /** The name on its button, when several shapes share a spot. */ short?: string; kind: string; rows: Array<[label: string, value: string]>; /** The farm place to look up work for. */ place: string };
+export type CardInfo = { title: string; /** For a job: the number on its marker. */ number?: number; /** The name on its button, when several shapes share a spot. */ short?: string; kind: string; rows: Array<[label: string, value: string]>; /** The farm place to look up work for. */ place: string };
 
 const ONE: Partial<Record<ShownKey, string>> = {
   paddocks: 'Paddock', orchards: 'Orchard block', gullies: 'Gully', wet: 'Wet ground', biogro: 'BioGro zone', weeds: 'Weeds', culverts: 'Culvert', tracks: 'Farm track', buildings: 'Building',

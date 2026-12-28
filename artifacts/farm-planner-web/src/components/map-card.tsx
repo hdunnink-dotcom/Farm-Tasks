@@ -18,9 +18,10 @@ export function MapCard({ cards, at, onPick, onClose, onOpen, workLinks }: {
   if (!card) return null;
   const action = 'inline-flex min-h-11 items-center text-sm font-semibold text-[hsl(var(--primary))] underline';
   return (
-    <section aria-label={card.title} data-testid="map-card" className="absolute bottom-9 left-2 right-2 max-h-[60%] overflow-y-auto rounded-lg bg-[hsl(var(--card))] p-3 shadow-lg sm:left-auto sm:right-14 sm:w-80">
+    <section aria-label={card.number ? `Task ${card.number}: ${card.title}` : card.title} data-testid="map-card" className="absolute bottom-9 left-2 right-2 max-h-[60%] overflow-y-auto rounded-lg bg-[hsl(var(--card))] p-3 shadow-lg sm:left-auto sm:right-14 sm:w-80">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+        {card.number !== undefined && <span data-testid="map-card-number" className="grid size-7 shrink-0 place-items-center rounded-full bg-[#2f6b4f] text-[13px] font-bold text-white">{card.number}</span>}
+        <div className="min-w-0 flex-1">
           <h3 className="text-base font-semibold leading-tight">{card.title}</h3>
           {card.kind && <p className="text-xs text-[hsl(var(--muted-foreground))]">{card.kind}</p>}
         </div>

@@ -30,3 +30,12 @@ it('opens the job of a pin, and closes', () => {
   expect([onOpen.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
   expect(screen.queryByRole('link')).toBeNull();
 });
+
+it("carries the number of the job's marker", () => {
+  const props = { at: 0, onPick: vi.fn(), onClose: vi.fn() };
+  const { rerender } = render(<MapCard cards={[{ ...pin, number: 4 }]} {...props} />);
+  expect(screen.getByTestId('map-card-number').textContent).toBe('4');
+  expect(screen.getByRole('region', { name: 'Task 4: Fix the gate' })).toBeTruthy();
+  rerender(<MapCard cards={[pin]} {...props} />);
+  expect(screen.queryByTestId('map-card-number')).toBeNull();
+});

@@ -320,7 +320,8 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
       wentTo.current = focus ?? (wentTo.current || (farm ? 'farm' : null));
       return;
     }
-    if (latest.current.still || Date.now() - tappedAt.current < TAP_SETTLES_MS) return;
+    // In full screen the map only moves by hand.
+    if (latest.current.still || latest.current.large || Date.now() - tappedAt.current < TAP_SETTLES_MS) return;
     const selected = latest.current.pins.find((pin) => pin.id === selectedId);
     if (focus?.shapes.length && focus.bounds) map.fitBounds(focus.bounds, { padding: 36, maxZoom: 18, duration: 400 });
     else if (selected) map.easeTo({ center: [selected.lng, selected.lat], zoom: Math.max(map.getZoom(), 17), duration: 400 });
@@ -340,7 +341,9 @@ function LiveFarmMap({ pins, selectedId, onSelect, onOpen, workLinks, onPick, on
   // Outside full screen the page itself shows the job of a pin, under the map.
   const pin = tapped && 'pin' in tapped && large ? pins.find((item) => item.id === tapped.pin) : undefined;
   const jobs = pin ? pin.jobs ?? [{ id: pin.id, title: pin.label, rows: pin.rows ?? [] }] : [];
-  const cards: CardInfo[] = pin ? jobs.map(({ title, rows }) => ({ title, kind: 'Job', rows, place: '' }))
+  // Where jobs share a spot the marker counts them, so then its number says nothing about one job.
+  const number = pin && !pin.jobs ? pin.number : undefined;
+  const cards: CardInfo[] = pin ? jobs.map(({ title, rows }) => ({ title, number, kind: 'Job', rows, place: '' }))
     : tapped && 'shapes' in tapped && tappedShape ? tapped.shapes.map(({ key, index }) => cardOf(key, shapes[key]?.[index]?.properties ?? {})) : [];
   const openPin = () => {
     // The job opens over the page, which full screen hides.
