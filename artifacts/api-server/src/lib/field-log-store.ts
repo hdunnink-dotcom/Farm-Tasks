@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, farmFieldNews, farmPlaces, farmPlantMarks, farmSettings, farmTaskCompletionEvents, farmTasks, farmTrapChecks, farmTraps, farmWorkEntries } from "@workspace/db";
-import { aucklandDate, FIRST_ROUND, type PlantMark } from "@workspace/planner-rules";
+import { aucklandDate, checkJobId, FIRST_ROUND, isCheckNeed, type PlantMark } from "@workspace/planner-rules";
 
 type By = { id: string; name: string };
 export type PlantMarkInput = Pick<PlantMark, "placeId" | "kind" | "day" | "note" | "taskId">;
@@ -30,6 +30,17 @@ async function marksFromJobs(ticked: Set<string>): Promise<PlantMark[]> {
   });
 }
 
+/** Whether the job a check asked for is made and finished. The crew can't see jobs that are not theirs, so the check says it. */
+async function withCheckJobs(ticks: PlantMark[]): Promise<PlantMark[]> {
+  const ids = ticks.filter(({ kind }) => isCheckNeed(kind)).map(({ id }) => checkJobId(id));
+  const jobs = ids.length ? await db.select({ id: farmTasks.id, done: farmTasks.done }).from(farmTasks).where(inArray(farmTasks.id, ids)) : [];
+  return ticks.map((tick) => {
+    if (!isCheckNeed(tick.kind)) return tick;
+    const job = jobs.find(({ id }) => id === checkJobId(tick.id));
+    return { ...tick, taskId: job?.id ?? "", taskDone: job?.done ?? false };
+  });
+}
+
 export async function readPlantings(): Promise<{ releaseFrom: string; marks: PlantMark[] }> {
   const [rows, [settings]] = await Promise.all([
     db.select().from(farmPlantMarks), db.select({ from: farmSettings.releaseFrom }).from(farmSettings).where(eq(farmSettings.id, 1)),
@@ -37,7 +48,8 @@ export async function readPlantings(): Promise<{ releaseFrom: string; marks: Pla
   const ticks = rows.map((row): PlantMark => ({
     id: row.id, placeId: row.placeId, kind: row.kind as PlantMark["kind"], day: row.day, note: row.note, byId: row.byId, byName: row.byName, taskId: row.taskId, fromJob: false, at: row.createdAt.toISOString(),
   }));
-  const marks = [...ticks, ...await marksFromJobs(new Set(ticks.map(({ taskId }) => taskId).filter(Boolean)))];
+  const [fromJobs, checked] = await Promise.all([marksFromJobs(new Set(ticks.map(({ taskId }) => taskId).filter(Boolean))), withCheckJobs(ticks)]);
+  const marks = [...checked, ...fromJobs];
   return { releaseFrom: settings?.from ?? FIRST_ROUND, marks: marks.sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id)) };
 }
 

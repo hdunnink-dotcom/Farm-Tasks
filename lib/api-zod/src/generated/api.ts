@@ -3681,12 +3681,13 @@ export const ListPlantingsResponse = zod.object({
   "marks": zod.array(zod.object({
   "id": zod.string(),
   "placeId": zod.string(),
-  "kind": zod.enum(['released', 'part', 'planted', 'unplanted']),
+  "kind": zod.enum(['released', 'part', 'planted', 'unplanted', 'good', 'needsRelease', 'needsWeedwack', 'needsSpray', 'needsWeeding', 'needsOther']),
   "day": zod.string().describe('The Auckland day the work was done.'),
   "note": zod.string(),
   "byId": zod.string().describe('Empty when it comes from a job.'),
   "byName": zod.string(),
-  "taskId": zod.string().describe('The hand release job it finished or came from.'),
+  "taskId": zod.string().describe('The hand release job it finished or came from. For a check the job made for it.'),
+  "taskDone": zod.boolean().optional().describe('The job made for a check is finished.'),
   "fromJob": zod.boolean().describe('Worked out from a job'),
   "at": zod.string()
 }))
@@ -3724,7 +3725,7 @@ export const addPlantMarkBodyTaskIdMax = 200;
 
 export const AddPlantMarkBody = zod.object({
   "placeId": zod.string().min(1).max(addPlantMarkBodyPlaceIdMax),
-  "kind": zod.enum(['released', 'part', 'planted', 'unplanted']),
+  "kind": zod.enum(['released', 'part', 'planted', 'unplanted', 'good', 'needsRelease', 'needsWeedwack', 'needsSpray', 'needsWeeding', 'needsOther']),
   "day": zod.string().regex(addPlantMarkBodyDayRegExp),
   "note": zod.string().max(addPlantMarkBodyNoteMax).optional(),
   "taskId": zod.string().max(addPlantMarkBodyTaskIdMax).optional()
@@ -3827,7 +3828,7 @@ export const RemoveTrapResponse = zod.void()
 export const ListFieldNewsResponse = zod.object({
   "news": zod.array(zod.object({
   "id": zod.string(),
-  "what": zod.enum(['released', 'part', 'planted', 'unplanted', 'off', 'set', 'changed', 'gone']),
+  "what": zod.enum(['released', 'part', 'planted', 'unplanted', 'good', 'needsRelease', 'needsWeedwack', 'needsSpray', 'needsWeeding', 'needsOther', 'off', 'set', 'changed', 'gone']),
   "name": zod.string().describe('The area or the trap.'),
   "day": zod.string().describe('The day of the work. Empty for a trap.'),
   "note": zod.string(),

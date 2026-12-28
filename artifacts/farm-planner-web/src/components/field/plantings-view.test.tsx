@@ -20,7 +20,7 @@ const places = [testPlace('a', 'Plantings', 'Fern bank', { subgroup: '2025' }), 
 const job = testJob('j1', { task: 'Release Fern bank', workType: 'Hand release', placeIds: ['a'] });
 const TODAY = '2026-12-29';
 function show(extra: Partial<Parameters<typeof PlantingsView>[0]> = {}) {
-  const props = { view: 'release' as const, scope: 'kit', myName: 'Kit', isManager: true, tasks: [job], places, height: 600, today: TODAY, onOpenJob: vi.fn(), onSaveTask: vi.fn().mockResolvedValue(undefined), ...extra };
+  const props = { view: 'release' as const, scope: 'kit', myName: 'Kit', isManager: true, tasks: [job], places, height: 600, today: TODAY, onOpenJob: vi.fn(), onView: vi.fn(), onSaveTask: vi.fn().mockResolvedValue(undefined), ...extra };
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PlantingsView {...props} /></QueryClientProvider>);
   return props;
 }
@@ -118,6 +118,65 @@ describe('hand release and planting on the map', () => {
     expect(shown.map.field.goTo).toEqual([172.9, -41.2, 172.9, -41.2]);
     fireEvent.click(screen.getByRole('button', { name: /^To do 1$/ }));
     expect(screen.getByTestId('area-a')).toBeTruthy();
+  });
+
+  it('checks an area twice a year, and makes the job it needs in one tap', async () => {
+    const props = show({ view: 'check', tasks: [] });
+    await waitFor(() => expect(screen.getByTestId('area-a').textContent).toContain('Check due'));
+    expect(screen.getByTestId('field-summary').textContent).toContain('Checked: 0 of 1 area');
+    expect(screen.getByTestId('field-summary').textContent).toContain('Spring 2026');
+    act(() => shown.map.field.onTap('a'));
+    const row = within(screen.getByTestId('area-a'));
+    expect(row.queryByRole('button', { name: 'Released' })).toBeNull();
+    fireEvent.change(row.getByLabelText('Note'), { target: { value: 'Long grass on the bank' } });
+    fireEvent.click(row.getByRole('button', { name: 'Weedwack' }));
+    await waitFor(() => expect(api.addPlantMark).toHaveBeenCalledWith(expect.any(String), { placeId: 'a', kind: 'needsWeedwack', day: TODAY, note: 'Long grass on the bank', taskId: '' }));
+    expect(props.onSaveTask).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByTestId('area-a').textContent).toContain('Needs weedwack'));
+    // Not a tick on the map while it needs work, and the job button comes right under the choices.
+    expect(shown.map.field.areas.find(({ id }: { id: string }) => id === 'a').name).toBe('Fern bank');
+    expect(row.getByRole('button', { name: 'Other' }).compareDocumentPosition(row.getByRole('button', { name: 'Make the job' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(row.getByRole('button', { name: 'Make the job' }));
+    const id = `check-${api.addPlantMark.mock.calls[0]![0]}`;
+    expect(props.onSaveTask).toHaveBeenCalledWith(undefined, expect.objectContaining({
+      clientTaskId: id, task: 'Weedwack Fern bank', group: 'Gullies & Natives', workType: 'Weed control', placeIds: ['a'], location: 'Fern bank', latitude: -41.2, longitude: 172.9, notes: 'Long grass on the bank', urgency: 'Medium',
+    }));
+    await waitFor(() => expect(props.onOpenJob).toHaveBeenCalledWith(id));
+  });
+
+  it('shows the job of a check, and leaves making it to managers', async () => {
+    const need = { id: 'm1', placeId: 'a', kind: 'needsSpray', day: '2026-12-20', note: '', byId: 'lou', byName: 'Lou', taskId: '', taskDone: false, fromJob: false, at: '2026-12-20T00:00:00Z' };
+    api.listPlantings.mockResolvedValue({ releaseFrom: '2026-09-01', marks: [need] });
+    show({ view: 'check', tasks: [], isManager: false });
+    await waitFor(() => expect(screen.getByTestId('area-a').textContent).toContain('Needs spray'));
+    fireEvent.click(screen.getByRole('button', { name: /Fern bank/ }));
+    expect(screen.queryByRole('button', { name: 'Make the job' })).toBeNull();
+    cleanup(); localStorage.clear();
+    api.listPlantings.mockResolvedValue({ releaseFrom: '2026-09-01', marks: [{ ...need, taskId: 'check-m1' }] });
+    show({ view: 'check', tasks: [], isManager: false });
+    await waitFor(() => expect(screen.getByTestId('area-a').textContent).toContain('Job made for spray'));
+    cleanup(); localStorage.clear();
+    const props = show({ view: 'check', tasks: [testJob('check-m1', { task: 'Spray weeds in Fern bank', placeIds: ['a'], done: true })] });
+    await waitFor(() => expect(screen.getByTestId('area-a').textContent).toContain('Good'));
+    fireEvent.click(screen.getByRole('button', { name: /Fern bank/ }));
+    // Taking the check off leaves its finished job as it is.
+    fireEvent.click(screen.getByRole('button', { name: 'Take off' }));
+    await waitFor(() => expect(api.removePlantMark).toHaveBeenCalledWith('m1'));
+    expect(props.onSaveTask).not.toHaveBeenCalled();
+  });
+
+  it('asks what is needed when it is something else', async () => {
+    show({ view: 'check', tasks: [] });
+    fireEvent.click(await screen.findByRole('button', { name: /Fern bank/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    expect(screen.getByRole('alert').textContent).toBe('Write in the note what it needs.');
+    expect(api.addPlantMark).not.toHaveBeenCalled();
+  });
+
+  it('switches between hand release and checks', async () => {
+    const props = show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Checks' }));
+    expect(props.onView).toHaveBeenCalledWith('check');
   });
 
   it('forgets the kept list on sign out, but not what still has to be sent', () => {

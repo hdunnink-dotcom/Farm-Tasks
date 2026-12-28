@@ -73,7 +73,9 @@ export default function MapPage() {
   const which = (asked in MAP_JOBS ? asked : 'week') as MapJobs;
   const place = places.find((item) => item.id === params.get('place'));
   const wanted = params.get('show') ?? '';
-  const view = (wanted in VIEWS ? wanted : 'jobs') as View;
+  const view = (wanted in VIEWS || wanted === 'check' ? wanted : 'jobs') as View | 'check';
+  // The checks belong to hand release.
+  const shownView: View = view === 'check' ? 'release' : view;
   const choose = (key: 'jobs' | 'place' | 'show', value: string) => {
     if (value) params.set(key, value); else params.delete(key);
     navigate(params.size ? `/map?${params}` : '/map', { replace: true });
@@ -109,8 +111,8 @@ export default function MapPage() {
       <h1 className="sr-only">Farm map</h1>
       <div role="group" aria-label="What the map shows" className="flex gap-1 px-2 pt-2 sm:max-w-xl">
         {(Object.keys(VIEWS) as View[]).map((key) => (
-          <button key={key} type="button" aria-pressed={view === key} onClick={() => choose('show', key === 'jobs' ? '' : key)}
-            className={`min-h-11 flex-auto rounded-lg border px-2 text-sm font-semibold ${view === key ? 'border-transparent bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))]'}`}>{VIEWS[key]}</button>
+          <button key={key} type="button" aria-pressed={shownView === key} onClick={() => choose('show', key === 'jobs' ? '' : key)}
+            className={`min-h-11 flex-auto rounded-lg border px-2 text-sm font-semibold ${shownView === key ? 'border-transparent bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]' : 'border-[hsl(var(--border))] bg-[hsl(var(--card))]'}`}>{VIEWS[key]}</button>
         ))}
       </div>
       {onJobs ? <div className="flex flex-wrap items-center gap-2 p-2">
@@ -130,8 +132,8 @@ export default function MapPage() {
       </div> : <div className="h-2" />}
       <div ref={ref}>
         {onJobs && <FarmMap page {...mover.map} toggle={orchard || mover.moving ? undefined : { label: 'Regular jobs', on: regular, onClick: () => { keepRegularJobs(!regular); setRegular(!regular); } }} onPrint={mover.moving ? undefined : setPicture} job={place ? { task: '', placeIds: [place.id], latitude: place.latitude, longitude: place.longitude } : undefined} onOpen={setOpenId} workLinks height={height} />}
-        {me && (view === 'release' || view === 'planting') && (
-          <PlantingsView key={view} view={view} scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} tasks={tasks} places={places} height={height} today={today} onOpenJob={setOpenId} onSaveTask={offline.saveTask} />
+        {me && (view === 'release' || view === 'check' || view === 'planting') && (
+          <PlantingsView key={shownView} view={view} onView={(next) => choose('show', next)} scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} tasks={tasks} places={places} height={height} today={today} onOpenJob={setOpenId} onSaveTask={offline.saveTask} />
         )}
         {me && view === 'traps' && <TrapsView scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} height={height} today={today} />}
       </div>

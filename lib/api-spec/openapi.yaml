@@ -2874,7 +2874,7 @@ components:
         writesToSheet: { type: boolean }
         employeeCodes: { type: object, additionalProperties: { type: string } }
         departments: { type: object, additionalProperties: { type: string } }
-    PlantMarkKind: { type: string, enum: [released, part, planted, unplanted] }
+    PlantMarkKind: { type: string, enum: [released, part, planted, unplanted, good, needsRelease, needsWeedwack, needsSpray, needsWeeding, needsOther] }
     PlantMark:
       type: object
       properties:
@@ -2885,7 +2885,8 @@ components:
         note: { type: string }
         byId: { type: string, description: Empty when it comes from a job. }
         byName: { type: string }
-        taskId: { type: string, description: The hand release job it finished or came from. }
+        taskId: { type: string, description: The hand release job it finished or came from. For a check the job made for it. }
+        taskDone: { type: boolean, description: The job made for a check is finished. }
         fromJob: { type: boolean, description: Worked out from a job, so there is no tick to take off. }
         at: { type: string }
       required: [id, placeId, kind, day, note, byId, byName, taskId, fromJob, at]
@@ -2941,7 +2942,7 @@ components:
       type: object
       properties:
         id: { type: string }
-        what: { type: string, enum: [released, part, planted, unplanted, "off", set, changed, gone] }
+        what: { type: string, enum: [released, part, planted, unplanted, good, needsRelease, needsWeedwack, needsSpray, needsWeeding, needsOther, "off", set, changed, gone] }
         name: { type: string, description: The area or the trap. }
         day: { type: string, description: The day of the work. Empty for a trap. }
         note: { type: string }

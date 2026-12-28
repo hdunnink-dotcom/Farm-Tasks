@@ -19,7 +19,8 @@ import { useWorkers } from '@/hooks/use-workers';
 import { trackEvent } from '@/lib/analytics';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { dayLabel } from '@/lib/plan-layout';
-import { dayText } from '@/lib/planting-areas';
+import { dayText, needText } from '@/lib/planting-areas';
+import { isCheckNeed } from '@workspace/planner-rules';
 import { sendToDiary } from '@/lib/spray-check';
 
 const days = (dates: string[]) => dates.length ? dates.map(dayLabel).join(' and ') : 'no day';
@@ -52,9 +53,11 @@ function newsText({ what, name, day, byName }: FieldNews): string {
   const area = name || 'an area';
   if (what === 'off') return `${byName} took a tick off ${area}`;
   if (what === 'unplanted') return `${byName} says ${area} is not planted yet`;
+  if (what === 'good') return `${byName} checked ${area} on ${dayText(day)}: all good`;
+  if (isCheckNeed(what)) return `${byName} checked ${area} on ${dayText(day)}: ${needText(what)}`;
   return `${byName} ticked off ${area} as ${{ released: 'released', part: 'partly released', planted: 'planted' }[what]} on ${dayText(day)}`;
 }
-const NEWS_VIEW: Record<FieldNews['what'], string> = { released: 'release', part: 'release', off: 'release', planted: 'planting', unplanted: 'planting', set: 'traps', changed: 'traps', gone: 'traps' };
+const NEWS_VIEW: Partial<Record<FieldNews['what'], string>> = { released: 'release', part: 'release', off: 'release', planted: 'planting', unplanted: 'planting', set: 'traps', changed: 'traps', gone: 'traps' };
 
 /** Crew moves to check and crew jobs waiting for Harnold. */
 export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, news = [], onNewsSeen, skipped = [], records = [], blocksInfo = [], toOrder = [], quiet = false, onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied, onLoadPrefill, onLoadWeather }: {
@@ -118,7 +121,7 @@ export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, news = []
                 {item.note && <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{item.note}</p>}
                 <div className="mt-2 flex items-center gap-2">
                   <button type="button" className={buttonClass} onClick={() => onNewsSeen?.(item)}>Seen</button>
-                  <Link href={`/map?show=${NEWS_VIEW[item.what]}`} className="flex min-h-11 items-center px-2 text-sm font-semibold text-[hsl(var(--primary))] underline-offset-2 hover:underline">See the map</Link>
+                  <Link href={`/map?show=${NEWS_VIEW[item.what] ?? 'check'}`} className="flex min-h-11 items-center px-2 text-sm font-semibold text-[hsl(var(--primary))] underline-offset-2 hover:underline">See the map</Link>
                 </div>
               </li>
             ))}

@@ -1092,7 +1092,7 @@ export function useOfflineFieldbook(
       }
       return next;
     }
-    const id = operationId();
+    const id = data.clientTaskId || operationId();
     const next = taskFromInput(id, data);
     await updateState(scope, (current) => ({
       ...current,

@@ -17,8 +17,10 @@ export interface PlantMark {
   /** Empty when it comes from a job. */
   byId: string;
   byName: string;
-  /** The hand release job it finished or came from. */
+  /** The hand release job it finished or came from. For a check the job made for it. */
   taskId: string;
+  /** The job made for a check is finished. */
+  taskDone?: boolean;
   /** Worked out from a job */
   fromJob: boolean;
   at: string;

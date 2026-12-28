@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPlantedNow, plantingSeason, releaseState, type PlantMark } from "./plantings";
+import { checkRound, checkState, isPlantedNow, plantingSeason, releaseState, type PlantMark } from "./plantings";
 
 const mark = (kind: PlantMark["kind"], day: string, extra: Partial<PlantMark> = {}): PlantMark => ({ id: `${kind}-${day}`, placeId: "a", kind, day, note: "", byName: "Kit", taskId: "", fromJob: false, at: `${day}T01:00:00Z`, ...extra });
 const FROM = "2026-09-01";
@@ -47,4 +47,40 @@ it("counts from September for next winter's planting", () => {
   expect(plantingSeason("2026-08-31")).toBe(2026);
   expect(plantingSeason("2026-12-29")).toBe(2027);
   expect(plantingSeason("2027-05-01")).toBe(2027);
+});
+
+describe("the check twice a year", () => {
+  const FROM_SPRING = checkRound("2026-12-29").from;
+  const check = (marks: PlantMark[], job: "none" | "open" | "done" = "none") => checkState({ marks, from: FROM_SPRING, jobOf: () => job }).state;
+
+  it("is due every spring from September and every autumn from March", () => {
+    expect(checkRound("2026-12-29")).toEqual({ from: "2026-09-01", until: "2027-02-28", name: "Spring 2026" });
+    expect(checkRound("2027-02-28").from).toBe("2026-09-01");
+    expect(checkRound("2027-03-01")).toEqual({ from: "2027-03-01", until: "2027-08-31", name: "Autumn 2027" });
+    expect(checkRound("2027-09-01").name).toBe("Spring 2027");
+    expect(checkRound("2027-12-01").until).toBe("2028-02-29");
+  });
+
+  it("goes by the last check of this round", () => {
+    expect(check([])).toBe("due");
+    expect(check([mark("good", "2026-08-31"), mark("released", "2026-12-01")])).toBe("due");
+    expect(check([mark("good", "2026-10-01")])).toBe("good");
+    expect(check([mark("good", "2026-10-01"), mark("needsWeedwack", "2026-11-01")])).toBe("work");
+    expect(check([mark("needsWeedwack", "2026-10-01"), mark("good", "2026-11-01")])).toBe("good");
+    // Two on one day: the last one said counts.
+    expect(check([mark("good", "2026-11-01", { at: "2026-11-01T03:00:00Z" }), mark("needsSpray", "2026-11-01")])).toBe("good");
+  });
+
+  it("follows the job made for it", () => {
+    expect(check([mark("needsSpray", "2026-11-01")], "open")).toBe("planned");
+    expect(check([mark("needsSpray", "2026-11-01")], "done")).toBe("good");
+    expect(check([mark("needsSpray", "2026-11-01"), mark("released", "2026-11-05")])).toBe("work");
+    expect(check([mark("needsRelease", "2026-11-01"), mark("released", "2026-11-05")])).toBe("good");
+    expect(check([mark("needsRelease", "2026-11-01"), mark("released", "2026-10-05")])).toBe("work");
+  });
+
+  it("does not count as released or planted", () => {
+    expect(state([mark("good", "2026-10-01"), mark("needsRelease", "2026-10-02")])).toBe("todo");
+    expect(isPlantedNow(false, [mark("good", "2026-10-01")])).toBe(false);
+  });
 });

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 describe.skipIf(!process.env.FARM_DB_TESTS)("field log in the database", () => {
   const KIT = { id: "kit", name: "Kit" };
   const LOU = { id: "lou", name: "Lou" };
-  const IDS = ["t-done", "t-open", "t-skipped", "t-mow", "t-ticked"];
+  const IDS = ["check-m1", "check-m2", "t-done", "t-open", "t-skipped", "t-mow", "t-ticked"];
   let tables: typeof import("@workspace/db");
   let store: typeof import("./field-log-store");
   const clear = async () => {
@@ -55,6 +55,23 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("field log in the database", () => {
     await job("t-ticked", { done: true }); await finished("t-ticked", "2026-12-10T00:00:00Z");
     await store.addPlantMark("m1", { placeId: "a", kind: "released", day: "2026-12-01", note: "", taskId: "t-ticked" }, KIT);
     expect((await store.readPlantings()).marks.map(({ taskId, kind, day }) => [taskId, kind, day])).toEqual([["t-open", "part", "2026-12-15"], ["t-ticked", "released", "2026-12-01"]]);
+  });
+
+  it("says for a check whether its job is made and finished, to everyone", async () => {
+    const check = { placeId: "a", kind: "needsWeedwack" as const, day: "2026-12-20", note: "Long grass", taskId: "" };
+    await store.addPlantMark("m1", check, KIT);
+    expect((await store.readPlantings()).marks).toMatchObject([{ id: "m1", kind: "needsWeedwack", taskId: "", taskDone: false }]);
+    await job("check-m1", { workType: "Weed control" });
+    expect((await store.readPlantings()).marks).toMatchObject([{ id: "m1", taskId: "check-m1", taskDone: false }]);
+    const { eq } = await import("drizzle-orm");
+    await tables.db.update(tables.farmTasks).set({ done: true }).where(eq(tables.farmTasks.id, "check-m1"));
+    expect((await store.readPlantings()).marks).toMatchObject([{ id: "m1", taskId: "check-m1", taskDone: true }]);
+  });
+
+  it("counts a finished hand release job made for a check as a release as well", async () => {
+    await store.addPlantMark("m2", { placeId: "a", kind: "needsRelease", day: "2026-12-20", note: "", taskId: "" }, KIT);
+    await job("check-m2", { done: true }); await finished("check-m2", "2026-12-22T00:00:00Z");
+    expect((await store.readPlantings()).marks.map(({ kind, taskId, fromJob }) => [kind, taskId, fromJob])).toEqual([["released", "check-m2", true], ["needsRelease", "check-m2", false]]);
   });
 
   it("keeps news of ticks and traps until it is seen", async () => {

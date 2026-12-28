@@ -14,4 +14,10 @@ export const PlantMarkKind = {
   part: 'part',
   planted: 'planted',
   unplanted: 'unplanted',
+  good: 'good',
+  needsRelease: 'needsRelease',
+  needsWeedwack: 'needsWeedwack',
+  needsSpray: 'needsSpray',
+  needsWeeding: 'needsWeeding',
+  needsOther: 'needsOther',
 } as const;

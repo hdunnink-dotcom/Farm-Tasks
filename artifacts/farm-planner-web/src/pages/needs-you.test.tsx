@@ -36,6 +36,7 @@ describe('NeedsYouView', () => {
     const news = [
       { ...base, id: 'm1', what: 'released' as const, name: 'Fern bank', day: '2026-12-20', note: 'Top half thin' },
       { ...base, id: 'm2', what: 'planted' as const, name: 'Hill top', day: '2026-12-21' },
+      { ...base, id: 'm3', what: 'needsWeedwack' as const, name: 'Fern bank', day: '2026-12-22' }, { ...base, id: 'm4', what: 'good' as const, name: 'Hill top', day: '2026-12-22' },
       { ...base, id: 't1', what: 'set' as const, name: '4' }, { ...base, id: 't2', what: 'gone' as const, name: '5' },
     ];
     renderView({ moves: [], waiting: [], skipped: [], news, onNewsSeen });
@@ -45,9 +46,11 @@ describe('NeedsYouView', () => {
     expect(screen.getByTestId('needs-news-t1').textContent).toContain('Kit put trap 4 on the map');
     expect(screen.getByTestId('needs-news-t2').textContent).toContain('Kit took away trap 5');
     const links = screen.getAllByRole('link', { name: 'See the map' }).map((link) => link.getAttribute('href'));
-    expect(links).toEqual(['/map?show=release', '/map?show=planting', '/map?show=traps', '/map?show=traps']);
+    expect(screen.getByTestId('needs-news-m3').textContent).toContain('Kit checked Fern bank on 22 Dec 2026: needs weedwack');
+    expect(screen.getByTestId('needs-news-m4').textContent).toContain('Kit checked Hill top on 22 Dec 2026: all good');
+    expect(links).toEqual(['/map?show=release', '/map?show=planting', '/map?show=check', '/map?show=check', '/map?show=traps', '/map?show=traps']);
     fireEvent.click(within(screen.getByTestId('needs-news-t1')).getByRole('button', { name: 'Seen' }));
-    expect(onNewsSeen).toHaveBeenCalledWith(news[2]);
+    expect(onNewsSeen).toHaveBeenCalledWith(news[4]);
   });
 
   it('lists unseen moves with Seen and Undo', () => {

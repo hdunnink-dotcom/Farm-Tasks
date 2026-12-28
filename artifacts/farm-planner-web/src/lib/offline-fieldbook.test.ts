@@ -96,6 +96,12 @@ describe('useOfflineFieldbook', () => {
     expect(storedState().mutations[0].data).toEqual(expect.objectContaining({ recurrence }));
   });
 
+  it('keeps the id a new job was given, so the same job is never made twice', async () => {
+    const { result } = await loadHook();
+    expect((await result.current.saveTask(undefined, { task: 'Weedwack Fern bank', clientTaskId: 'check-m1' })).id).toBe('check-m1');
+    expect(storedState().mutations[0]).toMatchObject({ taskId: 'check-m1', data: { clientTaskId: 'check-m1' } });
+  });
+
   it('loads a cached snapshot and pending edits while offline, including after reload', async () => {
     const first = await loadHook();
     const created = await first.result.current.saveTask(undefined, { task: 'Walk the west rows', group: 'Orchard' });
