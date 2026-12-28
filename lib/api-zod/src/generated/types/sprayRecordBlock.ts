@@ -19,4 +19,9 @@ export interface SprayRecordBlock {
   crop: string;
   /** @minimum 0 */
   areaHa: number | null;
+  /**
+     * Trees or plants, e.g. 25 trees.
+     * @maxLength 80
+     */
+  trees?: string;
 }

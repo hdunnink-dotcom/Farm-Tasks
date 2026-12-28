@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import {
   ApplySavedMixResponse, ListSavedMixesResponse, SaveSavedMixBody, SaveSavedMixResponse,
-  GetSpraySetupResponse, ImportSprayProductsResponse, ListSprayRecordsQueryParams, ListSprayRecordsResponse, MarkSprayRecordNotAppliedResponse,
+  GetSprayRecordPrefillResponse, GetSpraySetupResponse, GetSprayWeatherResponse, ImportSprayProductsResponse, ListSprayRecordsQueryParams, ListSprayRecordsResponse, MarkSprayRecordNotAppliedResponse,
   SaveSprayRecordBody, SaveSprayRecordResponse, SendSprayRecordBody, SendSprayRecordResponse, SetSprayProductsBody, SetSprayProductsResponse,
   SetSprayRulesBody, SetSprayRulesResponse,
 } from "@workspace/api-zod";
@@ -9,6 +9,8 @@ import { aucklandDate, usedFromRecord, type SprayRule } from "@workspace/planner
 import { isMaster, requireMember } from "../lib/farm-access";
 import { findSheetTask, listSheetTasks, updateSheetTask } from "../lib/farm-sheet";
 import { copperRowsFor, diaryRowsFor, normalizeMix, productsFromRegister, ratesFromInputs, recentFromRecords, sameMix, type MixLine } from "../lib/spray-records";
+import { dayWeather } from "../lib/day-weather";
+import { prefillRecord } from "../lib/spray-prefill";
 import * as sheet from "../lib/spray-sheet";
 import * as store from "../lib/spray-store";
 import { syncStockSheet } from "../lib/stock-sync";
@@ -16,6 +18,8 @@ import * as stock from "../lib/stock-store";
 
 const router: IRouter = Router();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A real day up to today. */
+const isPastDay = (date: string) => DATE.test(date) && !Number.isNaN(Date.parse(date)) && date <= aucklandDate(new Date());
 /** Gap rules look back this far. */
 const RECENT_DAYS = 30;
 
@@ -94,7 +98,7 @@ router.put("/spray/records/:recordId", async (req, res): Promise<void> => {
   const body = SaveSprayRecordBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "The record needs at least one block and one product." }); return; }
   const input = body.data;
-  if (!DATE.test(input.date) || input.date > aucklandDate(new Date())) { res.status(400).json({ error: "Give the day sprayed, not a day still to come." }); return; }
+  if (!isPastDay(input.date)) { res.status(400).json({ error: "Give the day sprayed, not a day still to come." }); return; }
   try {
     const task = await findSheetTask(input.taskId);
     if (!task) { res.status(404).json({ error: "Job not found." }); return; }
@@ -133,11 +137,43 @@ router.get("/spray/records", async (req, res): Promise<void> => {
 /** A record another send has claimed and not finished. */
 const BEING_SENT = "This record is being sent. Wait a minute and try again.";
 
+router.get("/spray/records/:recordId/prefill", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "see the BioGro check")) return;
+  try {
+    const record = await store.findRecord(req.params.recordId);
+    if (!record) { res.status(404).json({ error: "Record not found." }); return; }
+    const [facts, sent, task] = await Promise.all([store.getBlockFacts(), store.listRecords("sent"), findSheetTask(record.taskId)]);
+    const plannedDates = task?.scheduledDates?.length ? task.scheduledDates : task?.calendarStart ? [task.calendarStart.slice(0, 10)] : [];
+    res.set("Cache-Control", "no-store");
+    res.json(GetSprayRecordPrefillResponse.parse({ ...prefillRecord(record, facts, sent), plannedDates }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not fill in the BioGro record");
+    res.status(502).json({ error: "Could not fill in the record." });
+  }
+});
+
+router.get("/spray/weather", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member || !harnoldOnly(member, res, "see the BioGro check")) return;
+  const date = String(req.query.date ?? "");
+  if (!isPastDay(date)) { res.status(400).json({ error: "Give the day sprayed, not a day still to come." }); return; }
+  let weather = "";
+  try {
+    weather = await dayWeather(date);
+  } catch (error) {
+    req.log.error({ err: error }, "Could not get the weather for a BioGro record");
+  }
+  res.json(GetSprayWeatherResponse.parse({ weather }));
+});
+
 router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
   if (!member || !harnoldOnly(member, res, "send records to the BioGro diary")) return;
   const body = SendSprayRecordBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: "Each block needs its litres." }); return; }
+  const { date } = body.data;
+  if (date !== undefined && !isPastDay(date)) { res.status(400).json({ error: "Give the day sprayed, not a day still to come." }); return; }
   const { recordId } = req.params;
   try {
     const claimed = await store.claimForSending(recordId);
@@ -148,7 +184,7 @@ router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => 
       res.status(409).json({ error: current.status === "waiting" ? BEING_SENT : "This record is marked not applied." });
       return;
     }
-    const ready = { ...claimed, ...body.data, weather: body.data.weather.trim(), target: body.data.target.trim(), justification: body.data.justification.trim() };
+    const ready = { ...claimed, ...body.data, date: date ?? claimed.date, weather: body.data.weather.trim(), target: body.data.target.trim(), justification: body.data.justification.trim() };
     try {
       await sheet.appendDiaryRows(diaryRowsFor(ready));
     } catch (error) {
@@ -156,7 +192,7 @@ router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => 
       throw error;
     }
     const sent = await store.finishSending(recordId, {
-      status: "sent", sentByName: member.displayName, target: ready.target, justification: ready.justification, weather: ready.weather, blocks: ready.blocks,
+      status: "sent", date: ready.date, sentByName: member.displayName, target: ready.target, justification: ready.justification, weather: ready.weather, blocks: ready.blocks,
     });
     // What was sprayed comes off stock. The record is sent whether or not this works.
     try {
@@ -174,7 +210,7 @@ router.post("/spray/records/:recordId/send", async (req, res): Promise<void> => 
     } finally {
       // Crop and area for next time; the record is sent whether or not this works.
       await Promise.resolve()
-        .then(() => store.saveBlocks(ready.blocks.filter((block) => block.placeId).map((block) => ({ placeId: block.placeId, crop: block.crop, areaHa: block.areaHa }))))
+        .then(() => store.saveBlocks(ready.blocks.filter((block) => block.placeId).map((block) => ({ placeId: block.placeId, crop: block.crop, areaHa: block.areaHa, trees: block.trees }))))
         .catch((error: unknown) => req.log.error({ err: error }, "Could not remember the block details"));
     }
     res.json(SendSprayRecordResponse.parse(sent));

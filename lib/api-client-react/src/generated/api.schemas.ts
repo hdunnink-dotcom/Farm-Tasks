@@ -1015,6 +1015,11 @@ export interface SprayRecordBlock {
   crop: string;
   /** @minimum 0 */
   areaHa: number | null;
+  /**
+     * Trees or plants, e.g. 25 trees.
+     * @maxLength 80
+     */
+  trees?: string;
 }
 
 export interface SprayRecordProduct {
@@ -1109,11 +1114,35 @@ export interface SprayRecordSendInput {
      * @maxItems 30
      */
   blocks: SprayRecordBlock[];
-  /** @maxLength 200 */
-  target: string;
   /** @maxLength 300 */
+  target: string;
+  /** @maxLength 600 */
   justification: string;
   /** @maxLength 200 */
+  weather: string;
+  /** The day it was sprayed */
+  date?: string;
+}
+
+export interface SprayRecordPrefillBlock {
+  /** The block name to use */
+  name: string;
+  crop: string;
+  areaHa: number | null;
+  trees: string;
+}
+
+export interface SprayRecordPrefill {
+  /** One for each block of the record */
+  blocks: SprayRecordPrefillBlock[];
+  target: string;
+  justification: string;
+  /** The days the job was planned for. */
+  plannedDates: string[];
+}
+
+export interface SprayDayWeather {
+  /** One line for the diary, or empty when it is not known. */
   weather: string;
 }
 
@@ -2188,6 +2217,10 @@ export const ListSprayRecordsStatus = {
   sent: 'sent',
   'not-applied': 'not-applied',
 } as const;
+
+export type GetSprayWeatherParams = {
+date: string;
+};
 
 export type ListPlacesParams = {
 /**

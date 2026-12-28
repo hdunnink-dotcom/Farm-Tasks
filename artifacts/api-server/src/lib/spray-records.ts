@@ -20,7 +20,7 @@ export function normalizeMix(mix: MixLine[] | undefined): MixLine[] | undefined 
 
 export type SprayRecordLike = {
   id: string; taskId: string; taskTitle: string; date: string; operatorName: string;
-  blocks: Array<{ placeId: string; name: string; litres: number; crop: string; areaHa: number | null }>;
+  blocks: Array<{ placeId: string; name: string; litres: number; crop: string; areaHa: number | null; trees?: string }>;
   products: Array<{ productId: string; name: string; amount: number; unit: string; batch: string; tags: string[]; copperFraction: number | null }>;
   tankLitres: number; tanks: number; weather: string; equipment: string; warnings: string[]; checkedWithHarnold: boolean;
   target: string; justification: string;
@@ -29,7 +29,13 @@ export type SprayRecordLike = {
 const tidy = (value: number) => String(Number(value.toPrecision(4)));
 const unitOf = (unit: string) => unit as SprayUnit;
 
-/** BioGro diary lines, one per block, in the diary's 18 columns. */
+/** The diary's "Area or no. of trees": "25 trees (0.041 ha)". */
+function sizeOf(block: SprayRecordLike["blocks"][number]): string {
+  const area = block.areaHa === null ? "" : `${tidy(block.areaHa)} ha`;
+  const trees = block.trees?.trim() ?? "";
+  return trees && area ? `${trees} (${area})` : trees || area;
+}
+
 /** Crew text that starts like a formula (= + - @) goes in as plain text. */
 export function sheetText(value: string): string {
   return /^[=+\-@]/.test(value) ? `'${value}` : value;
@@ -37,6 +43,7 @@ export function sheetText(value: string): string {
 
 const safeRows = (rows: string[][]): string[][] => rows.map((row) => row.map(sheetText));
 
+/** BioGro diary lines, one per block, in the diary's 18 columns. */
 export function diaryRowsFor(record: SprayRecordLike): string[][] {
   const names = record.products.map((product) => product.name).join(" + ");
   const batches = record.products.filter((product) => product.batch.trim()).map((product) => `${product.name}: ${product.batch.trim()}`).join("; ");
@@ -47,7 +54,7 @@ export function diaryRowsFor(record: SprayRecordLike): string[][] {
   return safeRows(record.blocks.map((block) => {
     const totals = record.products.map((product) => `${product.name} ${formatAmount(scaleAmount(product.amount, unitOf(product.unit), block.litres))}`).join("; ");
     return [
-      "APPLIED", record.date, block.name, block.crop, block.areaHa === null ? "" : `${tidy(block.areaHa)} ha`, record.taskTitle, names, batches, rates,
+      "APPLIED", record.date, block.name, block.crop, sizeOf(block), record.taskTitle, names, batches, rates,
       tidy(record.tankLitres), totals, record.target, record.justification, record.weather, record.operatorName, record.equipment, "",
       `From the farm planner. ${tidy(block.litres)} L sprayed on this block.${warned}`,
     ];

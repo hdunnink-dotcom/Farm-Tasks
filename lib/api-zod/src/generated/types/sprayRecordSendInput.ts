@@ -13,10 +13,12 @@ export interface SprayRecordSendInput {
      * @maxItems 30
      */
   blocks: SprayRecordBlock[];
-  /** @maxLength 200 */
-  target: string;
   /** @maxLength 300 */
+  target: string;
+  /** @maxLength 600 */
   justification: string;
   /** @maxLength 200 */
   weather: string;
+  /** The day it was sprayed */
+  date?: string;
 }

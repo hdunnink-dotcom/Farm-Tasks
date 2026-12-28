@@ -47,6 +47,8 @@ describe("diaryRowsFor", () => {
     expect(home[10]).toBe("Nordox 75WG 36 g; BioSea Liquid Seaweed 200 mL");
     expect(stone.slice(11, 16)).toEqual(["Shot hole", "Leaf fall copper", "Fine, light wind", "Kit", "100 L tank + wand"]);
     expect(stone[17]).toContain("From the farm planner. 25 L sprayed on this block.");
+    expect(diaryRowsFor({ ...record, blocks: [{ ...record.blocks[0], trees: "25 trees" }] })[0][4]).toBe("25 trees (0.041 ha)");
+    expect(diaryRowsFor({ ...record, blocks: [{ ...record.blocks[0], areaHa: null, trees: "12 plants" }] })[0][4]).toBe("12 plants");
     expect(stone[17]).toContain("Warnings: Keep copper and lime sulphur 10 or more days apart. Checked with Harnold.");
   });
 });

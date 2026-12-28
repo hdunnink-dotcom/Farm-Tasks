@@ -3139,6 +3139,8 @@ export const listSprayRecordsResponseRecordsItemBlocksItemCropMax = 80;
 
 export const listSprayRecordsResponseRecordsItemBlocksItemAreaHaMin = 0;
 
+export const listSprayRecordsResponseRecordsItemBlocksItemTreesMax = 80;
+
 export const listSprayRecordsResponseRecordsItemProductsItemNameMax = 120;
 
 export const listSprayRecordsResponseRecordsItemProductsItemAmountMin = 0;
@@ -3160,7 +3162,8 @@ export const ListSprayRecordsResponse = zod.object({
   "name": zod.string().max(listSprayRecordsResponseRecordsItemBlocksItemNameMax),
   "litres": zod.number().min(listSprayRecordsResponseRecordsItemBlocksItemLitresMin).max(listSprayRecordsResponseRecordsItemBlocksItemLitresMax),
   "crop": zod.string().max(listSprayRecordsResponseRecordsItemBlocksItemCropMax),
-  "areaHa": zod.number().min(listSprayRecordsResponseRecordsItemBlocksItemAreaHaMin).nullable()
+  "areaHa": zod.number().min(listSprayRecordsResponseRecordsItemBlocksItemAreaHaMin).nullable(),
+  "trees": zod.string().max(listSprayRecordsResponseRecordsItemBlocksItemTreesMax).optional().describe('Trees or plants, e.g. 25 trees.')
 })),
   "products": zod.array(zod.object({
   "productId": zod.string(),
@@ -3201,6 +3204,8 @@ export const saveSprayRecordBodyBlocksItemCropMax = 80;
 
 export const saveSprayRecordBodyBlocksItemAreaHaMin = 0;
 
+export const saveSprayRecordBodyBlocksItemTreesMax = 80;
+
 export const saveSprayRecordBodyBlocksMax = 30;
 
 export const saveSprayRecordBodyProductsItemNameMax = 120;
@@ -3235,7 +3240,8 @@ export const SaveSprayRecordBody = zod.object({
   "name": zod.string().max(saveSprayRecordBodyBlocksItemNameMax),
   "litres": zod.number().min(saveSprayRecordBodyBlocksItemLitresMin).max(saveSprayRecordBodyBlocksItemLitresMax),
   "crop": zod.string().max(saveSprayRecordBodyBlocksItemCropMax),
-  "areaHa": zod.number().min(saveSprayRecordBodyBlocksItemAreaHaMin).nullable()
+  "areaHa": zod.number().min(saveSprayRecordBodyBlocksItemAreaHaMin).nullable(),
+  "trees": zod.string().max(saveSprayRecordBodyBlocksItemTreesMax).optional().describe('Trees or plants, e.g. 25 trees.')
 })).min(1).max(saveSprayRecordBodyBlocksMax),
   "products": zod.array(zod.object({
   "productId": zod.string(),
@@ -3261,6 +3267,8 @@ export const saveSprayRecordResponseBlocksItemCropMax = 80;
 
 export const saveSprayRecordResponseBlocksItemAreaHaMin = 0;
 
+export const saveSprayRecordResponseBlocksItemTreesMax = 80;
+
 export const saveSprayRecordResponseProductsItemNameMax = 120;
 
 export const saveSprayRecordResponseProductsItemAmountMin = 0;
@@ -3281,7 +3289,8 @@ export const SaveSprayRecordResponse = zod.object({
   "name": zod.string().max(saveSprayRecordResponseBlocksItemNameMax),
   "litres": zod.number().min(saveSprayRecordResponseBlocksItemLitresMin).max(saveSprayRecordResponseBlocksItemLitresMax),
   "crop": zod.string().max(saveSprayRecordResponseBlocksItemCropMax),
-  "areaHa": zod.number().min(saveSprayRecordResponseBlocksItemAreaHaMin).nullable()
+  "areaHa": zod.number().min(saveSprayRecordResponseBlocksItemAreaHaMin).nullable(),
+  "trees": zod.string().max(saveSprayRecordResponseBlocksItemTreesMax).optional().describe('Trees or plants, e.g. 25 trees.')
 })),
   "products": zod.array(zod.object({
   "productId": zod.string(),
@@ -3306,6 +3315,38 @@ export const SaveSprayRecordResponse = zod.object({
 
 
 /**
+ * @summary The weather on the farm on one day, for a BioGro record
+ */
+export const GetSprayWeatherQueryParams = zod.object({
+  "date": zod.coerce.string()
+})
+
+export const GetSprayWeatherResponse = zod.object({
+  "weather": zod.string().describe('One line for the diary, or empty when it is not known.')
+})
+
+
+/**
+ * @summary What the app already knows for a waiting record, for Harnold to check
+ */
+export const GetSprayRecordPrefillParams = zod.object({
+  "recordId": zod.coerce.string()
+})
+
+export const GetSprayRecordPrefillResponse = zod.object({
+  "blocks": zod.array(zod.object({
+  "name": zod.string().describe('The block name to use'),
+  "crop": zod.string(),
+  "areaHa": zod.number().nullable(),
+  "trees": zod.string()
+})).describe('One for each block of the record'),
+  "target": zod.string(),
+  "justification": zod.string(),
+  "plannedDates": zod.array(zod.string()).describe('The days the job was planned for.')
+})
+
+
+/**
  * @summary Harnold sends a record to the BioGro diary and copper load tabs
  */
 export const SendSprayRecordParams = zod.object({
@@ -3321,11 +3362,13 @@ export const sendSprayRecordBodyBlocksItemCropMax = 80;
 
 export const sendSprayRecordBodyBlocksItemAreaHaMin = 0;
 
+export const sendSprayRecordBodyBlocksItemTreesMax = 80;
+
 export const sendSprayRecordBodyBlocksMax = 30;
 
-export const sendSprayRecordBodyTargetMax = 200;
+export const sendSprayRecordBodyTargetMax = 300;
 
-export const sendSprayRecordBodyJustificationMax = 300;
+export const sendSprayRecordBodyJustificationMax = 600;
 
 export const sendSprayRecordBodyWeatherMax = 200;
 
@@ -3337,11 +3380,13 @@ export const SendSprayRecordBody = zod.object({
   "name": zod.string().max(sendSprayRecordBodyBlocksItemNameMax),
   "litres": zod.number().min(sendSprayRecordBodyBlocksItemLitresMin).max(sendSprayRecordBodyBlocksItemLitresMax),
   "crop": zod.string().max(sendSprayRecordBodyBlocksItemCropMax),
-  "areaHa": zod.number().min(sendSprayRecordBodyBlocksItemAreaHaMin).nullable()
+  "areaHa": zod.number().min(sendSprayRecordBodyBlocksItemAreaHaMin).nullable(),
+  "trees": zod.string().max(sendSprayRecordBodyBlocksItemTreesMax).optional().describe('Trees or plants, e.g. 25 trees.')
 })).min(1).max(sendSprayRecordBodyBlocksMax),
   "target": zod.string().max(sendSprayRecordBodyTargetMax),
   "justification": zod.string().max(sendSprayRecordBodyJustificationMax),
-  "weather": zod.string().max(sendSprayRecordBodyWeatherMax)
+  "weather": zod.string().max(sendSprayRecordBodyWeatherMax),
+  "date": zod.string().optional().describe('The day it was sprayed')
 })
 
 export const sendSprayRecordResponseBlocksItemNameMax = 120;
@@ -3352,6 +3397,8 @@ export const sendSprayRecordResponseBlocksItemLitresMax = 100000;
 export const sendSprayRecordResponseBlocksItemCropMax = 80;
 
 export const sendSprayRecordResponseBlocksItemAreaHaMin = 0;
+
+export const sendSprayRecordResponseBlocksItemTreesMax = 80;
 
 export const sendSprayRecordResponseProductsItemNameMax = 120;
 
@@ -3373,7 +3420,8 @@ export const SendSprayRecordResponse = zod.object({
   "name": zod.string().max(sendSprayRecordResponseBlocksItemNameMax),
   "litres": zod.number().min(sendSprayRecordResponseBlocksItemLitresMin).max(sendSprayRecordResponseBlocksItemLitresMax),
   "crop": zod.string().max(sendSprayRecordResponseBlocksItemCropMax),
-  "areaHa": zod.number().min(sendSprayRecordResponseBlocksItemAreaHaMin).nullable()
+  "areaHa": zod.number().min(sendSprayRecordResponseBlocksItemAreaHaMin).nullable(),
+  "trees": zod.string().max(sendSprayRecordResponseBlocksItemTreesMax).optional().describe('Trees or plants, e.g. 25 trees.')
 })),
   "products": zod.array(zod.object({
   "productId": zod.string(),
@@ -3413,6 +3461,8 @@ export const markSprayRecordNotAppliedResponseBlocksItemCropMax = 80;
 
 export const markSprayRecordNotAppliedResponseBlocksItemAreaHaMin = 0;
 
+export const markSprayRecordNotAppliedResponseBlocksItemTreesMax = 80;
+
 export const markSprayRecordNotAppliedResponseProductsItemNameMax = 120;
 
 export const markSprayRecordNotAppliedResponseProductsItemAmountMin = 0;
@@ -3433,7 +3483,8 @@ export const MarkSprayRecordNotAppliedResponse = zod.object({
   "name": zod.string().max(markSprayRecordNotAppliedResponseBlocksItemNameMax),
   "litres": zod.number().min(markSprayRecordNotAppliedResponseBlocksItemLitresMin).max(markSprayRecordNotAppliedResponseBlocksItemLitresMax),
   "crop": zod.string().max(markSprayRecordNotAppliedResponseBlocksItemCropMax),
-  "areaHa": zod.number().min(markSprayRecordNotAppliedResponseBlocksItemAreaHaMin).nullable()
+  "areaHa": zod.number().min(markSprayRecordNotAppliedResponseBlocksItemAreaHaMin).nullable(),
+  "trees": zod.string().max(markSprayRecordNotAppliedResponseBlocksItemTreesMax).optional().describe('Trees or plants, e.g. 25 trees.')
 })),
   "products": zod.array(zod.object({
   "productId": zod.string(),

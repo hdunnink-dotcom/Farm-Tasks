@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({
   isMaster: vi.fn(),
   findTask: vi.fn(),
   store: {
-    getProducts: vi.fn(), saveProducts: vi.fn(), getRules: vi.fn(), saveRules: vi.fn(), getBlocks: vi.fn(), saveBlocks: vi.fn(),
+    getProducts: vi.fn(), saveProducts: vi.fn(), getRules: vi.fn(), saveRules: vi.fn(), getBlocks: vi.fn(), getBlockFacts: vi.fn(), saveBlocks: vi.fn(),
     recentRecords: vi.fn(), storeRecord: vi.fn(), findRecord: vi.fn(), listRecords: vi.fn(), claimForSending: vi.fn(),
     finishSending: vi.fn(), markNotApplied: vi.fn(), listMixes: vi.fn(), findMix: vi.fn(), saveMix: vi.fn(), deleteMix: vi.fn(),
   },
@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   stock: { takeOff: vi.fn(), listStock: vi.fn() },
   tasks: [] as Array<Record<string, unknown>>,
   updateTask: vi.fn(),
+  dayWeather: vi.fn(),
 }));
 
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
@@ -22,6 +23,7 @@ vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask, listSheetTa
 vi.mock("../lib/spray-store", () => state.store);
 vi.mock("../lib/spray-sheet", () => state.sheet);
 vi.mock("../lib/stock-store", () => state.stock);
+vi.mock("../lib/day-weather", () => ({ dayWeather: state.dayWeather }));
 
 import router from "./spray";
 
@@ -223,6 +225,45 @@ describe("Harnold's BioGro check", () => {
     expect(state.sheet.writeCopperRows).toHaveBeenCalledWith([expect.arrayContaining(["Stonefruit block", "0.041", "Nordox 75WG", "0.0225", "0.75"])]);
     expect(state.store.finishSending).toHaveBeenCalledWith("r1", expect.objectContaining({ status: "sent", sentByName: "Harnold", target: "Shot hole" }));
     expect(state.store.saveBlocks).toHaveBeenCalledWith([{ placeId: "stone", crop: "Stonefruit", areaHa: 0.041 }]);
+  });
+
+  it("puts the day right when Harnold changes it, but never to a day still to come", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.store.claimForSending.mockResolvedValue(stored);
+    expect((await request("POST", "/spray/records/r1/send", { ...send, date: "2026-12-10" })).status).toBe(200);
+    expect(state.sheet.appendDiaryRows).toHaveBeenCalledWith([expect.arrayContaining(["APPLIED", "2026-12-10"])]);
+    expect(state.store.finishSending).toHaveBeenCalledWith("r1", expect.objectContaining({ date: "2026-12-10" }));
+    state.store.claimForSending.mockClear();
+    expect((await request("POST", "/spray/records/r1/send", { ...send, date: "2999-01-01" })).status).toBe(400);
+    expect((await request("POST", "/spray/records/r1/send", { ...send, date: "soon" })).status).toBe(400);
+    expect(state.store.claimForSending).not.toHaveBeenCalled();
+  });
+
+  it("fills in what it knows for a record, for Harnold only", async () => {
+    state.store.findRecord.mockResolvedValue(stored);
+    state.store.listRecords.mockResolvedValue([]);
+    state.store.getBlockFacts.mockResolvedValue([
+      { placeId: "stone", crop: "Peach", areaHa: 0.041, trees: "25 trees", name: "", words: [], reasons: [{ productIds: ["p-nordox"], target: "Shot hole", reason: "Shot hole last season" }] },
+    ]);
+    state.findTask.mockResolvedValue({ id: "j7", task: "Copper", scheduledDates: ["2026-12-15"], calendarStart: "" });
+    expect((await request("GET", "/spray/records/r1/prefill")).status).toBe(403);
+    state.requireMember.mockResolvedValue(HARNOLD);
+    const response = await request("GET", "/spray/records/r1/prefill");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      blocks: [{ name: "", crop: "Peach", areaHa: 0.041, trees: "25 trees" }], target: "Shot hole", justification: "Shot hole last season", plannedDates: ["2026-12-15"],
+    });
+    state.store.findRecord.mockResolvedValue(null);
+    expect((await request("GET", "/spray/records/gone/prefill")).status).toBe(404);
+  });
+
+  it("gives the weather for a day that has been, and an empty line when it can't", async () => {
+    state.requireMember.mockResolvedValue(HARNOLD);
+    state.dayWeather.mockResolvedValue("Max 21 C, min 9 C, rain 0 mm");
+    expect((await request("GET", "/spray/weather?date=2026-12-15")).body).toEqual({ weather: "Max 21 C, min 9 C, rain 0 mm" });
+    expect((await request("GET", "/spray/weather?date=2999-01-01")).status).toBe(400);
+    state.dayWeather.mockRejectedValue(new Error("down"));
+    expect((await request("GET", "/spray/weather?date=2026-12-15")).body).toEqual({ weather: "" });
   });
 
   it("only remembers blocks that are on the places list", async () => {

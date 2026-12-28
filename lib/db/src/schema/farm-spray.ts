@@ -100,15 +100,28 @@ export const farmSprayMixes = pgTable("farm_spray_mixes", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Crop and area for a block, remembered from the last BioGro record Harnold sent. */
+/** Why a product goes on this block, for the BioGro record. */
+export type SprayReason = { productIds: string[]; target: string; reason: string };
+
+/**
+ * What is known about a block for its BioGro records. Crop and area are remembered from the last
+ * record Harnold sent. A row whose id is not a place is found by its words in the job's name;
+ * the row "any" holds the reasons for every block.
+ */
 export const farmSprayBlocks = pgTable("farm_spray_blocks", {
   placeId: text("place_id").primaryKey(),
   crop: text("crop").notNull().default(""),
   areaHa: numeric("area_ha"),
+  /** "25 trees", as the diary has it. */
+  trees: text("trees").notNull().default(""),
+  /** The name for the diary, for a block that is not on the farm map. */
+  name: text("name").notNull().default(""),
+  words: jsonb("words").$type<string[]>().notNull().default([]),
+  reasons: jsonb("reasons").$type<SprayReason[]>().notNull().default([]),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export type SprayRecordBlock = { placeId: string; name: string; litres: number; crop: string; areaHa: number | null };
+export type SprayRecordBlock = { placeId: string; name: string; litres: number; crop: string; areaHa: number | null; trees?: string };
 export type SprayRecordProduct = {
   productId: string; name: string; amount: number; unit: string; batch: string; tags: string[]; copperFraction: number | null;
 };

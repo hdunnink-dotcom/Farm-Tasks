@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, farmSprayBlocks, farmSprayMixes, farmSprayProducts, farmSprayRecords, farmSprayRules, type FarmSprayRecord } from "@workspace/db";
 import { defaultSprayRules, withFacts, type SprayRate, type SprayRule, type SprayUnit } from "@workspace/planner-rules";
+import type { BlockFacts } from "./spray-prefill";
 import type { MixLine, StoredProduct } from "./spray-records";
 
 const num = (value: string | null): number | null => (value === null || value === undefined ? null : Number(value));
@@ -99,9 +100,15 @@ export async function getBlocks(): Promise<Array<{ placeId: string; crop: string
   return rows.map((row) => ({ placeId: row.placeId, crop: row.crop, areaHa: num(row.areaHa) }));
 }
 
-export async function saveBlocks(blocks: Array<{ placeId: string; crop: string; areaHa: number | null }>): Promise<void> {
+/** Everything known about the blocks, for filling in a BioGro record. */
+export async function getBlockFacts(): Promise<BlockFacts[]> {
+  const rows = await db.select().from(farmSprayBlocks);
+  return rows.map(({ updatedAt: _updatedAt, ...row }) => ({ ...row, areaHa: num(row.areaHa) }));
+}
+
+export async function saveBlocks(blocks: Array<{ placeId: string; crop: string; areaHa: number | null; trees?: string }>): Promise<void> {
   for (const block of blocks.filter((item) => item.placeId)) {
-    const values = { crop: block.crop, areaHa: block.areaHa === null ? null : String(block.areaHa), updatedAt: new Date() };
+    const values = { crop: block.crop, areaHa: block.areaHa === null ? null : String(block.areaHa), ...(block.trees === undefined ? {} : { trees: block.trees.trim() }), updatedAt: new Date() };
     await db.insert(farmSprayBlocks).values({ placeId: block.placeId, ...values }).onConflictDoUpdate({ target: farmSprayBlocks.placeId, set: values });
   }
 }
@@ -163,7 +170,7 @@ export async function claimForSending(id: string): Promise<SprayRecordOut | null
 }
 
 export async function finishSending(id: string, values: {
-  status: "sent" | "waiting"; sentByName?: string; target?: string; justification?: string; weather?: string;
+  status: "sent" | "waiting"; date?: string; sentByName?: string; target?: string; justification?: string; weather?: string;
   blocks?: FarmSprayRecord["blocks"];
 }): Promise<SprayRecordOut> {
   const [row] = await db.update(farmSprayRecords).set({

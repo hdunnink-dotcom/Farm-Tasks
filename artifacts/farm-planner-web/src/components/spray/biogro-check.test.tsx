@@ -24,7 +24,7 @@ describe('BiogroCheck', () => {
     expect(card.textContent).toContain('Foliar on the test block');
     expect(card.textContent).toContain('Tue 15');
     expect(card.textContent).toContain('Kit');
-    expect(screen.getByTestId('biogro-block-pl1').textContent).toContain('150 L');
+    expect((screen.getByLabelText('Litres on Top rows') as HTMLInputElement).value).toBe('150');
     expect(screen.getByTestId('biogro-product-p1').textContent).toContain('2 L per 100 L');
     expect(screen.getByTestId('biogro-product-p1').textContent).toContain('4 L in all');
     expect(screen.getByTestId('biogro-product-p1').textContent).toContain('Batch B12');
@@ -39,6 +39,82 @@ describe('BiogroCheck', () => {
     expect((screen.getByLabelText('Crop on Top rows') as HTMLInputElement).value).toBe('Apples');
   });
 
+  describe('filling in what the app knows', () => {
+    const prefill = {
+      blocks: [{ name: '', crop: 'Plums', areaHa: 0.9, trees: '20 trees' }, { name: '', crop: 'Pears', areaHa: 0.07, trees: '' }],
+      target: 'Leaf feed', justification: 'Soil test: low Mn', plannedDates: ['2026-12-10'],
+    };
+    const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+    it('fills the empty fields, keeps what the crew put in, and sends it all once approved', async () => {
+      const loadWeather = vi.fn(async (date: string) => `Weather of ${date}`);
+      const props = show({ record: testRecord({ weather: '' }), blocksInfo: [], loadPrefill: async () => prefill, loadWeather });
+      await waitFor(() => expect(value('Target')).toBe('Leaf feed'));
+      expect(value('Justification')).toBe('Soil test: low Mn');
+      expect(value('Crop on Top rows')).toBe('Apples');
+      expect(value('Area in ha on Top rows')).toBe('0.2');
+      expect(value('Trees or plants on Top rows')).toBe('20 trees');
+      expect(value('Crop on Bottom rows')).toBe('Pears');
+      await waitFor(() => expect(value('Weather')).toBe('Weather of 2026-12-15'));
+      expect(props.onSend).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Send to BioGro diary' }));
+      await waitFor(() => expect(props.onSend).toHaveBeenCalled());
+      expect(vi.mocked(props.onSend).mock.calls[0][0]).toMatchObject({
+        blocks: [{ crop: 'Apples', areaHa: 0.2, trees: '20 trees' }, { crop: 'Pears', areaHa: 0.07 }], target: 'Leaf feed', justification: 'Soil test: low Mn', weather: 'Weather of 2026-12-15',
+      });
+    });
+
+    it('never writes over what Harnold typed or emptied', async () => {
+      let give: (value: typeof prefill) => void = () => undefined;
+      show({ record: testRecord({ target: 'From the crew' }), loadPrefill: () => new Promise((resolve) => { give = resolve; }) });
+      fireEvent.change(screen.getByLabelText('Target'), { target: { value: '' } });
+      fireEvent.change(screen.getByLabelText('Justification'), { target: { value: 'Mine' } });
+      give(prefill);
+      await waitFor(() => expect(value('Trees or plants on Top rows')).toBe('20 trees'));
+      expect(value('Target')).toBe('');
+      expect(value('Justification')).toBe('Mine');
+    });
+
+    it('offers the planned day, and the weather goes with the day', async () => {
+      const props = show({ record: testRecord({ weather: '' }), loadPrefill: async () => prefill, loadWeather: async (date: string) => `Weather of ${date}` });
+      fireEvent.click(await screen.findByRole('button', { name: 'It was Thu 10' }));
+      expect(value('Day sprayed')).toBe('2026-12-10');
+      await waitFor(() => expect(value('Weather')).toBe('Weather of 2026-12-10'));
+      fireEvent.click(screen.getByRole('button', { name: 'Send to BioGro diary' }));
+      await waitFor(() => expect(props.onSend).toHaveBeenCalled());
+      expect(vi.mocked(props.onSend).mock.calls[0][0]).toMatchObject({ date: '2026-12-10', weather: 'Weather of 2026-12-10' });
+    });
+
+    it('lets Harnold put the litres right, and the totals follow', async () => {
+      const props = show({ loadPrefill: async () => prefill });
+      await waitFor(() => expect(value('Target')).toBe('Leaf feed'));
+      fireEvent.change(screen.getByLabelText('Litres on Top rows'), { target: { value: '50' } });
+      expect(screen.getByTestId('biogro-product-p1').textContent).toContain('2 L in all');
+      fireEvent.change(screen.getByLabelText('Litres on Bottom rows'), { target: { value: 'lots' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send to BioGro diary' }));
+      expect(screen.getByRole('alert').textContent).toBe('Put in the litres on each block.');
+      fireEvent.change(screen.getByLabelText('Litres on Bottom rows'), { target: { value: '15.5' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send to BioGro diary' }));
+      await waitFor(() => expect(props.onSend).toHaveBeenCalled());
+      expect((vi.mocked(props.onSend).mock.calls[0][0] as { blocks: Array<{ litres: number }> }).blocks.map((block) => block.litres)).toEqual([50, 15.5]);
+    });
+
+    it('names a block that is not on the map', async () => {
+      const record = testRecord({ blocks: [{ placeId: '', name: 'QUINCE drench', litres: 20, crop: '', areaHa: null }] });
+      const props = show({ record, loadPrefill: async () => ({ ...prefill, blocks: [{ name: 'Quince row', crop: 'Quince', areaHa: null, trees: '12 plants' }] }) });
+      await waitFor(() => expect(value('Block name')).toBe('Quince row'));
+      fireEvent.click(screen.getByRole('button', { name: 'Send to BioGro diary' }));
+      await waitFor(() => expect(props.onSend).toHaveBeenCalled());
+      expect(vi.mocked(props.onSend).mock.calls[0][0]).toMatchObject({ blocks: [{ name: 'Quince row', crop: 'Quince', trees: '12 plants', areaHa: null }] });
+    });
+
+    it('still works by hand when nothing can be filled in', async () => {
+      show({ record: testRecord({ weather: '' }), loadPrefill: async () => { throw new Error('offline'); }, loadWeather: async () => { throw new Error('offline'); } });
+      await waitFor(() => expect(value('Target')).toBe(''));
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
   it('sends the checked record with Harnold changes', async () => {
     const props = show();
     fireEvent.change(screen.getByLabelText('Area in ha on Top rows'), { target: { value: '0.25' } });
@@ -49,10 +125,10 @@ describe('BiogroCheck', () => {
     await waitFor(() => expect(props.onSend).toHaveBeenCalled());
     expect(vi.mocked(props.onSend).mock.calls[0][0]).toEqual({
       blocks: [
-        { placeId: 'pl1', name: 'Top rows', litres: 150, crop: 'Apples', areaHa: 0.25 },
-        { placeId: 'pl2', name: 'Bottom rows', litres: 50, crop: 'Pears', areaHa: 0.05 },
+        { placeId: 'pl1', name: 'Top rows', litres: 150, crop: 'Apples', areaHa: 0.25, trees: '' },
+        { placeId: 'pl2', name: 'Bottom rows', litres: 50, crop: 'Pears', areaHa: 0.05, trees: '' },
       ],
-      target: 'Black spot', justification: 'Wet week coming', weather: 'Calm, 14 degrees',
+      date: '2026-12-15', target: 'Black spot', justification: 'Wet week coming', weather: 'Calm, 14 degrees',
     });
   });
 

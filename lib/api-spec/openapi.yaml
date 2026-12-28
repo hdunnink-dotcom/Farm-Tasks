@@ -964,6 +964,32 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SprayRecord" }
+  /spray/weather:
+    get:
+      operationId: getSprayWeather
+      tags: [spray]
+      summary: The weather on the farm on one day, for a BioGro record
+      parameters:
+        - { in: query, name: date, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The weather
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayDayWeather" }
+  /spray/records/{recordId}/prefill:
+    get:
+      operationId: getSprayRecordPrefill
+      tags: [spray]
+      summary: What the app already knows for a waiting record, for Harnold to check
+      parameters:
+        - { in: path, name: recordId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Suggested values; empty where the app does not know
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SprayRecordPrefill" }
   /spray/records/{recordId}/send:
     post:
       operationId: sendSprayRecord
@@ -2316,6 +2342,7 @@ components:
         litres: { type: number, minimum: 0, maximum: 100000 }
         crop: { type: string, maxLength: 80 }
         areaHa: { type: number, nullable: true, minimum: 0 }
+        trees: { type: string, maxLength: 80, description: "Trees or plants, e.g. 25 trees." }
       required: [placeId, name, litres, crop, areaHa]
     SprayRecordProduct:
       type: object
@@ -2373,10 +2400,32 @@ components:
       type: object
       properties:
         blocks: { type: array, minItems: 1, maxItems: 30, items: { $ref: "#/components/schemas/SprayRecordBlock" } }
-        target: { type: string, maxLength: 200 }
-        justification: { type: string, maxLength: 300 }
+        target: { type: string, maxLength: 300 }
+        justification: { type: string, maxLength: 600 }
         weather: { type: string, maxLength: 200 }
+        date: { type: string, description: The day it was sprayed, when Harnold puts it right. }
       required: [blocks, target, justification, weather]
+    SprayRecordPrefillBlock:
+      type: object
+      properties:
+        name: { type: string, description: The block name to use, or empty to keep the one on the record. }
+        crop: { type: string }
+        areaHa: { type: number, nullable: true }
+        trees: { type: string }
+      required: [name, crop, areaHa, trees]
+    SprayRecordPrefill:
+      type: object
+      properties:
+        blocks: { type: array, items: { $ref: "#/components/schemas/SprayRecordPrefillBlock" }, description: One for each block of the record, in the same order. }
+        target: { type: string }
+        justification: { type: string }
+        plannedDates: { type: array, items: { type: string }, description: The days the job was planned for. }
+      required: [blocks, target, justification, plannedDates]
+    SprayDayWeather:
+      type: object
+      properties:
+        weather: { type: string, description: 'One line for the diary, or empty when it is not known.' }
+      required: [weather]
     WorkedHours:
       type: object
       properties:

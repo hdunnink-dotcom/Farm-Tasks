@@ -49,6 +49,7 @@ import type {
   FarmSettingsUpdate,
   FarmTask,
   GetFarmMonthlySummaryParams,
+  GetSprayWeatherParams,
   HealthStatus,
   HoursEntry,
   HoursInput,
@@ -99,12 +100,14 @@ import type {
   ShoppingList,
   ShoppingMark,
   SkippedTaskList,
+  SprayDayWeather,
   SprayImportResult,
   SprayPlan,
   SprayProductsInput,
   SprayRecord,
   SprayRecordInput,
   SprayRecordList,
+  SprayRecordPrefill,
   SprayRecordSendInput,
   SprayRulesInput,
   SpraySetup,
@@ -4833,6 +4836,167 @@ export const useSaveSprayRecord = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getSaveSprayRecordMutationOptions(options));
     }
+
+export const getGetSprayWeatherUrl = (params: GetSprayWeatherParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/spray/weather?${stringifiedParams}` : `/api/spray/weather`
+}
+
+/**
+ * @summary The weather on the farm on one day, for a BioGro record
+ */
+export const getSprayWeather = async (params: GetSprayWeatherParams, options?: Parameters<typeof customFetch>[1]): Promise<SprayDayWeather> => {
+
+  return customFetch<SprayDayWeather>(getGetSprayWeatherUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSprayWeatherQueryKey = (params?: GetSprayWeatherParams,) => {
+    return [
+    `/api/spray/weather`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSprayWeatherQueryOptions = <TData = Awaited<ReturnType<typeof getSprayWeather>>, TError = ErrorType<unknown>>(params: GetSprayWeatherParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSprayWeather>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSprayWeatherQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSprayWeather>>> = ({ signal }) => getSprayWeather(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSprayWeather>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSprayWeatherQueryResult = NonNullable<Awaited<ReturnType<typeof getSprayWeather>>>
+export type GetSprayWeatherQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The weather on the farm on one day, for a BioGro record
+ */
+
+export function useGetSprayWeather<TData = Awaited<ReturnType<typeof getSprayWeather>>, TError = ErrorType<unknown>>(
+ params: GetSprayWeatherParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSprayWeather>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSprayWeatherQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSprayRecordPrefillUrl = (recordId: string,) => {
+
+
+
+
+  return `/api/spray/records/${recordId}/prefill`
+}
+
+/**
+ * @summary What the app already knows for a waiting record, for Harnold to check
+ */
+export const getSprayRecordPrefill = async (recordId: string, options?: Parameters<typeof customFetch>[1]): Promise<SprayRecordPrefill> => {
+
+  return customFetch<SprayRecordPrefill>(getGetSprayRecordPrefillUrl(recordId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSprayRecordPrefillQueryKey = (recordId: string,) => {
+    return [
+    `/api/spray/records/${recordId}/prefill`
+    ] as const;
+    }
+
+
+export const getGetSprayRecordPrefillQueryOptions = <TData = Awaited<ReturnType<typeof getSprayRecordPrefill>>, TError = ErrorType<unknown>>(recordId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSprayRecordPrefill>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSprayRecordPrefillQueryKey(recordId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSprayRecordPrefill>>> = ({ signal }) => getSprayRecordPrefill(recordId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: recordId !== null && recordId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSprayRecordPrefill>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSprayRecordPrefillQueryResult = NonNullable<Awaited<ReturnType<typeof getSprayRecordPrefill>>>
+export type GetSprayRecordPrefillQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary What the app already knows for a waiting record, for Harnold to check
+ */
+
+export function useGetSprayRecordPrefill<TData = Awaited<ReturnType<typeof getSprayRecordPrefill>>, TError = ErrorType<unknown>>(
+ recordId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSprayRecordPrefill>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSprayRecordPrefillQueryOptions(recordId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getSendSprayRecordUrl = (recordId: string,) => {
 

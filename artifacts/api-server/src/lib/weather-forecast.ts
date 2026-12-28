@@ -3,7 +3,7 @@ const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const AUCKLAND_TIME_ZONE = "Pacific/Auckland";
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const STALE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const LOCATION = {
+export const LOCATION = {
   name: "Ngātīmoti / Motueka, Tasman",
   latitude: -41.216,
   longitude: 172.916,

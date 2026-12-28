@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { approveFarmTask, markSkipChecked, markSprayRecordNotApplied, markCrewNoteSeen, markTaskMoveSeen, rejectFarmTask, sendSprayRecord, undoTaskMove, updateFarmTask, type CrewNote, type FarmTask, type SprayBlockInfo, type SprayRecord, type SprayRecordSendInput, type StockFlag, type TaskMove, closeStockFlag, markStockOrdered } from '@workspace/api-client-react';
+import { approveFarmTask, getSprayRecordPrefill, getSprayWeather, markSkipChecked, markSprayRecordNotApplied, markCrewNoteSeen, markTaskMoveSeen, rejectFarmTask, sendSprayRecord, undoTaskMove, updateFarmTask, type CrewNote, type FarmTask, type SprayBlockInfo, type SprayRecord, type SprayRecordPrefill, type SprayRecordSendInput, type StockFlag, type TaskMove, closeStockFlag, markStockOrdered } from '@workspace/api-client-react';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { noteWhen } from '@/components/crew-notes';
 import { BiogroCheck } from '@/components/spray/biogro-check';
@@ -43,7 +43,7 @@ function MoveRow({ move, onSeen, onUndo }: { move: TaskMove; onSeen: (move: Task
 }
 
 /** Crew moves to check and crew jobs waiting for Harnold. */
-export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped = [], records = [], blocksInfo = [], toOrder = [], onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied }: {
+export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped = [], records = [], blocksInfo = [], toOrder = [], onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied, onLoadPrefill, onLoadWeather }: {
   moves: TaskMove[];
   notes?: CrewNote[];
   onNoteSeen?: (note: CrewNote) => void;
@@ -54,6 +54,8 @@ export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped =
   blocksInfo?: SprayBlockInfo[];
   onSendRecord?: (record: SprayRecord, input: SprayRecordSendInput) => Promise<unknown>;
   onNotApplied?: (record: SprayRecord) => Promise<unknown>;
+  onLoadPrefill?: (record: SprayRecord) => Promise<SprayRecordPrefill>;
+  onLoadWeather?: (date: string) => Promise<string>;
   waiting: FarmTask[];
   skipped?: FarmTask[];
   onPutBack?: (task: FarmTask) => void;
@@ -117,6 +119,8 @@ export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped =
                 blocksInfo={blocksInfo}
                 onSend={async (input) => onSendRecord?.(record, input)}
                 onNotApplied={async () => onNotApplied?.(record)}
+                loadPrefill={onLoadPrefill && (() => onLoadPrefill(record))}
+                loadWeather={onLoadWeather}
               />
             ))}
           </ul>
@@ -225,6 +229,8 @@ export default function NeedsYouPage() {
             blocksInfo={spraySetup?.blocks ?? []}
             onSendRecord={sendRecord}
             onNotApplied={notApplied}
+            onLoadPrefill={(record) => getSprayRecordPrefill(record.id)}
+            onLoadWeather={async (date) => (await getSprayWeather({ date })).weather}
             onPutBack={(task) => { updateFarmTask(task.id, { task: task.task, done: false, baseUpdatedAt: task.updatedAt }).then(() => { toast({ title: 'Put back on the list.' }); refresh(); }, failed('Could not put the job back.')); }}
             onSkipOk={(task) => { markSkipChecked(task.id).then(refresh, failed('Could not mark it checked.')); }}
             onChange={setChanging}
