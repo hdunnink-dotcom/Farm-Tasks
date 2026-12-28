@@ -17,6 +17,7 @@ import { usePlaces } from '@/hooks/use-places';
 import { useWorkers } from '@/hooks/use-workers';
 import { trackEvent } from '@/lib/analytics';
 import { RoutePrintSheet } from '@/components/route-print-sheet';
+import { PlanTabs } from '@/components/plan/plan-tabs';
 import { FarmMap } from '@/components/farm-map';
 import { taskPins } from '@/lib/map-pins';
 import type { RoutePrintGroup } from '@/lib/route-print';
@@ -126,8 +127,8 @@ export default function WeekPage() {
     >
       <div className="page-enter mx-auto max-w-5xl px-5 py-7 md:px-10 md:py-12">
         <PageHeader 
-          eyebrow="Field Route" 
-          title="Weekly Route" 
+          eyebrow="Plan" 
+          title="Week map" 
           description="Your assigned work, mapped across the week."
           action={
             <button
@@ -143,6 +144,7 @@ export default function WeekPage() {
             </button>
           }
         />
+        <PlanTabs isHarnold={member?.isHarnold === true} />
 
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-y border-[hsl(var(--border))] py-3">
           <div className="flex items-center gap-3">

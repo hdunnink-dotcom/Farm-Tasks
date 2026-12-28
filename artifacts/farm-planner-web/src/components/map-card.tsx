@@ -45,7 +45,7 @@ export function MapCard({ cards, at, onPick, onClose, onOpen, workLinks }: {
         </dl>
       )}
       {onOpen && <button type="button" onClick={onOpen} className={action}>Open job</button>}
-      {workLinks && card.place && <Link href={`/find?place=${encodeURIComponent(card.place)}`} className={action}>All work here</Link>}
+      {workLinks && card.place && <Link href={`/jobs?place=${encodeURIComponent(card.place)}`} className={action}>All work here</Link>}
     </section>
   );
 }

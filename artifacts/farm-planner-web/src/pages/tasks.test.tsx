@@ -5,29 +5,23 @@ const state = vi.hoisted(() => ({
   routeSearch: 'edit=task-a',
   setLocation: vi.fn(),
   defaults: {
-    search: '',
     urgency: 'All',
     view: 'open',
     groupFilter: 'All groups',
     monthFilter: 'current',
     calendarScope: 'month',
     weekStart: '2026-08-24',
-    assigneeFilter: 'All',
-    locationFilter: 'All',
     sourceFilter: 'All',
     overdueFilter: false,
     sort: 'priority',
   },
   preferences: {
-    search: '',
     urgency: 'All',
     view: 'open',
     groupFilter: 'All groups',
     monthFilter: 'current',
     calendarScope: 'month',
     weekStart: '2026-08-24',
-    assigneeFilter: 'All',
-    locationFilter: 'All',
     sourceFilter: 'All',
     overdueFilter: false,
     sort: 'priority',
@@ -47,7 +41,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('wouter', () => ({
-  useLocation: () => ['/tasks', state.setLocation],
+  useLocation: () => ['/jobs', state.setLocation],
   useSearch: () => state.routeSearch,
 }));
 
@@ -65,6 +59,7 @@ vi.mock('@clerk/react', () => ({
 }));
 
 vi.mock('@/hooks/use-places', () => ({ usePlaces: () => ({ data: [] }) }));
+vi.mock('@/hooks/use-farm-jobs', () => ({ useFarmJobs: () => ({ data: undefined }) }));
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: undefined }),
@@ -202,7 +197,7 @@ describe('task editor handoff', () => {
     view.rerender(<TasksPage />);
 
     expect((await screen.findByTestId('full-task-editor')).textContent).toContain('Prune row');
-    await waitFor(() => expect(state.setLocation).toHaveBeenCalledWith('/tasks', { replace: true }));
+    await waitFor(() => expect(state.setLocation).toHaveBeenCalledWith('/jobs', { replace: true }));
   });
 
   it('reports a missing task only after task data is ready', () => {
@@ -211,7 +206,7 @@ describe('task editor handoff', () => {
   });
 });
 
-describe('All Tasks search', () => {
+describe('Jobs', () => {
   const task = (id: string, title: string, location: string, notes: string) => ({
     id,
     task: title,
@@ -239,8 +234,8 @@ describe('All Tasks search', () => {
   function renderReadyTasks(taskRows = [
     task('task-a', 'Prune pear row', 'North orchard', 'Bring loppers'),
     task('task-b', 'Prepare audit papers', 'Office', 'BioGro checklist'),
-  ]) {
-    state.routeSearch = '';
+  ], search = '') {
+    state.routeSearch = search;
     state.offlineTasks = taskRows;
     state.query.isSuccess = true;
     state.query.isFetching = false;
@@ -249,16 +244,11 @@ describe('All Tasks search', () => {
     return render(<TasksPage />);
   }
 
-  it('shows a labeled full-width search row above the filter criteria', async () => {
+  it('has one search box above the list', async () => {
     renderReadyTasks();
-
-    const searchInput = await screen.findByRole('searchbox', { name: 'Search all tasks' });
-    const searchRow = screen.getByTestId('task-search-row');
-    const filterCriteria = screen.getByTestId('task-filter-criteria');
-
-    expect(searchRow.contains(searchInput)).toBe(true);
-    expect(searchRow.compareDocumentPosition(filterCriteria) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(searchInput.className).toContain('min-h-12');
+    await screen.findByTestId('task-card-task-a');
+    expect(screen.getAllByRole('searchbox')).toHaveLength(1);
+    expect(screen.queryByTestId('find-summary')).toBeNull();
   });
 
   it('does not ask again once Delete is confirmed on the card', async () => {
@@ -271,29 +261,36 @@ describe('All Tasks search', () => {
     ask.mockRestore();
   });
 
-  it('filters task results as search text is entered', async () => {
+  it('puts the search in the address, so going back brings it up again', async () => {
     renderReadyTasks();
     await screen.findByTestId('task-card-task-a');
-
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search all tasks' }), { target: { value: 'biogro' } });
-
-    expect(screen.queryByTestId('task-card-task-a')).toBeNull();
-    expect(screen.getByTestId('task-card-task-b').textContent).toContain('Prepare audit papers');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'biogro' } });
+    expect(state.setLocation).toHaveBeenCalledWith('/jobs?text=biogro', { replace: true });
   });
 
-  it('shows only work nobody has been given when Unassigned is chosen', async () => {
-    renderReadyTasks([
-      task('task-a', 'Prune pear row', 'North orchard', ''),
-      { ...task('task-b', 'Cut broom in paddock 75', 'Gully 2', ''), assigneeId: 'worker-j', assigneeName: 'Jason', assigneeIds: ['worker-j'], assigneeNames: ['Jason'] },
-    ]);
-    await screen.findByTestId('task-card-task-b');
+  it('answers a search with every job that fits, whatever its month, instead of the list', async () => {
+    const done = { ...task('task-c', 'BioGro audit', 'Office', ''), done: true, calendarStart: '2025-03-04' };
+    renderReadyTasks([task('task-a', 'Prune pear row', 'North orchard', ''), done as never], 'text=biogro');
+    expect((await screen.findByTestId('found-task-c')).textContent).toContain('BioGro audit');
+    expect(screen.queryByTestId('task-card-task-a')).toBeNull();
+    expect(screen.queryByTestId('button-calendar-month')).toBeNull();
+  });
 
-    const select = screen.getByTestId('select-filter-assignee') as HTMLSelectElement;
-    expect(Array.from(select.options, (option) => option.textContent)).toEqual(['All assignees', 'Unassigned', 'Jason']);
-    fireEvent.change(select, { target: { value: '__unassigned__' } });
+  it('offers the month in the list once, also when it has no jobs', async () => {
+    renderReadyTasks();
+    await screen.findByTestId('task-card-task-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Next period' }));
+    const picker = screen.getByRole('combobox', { name: 'Go to month' }) as HTMLSelectElement;
+    expect(picker.selectedOptions[0].value).toMatch(/^\d{4}-\d{2}$/);
+    expect(screen.queryByTestId('text-active-period')).toBeNull();
+  });
 
-    expect(screen.getByTestId('task-card-task-a').textContent).toContain('Prune pear row');
-    expect(screen.queryByTestId('task-card-task-b')).toBeNull();
+  it('keeps the category and priority filters on while searching', async () => {
+    renderReadyTasks([task('task-a', 'Prune pear row', '', ''), { ...task('task-b', 'Prune the hedge', '', ''), group: 'Gardens' }], 'text=prune');
+    await screen.findByTestId('found-task-a');
+    fireEvent.change(screen.getByTestId('select-filter-group'), { target: { value: 'Gardens' } });
+    expect(screen.queryByTestId('found-task-a')).toBeNull();
+    expect(screen.getByTestId('found-task-b')).toBeTruthy();
   });
 
   it('keeps task filter options in the configured Farm Defaults order', async () => {
@@ -308,8 +305,6 @@ describe('All Tasks search', () => {
 
     expect(Array.from((screen.getByTestId('select-filter-group') as HTMLSelectElement).options, (option) => option.value))
       .toEqual(['All groups', 'Planting', 'Orchards', 'Repair']);
-    expect(Array.from((screen.getByTestId('select-filter-location') as HTMLSelectElement).options, (option) => option.value))
-      .toEqual(['All', 'South block', 'North block']);
   });
 
   it('announces restored calendar and task view selections', async () => {

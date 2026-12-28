@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { MovedTo } from '@/components/moved-to';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ClerkProvider, useAuth, useClerk } from '@clerk/react';
@@ -77,7 +78,7 @@ const HoursPage = lazyPage(() => import('@/pages/hours'));
 const SpraySetupPage = lazyPage(() => import('@/pages/spray-setup'));
 const StockPage = lazyPage(() => import('@/pages/stock'));
 const SpraysPage = lazyPage(() => import('@/pages/sprays'));
-const FindPage = lazyPage(() => import('@/pages/find'));
+const MorePage = lazyPage(() => import('@/pages/more'));
 const MapPage = lazyPage(() => import('@/pages/map'));
 const SignInPage = lazyPage(() => import('@/pages/sign-in'));
 const SignUpPage = lazyPage(() => import('@/pages/sign-up'));
@@ -90,7 +91,10 @@ function Router() {
       <Suspense fallback={<PageLoading />}>
         <Switch>
             <Route path="/">{() => <ProtectedPage component={HomePage} />}</Route>
-            <Route path="/tasks">{() => <ProtectedPage component={TasksPage} />}</Route>
+            <Route path="/jobs">{() => <ProtectedPage component={TasksPage} />}</Route>
+            <Route path="/tasks">{() => <MovedTo path="/jobs" />}</Route>
+            <Route path="/find">{() => <MovedTo path="/jobs" />}</Route>
+            <Route path="/more">{() => <ProtectedPage component={MorePage} />}</Route>
             <Route path="/week">{() => <ProtectedPage component={WeekPage} />}</Route>
             <Route path="/plan">{() => <ProtectedPage component={PlanPage} />}</Route>
             <Route path="/needs-you">{() => <ProtectedPage component={NeedsYouPage} />}</Route>
@@ -102,7 +106,6 @@ function Router() {
             <Route path="/stock">{() => <ProtectedPage component={StockPage} />}</Route>
             <Route path="/sprays">{() => <ProtectedPage component={SpraysPage} />}</Route>
             <Route path="/map">{() => <ProtectedPage component={MapPage} />}</Route>
-            <Route path="/find">{() => <ProtectedPage component={FindPage} />}</Route>
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
           <Route component={NotFound} />

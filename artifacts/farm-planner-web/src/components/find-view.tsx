@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { FarmTask, Place } from '@workspace/api-client-react';
 import { Printer, Search } from 'lucide-react';
-import { FIND_KINDS, findJobs, type FindFilter, type FoundJob } from '@/lib/find-jobs';
+import { FIND_KINDS, NOBODY, findJobs, type FindFilter, type FoundJob } from '@/lib/find-jobs';
 
 const SHOWN = 50;
 const day = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
 const month = (value: string) => /^\d{4}-\d{2}$/.test(value) ? new Date(`${value}-01T12:00:00`).toLocaleDateString('en-NZ', { month: 'long' }) : '';
 const hoursText = (hours: number) => `${Number(hours.toFixed(2))} h`;
-const FIELD = 'min-h-11 w-full rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 text-base';
+export const FIELD = 'min-h-11 w-full rounded-lg border border-[hsl(var(--border))] bg-transparent px-2 text-base';
 
 function Rows({ title, rows, all, showHours, onOpen }: { title: string; rows: FoundJob[]; all: boolean; showHours: boolean; onOpen: (job: FarmTask) => void }) {
   if (!rows.length) return null;
@@ -50,17 +50,24 @@ function Rows({ title, rows, all, showHours, onOpen }: { title: string; rows: Fo
 }
 
 /** Search through the farm's jobs: what is coming up, what is done, and when it was last done. */
-export function FindView({ jobs, places, today, showHours, filter, onFilter, onOpen, onPrint, note }: {
+export function FindView({ jobs, places, today, showHours, filter, onFilter, onOpen, onPrint, note, moreFilters, moreFiltersOn = 0, children }: {
   jobs: FarmTask[]; places: Place[]; today: string; showHours: boolean;
   filter: FindFilter; onFilter: (change: Partial<FindFilter>) => void;
   onOpen: (job: FarmTask) => void; onPrint: () => void;
   /** Says why the list may be short, such as no signal. */
   note?: string;
+  /** Filters the page adds, and how many of them are on. */
+  moreFilters?: ReactNode;
+  moreFiltersOn?: number;
+  /** What shows until something is searched for. */
+  children?: ReactNode;
 }) {
   const [all, setAll] = useState(false);
   const found = useMemo(() => findJobs(jobs, places, filter, today), [jobs, places, filter, today]);
   const { planned, done, skipped, hours, lastDone } = found.summary;
-  const narrowed = Boolean(filter.place || filter.person || filter.from || filter.to);
+  const own = [filter.place, filter.person, filter.from, filter.to].filter(Boolean).length;
+  const narrowed = own > 0;
+  const on = own + moreFiltersOn;
   const nothing = found.asked && !found.coming.length && !found.done.length;
   const title = [filter.kind, found.corrected || filter.text.trim(), filter.place, filter.person].filter(Boolean).join(', ');
   const counts = [
@@ -86,7 +93,7 @@ export function FindView({ jobs, places, today, showHours, filter, onFilter, onO
           <span className="sr-only">Find jobs</span>
           <Search size={19} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[hsl(var(--muted-foreground))]" />
           <input type="search" value={filter.text} onChange={(event) => { setAll(false); onFilter({ text: event.target.value }); }} autoComplete="off" enterKeyHint="search"
-            placeholder="hand release gully 1" className="min-h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] pl-10 pr-3 text-base" />
+            placeholder="A job, block, product or name" className="min-h-12 w-full rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] pl-10 pr-3 text-base" />
         </label>
         <div className="mt-3 flex flex-wrap gap-2">
           {FIND_KINDS.map((kind) => (
@@ -96,20 +103,21 @@ export function FindView({ jobs, places, today, showHours, filter, onFilter, onO
             </button>
           ))}
         </div>
-        <details className="mt-3 max-w-3xl" open={narrowed || undefined}>
-          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Narrow down by place, person or dates</summary>
+        <details className="mt-3 max-w-3xl" open={on > 0 || undefined}>
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">{on ? `Filters (${on})` : 'Filters'}</summary>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {select('Place', 'place', found.places, 'Any place')}
-            {select('Person', 'person', found.people, 'Anyone')}
+            {select('Person', 'person', [NOBODY, ...found.people], 'Anyone')}
             {date('From', 'from')}
             {date('To', 'to')}
+            {moreFilters}
           </div>
-          {narrowed && <button type="button" onClick={() => onFilter({ place: '', person: '', from: '', to: '' })} className="mt-2 min-h-11 text-sm font-semibold underline">Clear these</button>}
+          {narrowed && <button type="button" onClick={() => onFilter({ place: '', person: '', from: '', to: '' })} className="mt-2 min-h-11 text-sm font-semibold underline">Clear place, person and dates</button>}
         </details>
         {note && <p role="status" className="mt-3 text-sm">{note}</p>}
       </div>
 
-      {!found.asked && <p className="mt-6 text-sm text-[hsl(var(--muted-foreground))]">Type a job, block, product or name, or tap a button.</p>}
+      {!found.asked && children}
       {found.asked && (
         <div className="print-spray-list mt-6">
           <div className="flex flex-wrap items-center gap-3">

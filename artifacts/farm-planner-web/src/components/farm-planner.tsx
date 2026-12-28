@@ -6,6 +6,7 @@ import { useAuth, UserButton } from '@clerk/react';
 import { NotSaved } from '@/components/not-saved';
 import { useMe } from '@/hooks/use-me';
 import { useNeedsYouCount } from '@/hooks/use-moves';
+import { isMenuItemActive, menuItems } from '@/lib/menu';
 import { JobMix } from '@/components/spray/job-mix';
 import { JobCardActionBar, JobCardBadges, JobCardBiogro, JobCardFacts, JobCardSkipped, JobCardWorked, type JobCardActions, type PlaceName } from '@/components/job-card-parts';
 import {
@@ -14,29 +15,21 @@ import {
   Check,
   ClipboardList,
   Map,
-  Bot,
   Cloud,
   ExternalLink,
   Leaf,
   Loader2,
   MapPin,
-  Menu,
   Paperclip,
   RefreshCw,
   Settings2,
   Sheet,
   Sprout,
-  Sunrise,
   Trash2,
   Wifi,
   X,
   Maximize2,
-  Users,
-  Pencil, Search,
-  CalendarRange,
-  Inbox,
-  Clock,
-  Route,
+  Pencil,
 } from 'lucide-react';
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { getListFarmTasksQueryKey, type FarmTask, useListFarmTasks } from '@workspace/api-client-react';
@@ -71,37 +64,21 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
   const [location] = useLocation();
   const { isLoaded, isSignedIn } = useAuth();
   const { data: me } = useMe(Boolean(isLoaded && isSignedIn));
-  const needsYou = useNeedsYouCount(Boolean(me?.isHarnold));
-
-  const items: Array<{ href: string; label: string; mobileLabel: string; icon: typeof Sunrise; desktopOnly?: boolean; managerOnlyOnDesktop?: boolean; harnoldDesktopOnly?: boolean; badge?: number }> = [
-    { href: '/', label: 'Today', mobileLabel: 'Today', icon: Sunrise },
-    // On phones the Needs you count rides on the Plan tab; the page opens from the Plan screen.
-    { href: '/plan', label: 'Plan', mobileLabel: 'Plan', icon: CalendarRange, badge: mobile ? needsYou : 0 },
-    ...(me?.isHarnold ? [{ href: '/needs-you', label: 'Needs you', mobileLabel: 'Needs you', icon: Inbox, harnoldDesktopOnly: true, badge: needsYou }] : []),
-    // Phones have it at the top of the screen.
-    { href: '/find', label: 'Find', mobileLabel: 'Find', icon: Search, desktopOnly: true },
-    { href: '/map', label: 'Farm map', mobileLabel: 'Map', icon: Map, desktopOnly: true },
-    { href: '/week', label: 'Weekly route', mobileLabel: 'Week', icon: Route },
-    { href: '/tasks', label: 'All tasks', mobileLabel: 'Tasks', icon: ClipboardList },
-    ...(me ? [{ href: '/hours', label: 'Hours', mobileLabel: 'Hours', icon: Clock }] : []),
-    ...(me ? [{ href: '/crew-plan', label: 'Crew plan', mobileLabel: 'Crew', icon: Users, managerOnlyOnDesktop: true }] : []),
-    { href: '/assistant', label: 'Assistant', mobileLabel: 'Bot', icon: Bot },
-    { href: '/settings', label: 'Settings', mobileLabel: 'Settings', icon: Settings2 },
-  ];
+  const needsYou = useNeedsYouCount(Boolean(me?.isHarnold), me?.role === 'master');
+  const items = menuItems(me, { phone: mobile, needsYou });
 
   return (
     <nav className={mobile ? 'mobile-nav fixed bottom-0 left-0 right-0 z-40 border-t border-[hsl(var(--border))] bg-[hsl(42_45%_97%/.96)] px-2 pb-[max(.65rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md' : 'mt-14 space-y-2'} aria-label="Main navigation">
       <div className={mobile ? 'mx-auto flex w-full max-w-md items-center justify-around' : 'space-y-2'}>
-        {items.map(({ href, label, mobileLabel, icon: Icon, desktopOnly, managerOnlyOnDesktop, harnoldDesktopOnly, badge }) => {
-          if (!mobile && managerOnlyOnDesktop && !me?.isHarnold) return null;
-          if (mobile && (desktopOnly || harnoldDesktopOnly)) return null;
-          const active = href === '/' ? location === '/' : location.startsWith(href);
+        {items.map((item) => {
+          const { href, label, icon: Icon, badge } = item;
+          const active = isMenuItemActive(item, location);
           return (
             <Link
               href={href}
               key={href}
               aria-current={active ? 'page' : undefined}
-              data-testid={`link-nav-${label.toLowerCase().replace(' ', '-')}`}
+              data-testid={`link-nav-${label.toLowerCase().replaceAll(' ', '-')}`}
               className={mobile
                 ? `flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1 text-[10px] font-medium transition-colors ${active ? 'text-[hsl(var(--primary))]' : 'text-[hsl(var(--muted-foreground))]'}`
                 : `group flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${active ? 'bg-[hsl(var(--sidebar-accent))] text-[hsl(var(--sidebar-accent-foreground))]' : 'text-[hsl(42_20%_70%)] hover:bg-[hsl(var(--sidebar-accent))] hover:text-[hsl(var(--sidebar-accent-foreground))]'}`}
@@ -110,7 +87,7 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
                 <Icon size={mobile ? 20 : 18} strokeWidth={active ? 2.2 : 1.7} />
                 {badge ? <span data-testid={`nav-badge-${href.slice(1)}`} aria-label={`${badge} need you`} className="absolute -right-2.5 -top-2 min-w-4 rounded-full bg-[hsl(var(--accent))] px-1 text-center text-[9px] font-bold leading-4 text-white">{badge}</span> : null}
               </span>
-              <span>{mobile ? mobileLabel : label}</span>
+              <span>{label}</span>
               {!mobile && active && <span className="ml-auto size-1.5 rounded-full bg-[hsl(var(--sidebar-primary))]" />}
             </Link>
           );
@@ -223,8 +200,7 @@ export function PlannerShell({
             </div>
             {isLoaded && isSignedIn && (
               <>
-                <Link href="/map" aria-label="Farm map" data-testid="link-mobile-map" className="flex size-11 shrink-0 items-center justify-center rounded-full text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Map size={21} aria-hidden="true" /></Link>
-                <Link href="/find" aria-label="Find jobs" data-testid="link-mobile-find" className="mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Search size={21} aria-hidden="true" /></Link>
+                <Link href="/map" aria-label="Farm map" data-testid="link-mobile-map" className="mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"><Map size={21} aria-hidden="true" /></Link>
               </>
             )}
             {isLoaded && isSignedIn && <UserButton />}

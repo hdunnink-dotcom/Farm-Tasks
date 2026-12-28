@@ -9,7 +9,7 @@ const pin = { title: 'Fix the gate', kind: 'Job', rows: [['Who', 'Kit']] as Arra
 it('shows the lines, and the way to the work there', () => {
   render(<MapCard cards={[paddock]} at={0} onPick={vi.fn()} onClose={vi.fn()} workLinks />);
   expect(screen.getByRole('region', { name: 'North' }).textContent).toContain('Soil typeLoam');
-  expect(screen.getByRole('link', { name: 'All work here' }).getAttribute('href')).toBe('/find?place=North');
+  expect(screen.getByRole('link', { name: 'All work here' }).getAttribute('href')).toBe('/jobs?place=North');
   expect(screen.queryByRole('button', { name: 'Open job' })).toBeNull();
 });
 

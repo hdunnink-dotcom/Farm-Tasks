@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useStock } from './use-stock';
-import { listNewCrewNotes, listPendingFarmTasks, listSkippedFarmTasks, listSprayRecords, listTaskMoves } from '@workspace/api-client-react';
+import { getListAssistantProposalsQueryKey, listAssistantProposals, listNewCrewNotes, listPendingFarmTasks, listSkippedFarmTasks, listSprayRecords, listTaskMoves } from '@workspace/api-client-react';
 
 export const UNSEEN_MOVES_QUERY_KEY = ['task-moves', 'unseen'] as const;
 export const WAITING_JOBS_QUERY_KEY = ['needs-you', 'waiting'] as const;
@@ -34,14 +34,22 @@ export function useWaitingSprayRecords(enabled: boolean) {
   return useQuery({ queryKey: WAITING_RECORDS_QUERY_KEY, queryFn: () => listSprayRecords({ status: 'waiting' }), enabled, refetchInterval: 120_000 });
 }
 
-/** The number on the Needs you badge: unseen moves, new crew notes, waiting jobs, skipped jobs, BioGro records to check and products to order. */
-export function useNeedsYouCount(enabled: boolean): number {
+/** What the assistant suggested, for any manager. */
+export function useSuggestions(enabled: boolean) {
+  return useQuery({ queryKey: getListAssistantProposalsQueryKey(), queryFn: () => listAssistantProposals(), enabled, refetchInterval: 120_000 });
+}
+
+/** The number on the Needs you badge: unseen moves, new crew notes, waiting jobs, skipped jobs, BioGro records to check, products to order and suggestions. */
+export function useNeedsYouCount(enabled: boolean, isManager = enabled): number {
   const moves = useUnseenMoves(enabled);
   const waiting = useWaitingJobs(enabled);
   const skipped = useSkippedJobs(enabled);
   const records = useWaitingSprayRecords(enabled);
   const notes = useNewCrewNotes(enabled);
   const stock = useStock(enabled);
-  const toOrder = stock.data?.flags.filter((flag) => flag.status === 'needed').length ?? 0;
-  return (moves.data?.unseenCount ?? 0) + (waiting.data?.pendingCount ?? 0) + (skipped.data?.uncheckedCount ?? 0) + (records.data?.records.length ?? 0) + (notes.data?.notes.length ?? 0) + toOrder;
+  const suggestions = useSuggestions(isManager);
+  const suggested = suggestions.data?.flatMap((proposal) => proposal.tasks).filter((task) => task.status === 'pending').length ?? 0;
+  // The stock list is also loaded for crew, so what is switched off must not count.
+  const toOrder = enabled ? stock.data?.flags.filter((flag) => flag.status === 'needed').length ?? 0 : 0;
+  return (moves.data?.unseenCount ?? 0) + (waiting.data?.pendingCount ?? 0) + (skipped.data?.uncheckedCount ?? 0) + (records.data?.records.length ?? 0) + (notes.data?.notes.length ?? 0) + toOrder + suggested;
 }

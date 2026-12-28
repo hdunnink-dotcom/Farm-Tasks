@@ -10,6 +10,7 @@ import { CrewTaskEditor } from '@/components/crew-task-editor';
 import { UrgencySelect } from '@/components/urgency-select';
 import { CrewWeatherForecast } from '@/components/crew-weather-forecast';
 import { MobileCrewAgenda } from '@/components/mobile-crew-agenda';
+import { PlanTabs } from '@/components/plan/plan-tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
@@ -40,7 +41,7 @@ export function shiftDateKey(key: string, days: number): string {
 }
 
 export function crewPlanTaskEditUrl(taskId: string): string {
-  return `/tasks?edit=${encodeURIComponent(taskId)}`;
+  return `/jobs?edit=${encodeURIComponent(taskId)}`;
 }
 
 export function getNewCalendarStart(oldCalendarStart: string, newDateKey: string) {
@@ -679,6 +680,7 @@ export default function CrewPlanPage() {
   return (
     <PlannerShell loadSourceQuery={false} syncStatus={plannerSyncStatus}>
       <div className="lg:hidden">
+        <div className="px-4 pt-5"><PlanTabs isHarnold={me?.isHarnold === true} /></div>
         <MobileCrewAgenda
           tasks={tasks}
           workers={activeWorkers}
@@ -710,11 +712,10 @@ export default function CrewPlanPage() {
       {me?.isHarnold ? (
         <div className="hidden lg:flex flex-col h-[100dvh]">
         <div className="px-8 pt-8 pb-4 shrink-0 border-b border-[hsl(var(--border))] bg-white/50 backdrop-blur-sm z-30 sticky top-0 flex flex-wrap justify-between items-end gap-x-6 gap-y-4">
-          <PageHeader 
-            eyebrow="Crew Plan" 
-            title="30-Day Board" 
-            description="Drag to assign work and shift schedules across the team."
-          />
+          <div>
+            <PageHeader eyebrow="Plan" title="30 days, per person" description="Drag to assign work and shift schedules across the team." />
+            <PlanTabs isHarnold />
+          </div>
           <div className="min-w-[320px] flex-1 self-end">
             <CrewWeatherForecast enabled={me?.isHarnold === true} />
           </div>

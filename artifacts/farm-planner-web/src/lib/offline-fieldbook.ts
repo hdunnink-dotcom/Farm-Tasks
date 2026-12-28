@@ -82,15 +82,12 @@ type PersistedState = {
 };
 
 export type TaskViewPreferences = {
-  search: string;
   urgency: 'All' | 'Urgent' | 'Low' | 'Medium' | 'High';
   view: 'open' | 'all' | 'done';
   groupFilter: string;
   monthFilter: string;
   calendarScope: CalendarScope;
   weekStart: string;
-  assigneeFilter: string;
-  locationFilter: string;
   sourceFilter: string;
   overdueFilter: boolean;
   sort: TaskSort;
@@ -321,15 +318,12 @@ function notifyStateChange(scope: string): void {
 
 export function defaultTaskViewPreferences(): TaskViewPreferences {
   return {
-    search: '',
     urgency: 'All',
     view: 'open',
     groupFilter: 'All groups',
     monthFilter: CURRENT_MONTH,
     calendarScope: 'month',
     weekStart: localWeekStart(),
-    assigneeFilter: 'All',
-    locationFilter: 'All',
     sourceFilter: 'All',
     overdueFilter: false,
     sort: 'priority',
@@ -362,7 +356,6 @@ export function normalizeTaskViewPreferences(value: unknown): TaskViewPreference
     : 'month';
   const monthFilter = validMonthFilter(saved.monthFilter) ? saved.monthFilter : defaults.monthFilter;
   return {
-    search: typeof saved.search === 'string' ? saved.search : defaults.search,
     urgency: saved.urgency === 'Urgent' || saved.urgency === 'Low' || saved.urgency === 'Medium' || saved.urgency === 'High' || saved.urgency === 'All'
       ? saved.urgency
       : defaults.urgency,
@@ -371,8 +364,6 @@ export function normalizeTaskViewPreferences(value: unknown): TaskViewPreference
     monthFilter: calendarScope === 'unscheduled' ? 'unscheduled' : monthFilter,
     calendarScope: monthFilter === 'unscheduled' ? 'unscheduled' : calendarScope,
     weekStart: validWeekStart(saved.weekStart) ? saved.weekStart : defaults.weekStart,
-    assigneeFilter: typeof saved.assigneeFilter === 'string' && saved.assigneeFilter.length > 0 ? saved.assigneeFilter : defaults.assigneeFilter,
-    locationFilter: typeof saved.locationFilter === 'string' && saved.locationFilter.length > 0 ? saved.locationFilter : defaults.locationFilter,
     sourceFilter: typeof saved.sourceFilter === 'string' && saved.sourceFilter.length > 0 ? saved.sourceFilter : defaults.sourceFilter,
     overdueFilter: typeof saved.overdueFilter === 'boolean' ? saved.overdueFilter : defaults.overdueFilter,
     sort: saved.sort === 'date' || saved.sort === 'title' || saved.sort === 'updated' || saved.sort === 'priority' ? saved.sort : defaults.sort,

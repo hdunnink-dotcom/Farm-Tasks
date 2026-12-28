@@ -4,6 +4,8 @@ import { jobPlaces } from './spray-mix';
 import { isSprayJob } from './spray-plan';
 
 const NOT_PLANNED = 'Not planned yet';
+/** Stands in the person filter for open jobs without anybody. */
+export const NOBODY = 'Nobody yet';
 /** The ready-made buttons, each with the types of work it stands for. */
 const KINDS: Record<string, (item: Indexed) => boolean> = {
   'Orchard sprays': (item) => item.job.group === 'Orchards' && item.isSpray,
@@ -149,7 +151,7 @@ export function findJobs(jobs: FarmTask[], allPlaces: Place[], filter: FindFilte
   for (const item of items) {
     if (filter.kind && !KINDS[filter.kind]?.(item)) continue;
     if (filter.place && !item.places.includes(filter.place)) continue;
-    if (filter.person && !item.people.includes(filter.person)) continue;
+    if (filter.person && !(filter.person === NOBODY ? !item.job.done && !item.people.length : item.people.includes(filter.person))) continue;
     const dates = [...item.days, ...(item.job.workedHours ?? []).map((entry) => entry.date)];
     if ((filter.from || filter.to) && !dates.some((date) => (!filter.from || date >= filter.from) && (!filter.to || date <= filter.to))) continue;
     if (months.length && !(dates.length ? dates : [item.job.month]).some((date) => months.includes(Number(date.slice(5, 7)) - 1))) continue;

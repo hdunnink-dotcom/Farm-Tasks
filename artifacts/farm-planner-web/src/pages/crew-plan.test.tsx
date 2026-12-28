@@ -14,8 +14,8 @@ const task = (input: Partial<FarmTask>): FarmTask => ({
 
 describe('Crew Plan Utilities', () => {
   it('builds a safe full-editor handoff URL for every task ID', () => {
-    expect(crewPlanTaskEditUrl('sheet-row-12')).toBe('/tasks?edit=sheet-row-12');
-    expect(crewPlanTaskEditUrl('task/with ? characters')).toBe('/tasks?edit=task%2Fwith%20%3F%20characters');
+    expect(crewPlanTaskEditUrl('sheet-row-12')).toBe('/jobs?edit=sheet-row-12');
+    expect(crewPlanTaskEditUrl('task/with ? characters')).toBe('/jobs?edit=task%2Fwith%20%3F%20characters');
   });
 
   describe('shiftDateKey', () => {

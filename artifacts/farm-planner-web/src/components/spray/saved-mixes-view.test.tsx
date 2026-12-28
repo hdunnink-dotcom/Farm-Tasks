@@ -56,7 +56,7 @@ describe('SavedMixesView', () => {
 
   it('starts a new job from the mix', () => {
     show();
-    expect(screen.getByRole('link', { name: 'New job from Olive foliar' }).getAttribute('href')).toContain('/tasks?title=Olive+foliar&mix=mix-olive');
+    expect(screen.getByRole('link', { name: 'New job from Olive foliar' }).getAttribute('href')).toContain('/jobs?title=Olive+foliar&mix=mix-olive');
   });
 
   it('adds a new mix', async () => {

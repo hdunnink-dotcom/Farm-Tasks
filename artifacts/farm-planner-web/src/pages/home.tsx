@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, RefreshCw, Bot, Sparkles, Settings2, Check, AlertTriangle, Sun, CalendarDays } from 'lucide-react';
+import { Plus, RefreshCw, Sparkles, Settings2, AlertTriangle, Sun, CalendarDays } from 'lucide-react';
 import { Link } from 'wouter';
 import { useAuth } from '@clerk/react';
 import * as Collapsible from '@radix-ui/react-collapsible';
@@ -9,7 +9,6 @@ import {
   getGetFarmTaskSummaryQueryKey,
   getListFarmTasksQueryKey,
   getGetTodaysDailyPlanQueryKey,
-  getListAssistantProposalsQueryKey,
   getGetDailyPlanSettingsQueryKey,
   useCompleteFarmAttachmentUpload,
   useRequestFarmAttachmentUpload,
@@ -17,13 +16,6 @@ import {
   useRefreshDailyPlan,
   useGetDailyPlanSettings,
   useUpdateDailyPlanSettings,
-  useListAssistantProposals,
-  useApproveAssistantProposalTask,
-  useRejectAssistantProposalTask,
-  getListPendingFarmTasksQueryKey,
-  useListPendingFarmTasks,
-  useApproveFarmTask,
-  useRejectFarmTask,
   type FarmTask,
   type TaskInput,
 } from '@workspace/api-client-react';
@@ -45,6 +37,7 @@ import { needsSprayRecord } from '@/lib/spray-record';
 import { aucklandDate } from '@workspace/planner-rules';
 import { MonthlyOverview } from '@/components/monthly-overview';
 import { useMe } from '@/hooks/use-me';
+import { useNeedsYouCount } from '@/hooks/use-moves';
 import { usePlaces } from '@/hooks/use-places';
 import { useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
 import { usePhoneStart } from '@/hooks/use-phone-start';
@@ -102,6 +95,7 @@ export default function HomePage() {
   const savedMixes = useSavedMixes(Boolean(accountScope) && isOwner).data;
   const sprayProducts = useSpraySetup(Boolean(accountScope) && isOwner).data?.products;
   const isHarnold = member?.isHarnold === true;
+  const needsYou = useNeedsYouCount(isHarnold, isOwner);
 
   const planQuery = useGetTodaysDailyPlan({ query: { queryKey: [...getGetTodaysDailyPlanQueryKey(), accountScope], enabled: Boolean(accountScope) } });
   const planSettingsQuery = useGetDailyPlanSettings({ query: { queryKey: [...getGetDailyPlanSettingsQueryKey(), accountScope], enabled: Boolean(accountScope) && isOwner } });
@@ -123,8 +117,6 @@ export default function HomePage() {
     }
   });
 
-  const proposalsQuery = useListAssistantProposals(undefined, { query: { queryKey: [...getListAssistantProposalsQueryKey(), accountScope], enabled: Boolean(accountScope) && isOwner } });
-  const pendingTasksQuery = useListPendingFarmTasks({ query: { queryKey: [...getListPendingFarmTasksQueryKey(), accountScope], enabled: Boolean(accountScope) && isHarnold } });
   const places = usePlaces(Boolean(accountScope)).data ?? [];
   usePhoneStart(accountScope ? member : null);
   const homeToday = aucklandDate(new Date());
@@ -134,33 +126,13 @@ export default function HomePage() {
     scope: accountScope, online: offline.online, refresh: offline.refresh, today: homeToday, saveTask: offline.saveTask, myPin, tasks: offline.tasks, isHarnold, workDays: member?.workDays,
     onFinished: (task) => setJustCompleted((prev) => new Set(prev).add(task.id)),
   });
-  const approveFarmTask = useApproveFarmTask({ mutation: { onSuccess: () => { trackEvent('worker_submission_reviewed', { outcome: 'approved' }); void pendingTasksQuery.refetch(); invalidateAll(); setFeedback('Worker submission approved.'); }, onError: () => setFeedback('Could not approve that submission.') } });
-  const rejectFarmTask = useRejectFarmTask({ mutation: { onSuccess: () => { trackEvent('worker_submission_reviewed', { outcome: 'rejected' }); void pendingTasksQuery.refetch(); invalidateAll(); setFeedback('Worker submission rejected.'); }, onError: () => setFeedback('Could not reject that submission.') } });
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: [...getListFarmTasksQueryKey({ includeDone: false }), accountScope] });
     queryClient.invalidateQueries({ queryKey: [...getListFarmTasksQueryKey({ includeDone: true }), accountScope] });
     queryClient.invalidateQueries({ queryKey: [...getGetFarmTaskSummaryQueryKey(), accountScope] });
     queryClient.invalidateQueries({ queryKey: [...getGetTodaysDailyPlanQueryKey(), accountScope] });
-    queryClient.invalidateQueries({ queryKey: [...getListAssistantProposalsQueryKey(), accountScope] });
-    queryClient.invalidateQueries({ queryKey: [...getListPendingFarmTasksQueryKey(), accountScope] });
   };
-
-  const approveTask = useApproveAssistantProposalTask({
-    mutation: {
-      onSuccess: () => {
-        trackEvent('assistant_suggestion_reviewed', { outcome: 'approved' });
-        invalidateAll();
-        setFeedback('Approved suggestion to fieldbook.');
-      },
-      onError: () => setFeedback('Failed to approve suggestion.')
-    }
-  });
-  const rejectTask = useRejectAssistantProposalTask({
-    mutation: {
-      onSuccess: () => { trackEvent('assistant_suggestion_reviewed', { outcome: 'rejected' }); invalidateAll(); setFeedback('Dismissed suggestion.'); }
-    }
-  });
 
   const requestAttachmentUpload = useRequestFarmAttachmentUpload();
   const completeAttachmentUpload = useCompleteFarmAttachmentUpload();
@@ -192,7 +164,7 @@ export default function HomePage() {
     setFeedback('');
     setJustCompleted(new Set());
     void offline.refresh();
-    void Promise.all([planQuery.refetch(), proposalsQuery.refetch()]);
+    void planQuery.refetch();
   };
   const retryPending = async () => {
     setFeedback('Retrying pending changes…');
@@ -273,11 +245,6 @@ export default function HomePage() {
     });
   };
 
-  const pendingProposals = useMemo(() => {
-    return proposalsQuery.data?.flatMap(p => p.tasks.filter(t => t.status === 'pending').map(t => ({ ...t, proposalId: p.id }))) || [];
-  }, [proposalsQuery.data]);
-  const pendingWorkerTasks = pendingTasksQuery.data?.tasks ?? [];
-
   const isLoading = !offline.hydrated;
 
   return (
@@ -300,6 +267,7 @@ export default function HomePage() {
           action={canReadTasks ? <button type="button" onClick={() => { setFormError(''); setQuickOpen(true); }} data-testid="button-add-task-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)] transition-transform hover:-translate-y-0.5 active:translate-y-0 active:shadow-none"><Plus size={17} /> Add a job</button> : <Link href="/sign-in" data-testid="link-sign-in-home" className="inline-flex w-fit items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-4 py-3 text-sm font-semibold text-[hsl(var(--primary-foreground))] shadow-[0_5px_0_hsl(156_28%_18%)]">Sign in to view work</Link>}
         />
 
+        {needsYou > 0 && <Link href="/needs-you" data-testid="link-needs-you-home" className="mb-6 flex lg:hidden min-h-11 w-fit items-center rounded-xl bg-[hsl(42_74%_88%)] px-4 text-sm font-semibold">Needs you: {needsYou}</Link>}
         {accountScope && member && <HoursReminder me={member} today={homeToday} tasks={offline.tasks} />}
         {accountScope && (
           <div className="mb-6 max-w-md">
@@ -440,56 +408,6 @@ export default function HomePage() {
           </main>
 
           <aside className="space-y-6">
-            {pendingProposals.length > 0 && (
-              <section className="rounded-2xl border border-[hsl(42_74%_64%/.4)] bg-[hsl(42_74%_64%/.08)] p-5" data-testid="panel-assistant-suggestions">
-                <div className="flex items-center gap-2 mb-4">
-                  <Bot size={18} className="text-[hsl(26_55%_35%)]" />
-                  <h3 className="font-serif text-xl text-[hsl(26_55%_30%)]">Suggestions to review</h3>
-                  <span className="ml-auto rounded-full bg-[hsl(var(--background))] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]" data-testid="badge-pending-count">{pendingProposals.length} pending</span>
-                </div>
-                <div className="space-y-4">
-                  {pendingProposals.slice(0, 3).map(task => (
-                    <div key={task.id} className="rounded-xl border border-[hsl(42_74%_64%/.3)] bg-[hsl(var(--card))] p-4 shadow-sm" data-testid={`assistant-suggestion-${task.id}`}>
-                      <h4 className="text-sm font-semibold">{task.title}</h4>
-                      <p className="mt-1 text-xs leading-5 text-[hsl(var(--muted-foreground))] line-clamp-2">{task.rationale}</p>
-                      {task.proposedCategory && <p className="mt-2 rounded-lg bg-[hsl(42_74%_64%/.12)] px-2.5 py-2 text-[11px] text-[hsl(26_55%_31%)]">Claude suggested a new category: <strong>{task.proposedCategory}</strong>. Choose the closest approved category before adding it.</p>}
-                      <div className="mt-3 flex gap-2">
-                        <button type="button" onClick={() => rejectTask.mutate({ proposalId: task.proposalId, taskId: task.id })} disabled={rejectTask.isPending || approveTask.isPending} data-testid={`button-dismiss-suggestion-${task.id}`} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-xs font-semibold text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] disabled:opacity-50">Dismiss</button>
-                        {task.proposedCategory
-                          ? <Link href="/assistant" data-testid={`link-categorize-suggestion-${task.id}`} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))]">Choose category</Link>
-                          : <button type="button" onClick={() => approveTask.mutate({ proposalId: task.proposalId, taskId: task.id })} disabled={rejectTask.isPending || approveTask.isPending} data-testid={`button-approve-suggestion-${task.id}`} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] hover:-translate-y-0.5 transition-transform disabled:opacity-50">Approve</button>}
-                      </div>
-                    </div>
-                  ))}
-                  {pendingProposals.length > 3 && (
-                    <Link href="/assistant" className="block text-center text-xs font-semibold text-[hsl(var(--primary))] hover:underline" data-testid="link-view-all-suggestions">View {pendingProposals.length - 3} more</Link>
-                  )}
-
-                </div>
-              </section>
-            )}
-
-            {isHarnold && pendingWorkerTasks.length > 0 && (
-              <section className="rounded-2xl border border-[hsl(76_44%_45%/.45)] bg-[hsl(76_35%_92%/.45)] p-5" data-testid="panel-worker-approvals">
-                <div className="flex items-center gap-2 mb-4">
-                  <Check size={18} className="text-[hsl(var(--primary))]" />
-                  <h3 className="font-serif text-xl">Worker submissions</h3>
-                  <span className="ml-auto rounded-full bg-[hsl(var(--card))] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[.1em]" data-testid="badge-worker-pending-count">{pendingWorkerTasks.length} pending</span>
-                </div>
-                <div className="space-y-3">
-                  {pendingWorkerTasks.map((task) => <div key={task.id} className="rounded-xl border border-[hsl(76_44%_45%/.32)] bg-[hsl(var(--card))] p-4" data-testid={`worker-submission-${task.id}`}>
-                    <p className="text-sm font-semibold">{task.task}</p>
-                    <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{task.submittedByName || 'Worker'} · {task.group}{task.location ? ` · ${task.location}` : ''}</p>
-                    {task.notes && <p className="mt-2 text-xs leading-5 text-[hsl(var(--muted-foreground))]">{task.notes}</p>}
-                    <div className="mt-3 flex gap-2">
-                      <button type="button" onClick={() => approveFarmTask.mutate({ taskId: task.id })} disabled={approveFarmTask.isPending || rejectFarmTask.isPending} className="rounded-lg bg-[hsl(var(--primary))] px-3 py-1.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] disabled:opacity-50" data-testid={`button-approve-worker-${task.id}`}>Approve</button>
-                      <button type="button" onClick={() => { const reviewNote = window.prompt('Reason for rejecting this task:')?.trim(); if (reviewNote) rejectFarmTask.mutate({ taskId: task.id, data: { reviewNote } }); }} disabled={approveFarmTask.isPending || rejectFarmTask.isPending} className="rounded-lg border border-[hsl(var(--border))] px-3 py-1.5 text-xs font-semibold text-[hsl(5_61%_42%)] disabled:opacity-50" data-testid={`button-reject-worker-${task.id}`}>Reject</button>
-                    </div>
-                  </div>)}
-                </div>
-              </section>
-            )}
-
             {isOwner && <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5" data-testid="panel-daily-settings">
               <div className="flex items-center gap-2 mb-5">
                 <Settings2 size={16} className="text-[hsl(var(--muted-foreground))]" />

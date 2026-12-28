@@ -1,7 +1,6 @@
 import { EventPrepForm } from '@/components/event-prep-form';
-import { currentCategory, MAIN_CATEGORIES } from '@workspace/planner-rules';
 import { useState } from 'react';
-import { Bot, CalendarDays, Check, Clipboard, ExternalLink, Mail, Pause, Play, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Bot, Check, Clipboard, ExternalLink, Pause, Play, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetAssistantSettingsQueryKey,
@@ -9,23 +8,17 @@ import {
   getListAssistantProposalsQueryKey,
   getListFarmTasksQueryKey,
   getGetTodaysDailyPlanQueryKey,
-  useApproveAssistantProposal,
-  useApproveAssistantProposalTask,
   useCreateAssistantTaskRequest,
   useGetAssistantSettings,
   useListAssistantApprovalRules,
-  useListAssistantProposals,
-  useRejectAssistantProposal,
-  useRejectAssistantProposalTask,
   useScanAssistantSources,
   useUpdateAssistantApprovalRule,
   useUpdateAssistantSettings,
-  useRefreshDailyPlan,
-  type AssistantProposal,
-  type AssistantProposalTask,
 } from '@workspace/api-client-react';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
+import { Link } from 'wouter';
 import { useMe } from '@/hooks/use-me';
+import { useSuggestions } from '@/hooks/use-moves';
 
 function mutationError(error: unknown, fallback: string): string {
   const detail = (error as { data?: { error?: unknown } } | null)?.data?.error;
@@ -46,7 +39,6 @@ function queryKeys() {
 export default function AssistantPage() {
   const client = useQueryClient();
   const member = useMe();
-  const refreshDailyPlan = useRefreshDailyPlan({ mutation: { onSuccess: () => client.invalidateQueries({ queryKey: getGetTodaysDailyPlanQueryKey() }) } });
   const [message, setMessage] = useState('');
   const [request, setRequest] = useState('');
   const [projectContext, setProjectContext] = useState('');
@@ -61,15 +53,12 @@ export default function AssistantPage() {
   const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [connector, setConnector] = useState<{ endpoint: string; authorizationUrl: string; instructions: string } | null>(null);
   const managerEnabled = member.data?.isManager === true;
-  const proposals = useListAssistantProposals({}, { query: { queryKey: getListAssistantProposalsQueryKey(), enabled: managerEnabled } });
+  const proposals = useSuggestions(managerEnabled);
+  const pending = proposals.data?.flatMap((proposal) => proposal.tasks).filter((task) => task.status === 'pending').length ?? 0;
   const rules = useListAssistantApprovalRules({ query: { queryKey: getListAssistantApprovalRulesQueryKey(), enabled: managerEnabled } });
   const settings = useGetAssistantSettings({ query: { queryKey: getGetAssistantSettingsQueryKey(), enabled: managerEnabled } });
   const refresh = () => Promise.all(queryKeys().map((queryKey) => client.refetchQueries({ queryKey })));
   const scan = useScanAssistantSources({ mutation: { onSuccess: (result) => { setMessage(`Scanned ${result.scanned} source items. ${result.created} new proposal${result.created === 1 ? '' : 's'} added.`); void refresh(); }, onError: () => setMessage('The assistant could not read Gmail or Calendar right now.') } });
-  const approvePlan = useApproveAssistantProposal({ mutation: { onSuccess: () => { setMessage('Approved work has been added to the Google Sheet.'); refreshDailyPlan.mutate(); void refresh(); }, onError: (error) => setMessage(mutationError(error, 'That proposal could not be approved.')) } });
-  const rejectPlan = useRejectAssistantProposal({ mutation: { onSuccess: () => { setMessage('Proposal dismissed.'); void refresh(); } } });
-  const approveTask = useApproveAssistantProposalTask({ mutation: { onSuccess: () => { setMessage('Task added to the Google Sheet.'); refreshDailyPlan.mutate(); void refresh(); }, onError: (error) => setMessage(mutationError(error, 'That task could not be approved.')) } });
-  const rejectTask = useRejectAssistantProposalTask({ mutation: { onSuccess: () => { setMessage('Suggestion dismissed.'); void refresh(); } } });
   const updateRule = useUpdateAssistantApprovalRule({ mutation: { onSuccess: () => { setMessage('Repeat approval rule updated.'); void refresh(); } } });
   const updateSettings = useUpdateAssistantSettings({ mutation: { onSuccess: () => { setMessage('Assistant settings saved.'); void refresh(); }, onError: (error) => setMessage(mutationError(error, 'Could not save the settings.')) } });
   const createRequest = useCreateAssistantTaskRequest({ mutation: { onSuccess: (result) => { setMessage(result.duplicate ? 'This request was already submitted.' : 'Your draft was sent to a manager for review.'); setRequest(''); setProjectContext(''); setWhatNeedsDoing(''); setForWhom(''); setDueDateTime(''); setLocation(''); setDuration(''); setRecurrence('none'); setNotes(''); setPhotoDataUrl(''); void refresh(); }, onError: () => setMessage('Claude could not draft that task right now. Check the required fields and try again.') } });
@@ -83,34 +72,6 @@ export default function AssistantPage() {
     setMessage('Connection details are ready. Add the MCP URL in Claude.ai to continue.');
   };
 
-  const approveFromNowOn = (proposal: AssistantProposal, task: AssistantProposalTask) => {
-    const source = proposal.sources.find((item) => item.sourceId === task.sourceId && item.sourceType === task.sourceType);
-    const ruleType = task.sourceType === 'calendar' ? (source?.recurringId ? 'calendar_series' : null) : 'gmail_sender_subject';
-    if (!ruleType) { setMessage('One-off calendar events always require individual approval.'); return; }
-    const scope = task.sourceType === 'calendar'
-      ? 'future instances in this recurring calendar series'
-      : 'future matching suggestions from the same email sender and subject';
-    if (!window.confirm(`Approve this task and automatically approve high-confidence, matching suggestions from ${scope}? You can pause or revoke the rule below.`)) return;
-    approveTask.mutate({ proposalId: proposal.id, taskId: task.id, data: { createRule: true, ruleType, ruleName: `Auto-approve: ${task.title}` } });
-  };
-  const [editingTask, setEditingTask] = useState<{ proposalId: number; task: AssistantProposalTask } | null>(null);
-
-  const handleEditAndApproveSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!editingTask) return;
-    const form = new FormData(e.currentTarget);
-    const title = form.get('title') as string;
-    const groupName = form.get('groupName') as string;
-    const dueDate = form.get('dueDate') as string;
-    const notes = form.get('notes') as string;
-
-    if (!title.trim() || !groupName.trim()) return;
-    const parsedDueDate = dueDate.trim() ? new Date(`${dueDate.trim()}T00:00:00.000Z`) : null;
-    if (parsedDueDate && Number.isNaN(parsedDueDate.getTime())) { setMessage('Use a valid YYYY-MM-DD due date.'); return; }
-
-    approveTask.mutate({ proposalId: editingTask.proposalId, taskId: editingTask.task.id, data: { title: title.trim(), groupName: groupName.trim() as AssistantProposalTask['groupName'], dueDate: dueDate.trim() || null, notes } });
-    setEditingTask(null);
-  };
   const editRule = (rule: { id: number; name: string; expiresAt?: string | null }) => {
     const name = window.prompt('Rule name', rule.name);
     if (name === null || !name.trim()) return;
@@ -167,17 +128,9 @@ export default function AssistantPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(310px,.65fr)]">
         <main className="space-y-5">
           <EventPrepForm onReady={(text) => { setMessage(text); void refresh(); }} />
-          <div className="flex items-end justify-between gap-4"><div><p className="font-mono text-[10px] uppercase tracking-[.14em] text-[hsl(var(--primary))]">Approval required</p><h2 className="mt-1 font-serif text-3xl">Suggested preparation</h2></div><span className="rounded-full bg-[hsl(var(--muted))] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[.1em]">{proposals.data?.flatMap((proposal) => proposal.tasks).filter((task) => task.status === 'pending').length ?? 0} pending</span></div>
-          {proposals.isLoading && <div className="rounded-2xl border border-[hsl(var(--border))] p-6 text-sm text-[hsl(var(--muted-foreground))]">Loading the approval inbox…</div>}
-          {!proposals.isLoading && !proposals.data?.length && <div className="rounded-2xl border border-dashed border-[hsl(var(--border))] bg-[hsl(var(--card))] p-8 text-center"><Bot className="mx-auto text-[hsl(var(--primary))]" size={28} /><h3 className="mt-4 font-serif text-2xl">No suggestions waiting</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[hsl(var(--muted-foreground))]">Run a scan when you want Claude to look for useful preparation work in your connected sources.</p></div>}
-          {proposals.data?.map((proposal) => <article key={proposal.id} className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]" data-testid={`assistant-proposal-${proposal.id}`}>
-             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[hsl(var(--border))] bg-[hsl(76_35%_92%/.35)] px-5 py-5"><div><p className="font-mono text-[10px] uppercase tracking-[.14em] text-[hsl(var(--primary))]">{proposal.status}</p><h3 className="mt-2 font-serif text-2xl">{proposal.title}</h3><p className="mt-2 max-w-xl text-xs leading-5 text-[hsl(var(--muted-foreground))]">{proposal.summary}</p></div>{proposal.status === 'pending' && <div className="flex gap-2"><button type="button" onClick={() => rejectPlan.mutate({ proposalId: proposal.id })} disabled={approvePlan.isPending || rejectPlan.isPending} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-semibold disabled:opacity-50">Dismiss plan</button><button type="button" onClick={() => approvePlan.mutate({ proposalId: proposal.id })} disabled={approvePlan.isPending || rejectPlan.isPending || proposal.tasks.some((task) => task.status === 'pending' && Boolean(task.proposedCategory))} className="rounded-xl bg-[hsl(var(--primary))] px-3 py-2 text-xs font-semibold text-[hsl(var(--primary-foreground))] disabled:opacity-50">{proposal.tasks.some((task) => task.status === 'pending' && Boolean(task.proposedCategory)) ? 'Resolve categories first' : approvePlan.isPending ? 'Adding…' : 'Approve plan'}</button></div>}</div>
-            <div className="divide-y divide-[hsl(var(--border))]">{proposal.tasks.map((task) => {
-               const source = proposal.sources.find((item) => item.sourceId === task.sourceId && item.sourceType === task.sourceType);
-               return <div key={task.id} className="p-5"><div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h4 className="text-sm font-semibold">{task.title}</h4><span className={`rounded-full px-2 py-0.5 font-mono text-[9px] uppercase ${task.urgency === 'Urgent' || task.urgency === 'High' ? 'bg-[hsl(0_72%_92%)] text-[hsl(0_55%_37%)]' : 'bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]'}`}>{task.urgency}</span><span className="rounded-full bg-[hsl(42_74%_64%/.15)] px-2 py-0.5 font-mono text-[9px] uppercase">{task.confidence}% confidence</span></div><p className="mt-2 text-xs leading-5 text-[hsl(var(--muted-foreground))]">{task.rationale}</p>{task.proposedCategory && <p className="mt-2 rounded-lg bg-[hsl(42_74%_64%/.12)] px-3 py-2 text-[11px] leading-5 text-[hsl(26_55%_31%)]">Claude suggested <strong>{task.proposedCategory}</strong> as a new category. Choose the closest approved category in Edit & approve; repeat approval is unavailable for category changes.</p>}{task.assumptions.length > 0 && <p className="mt-2 rounded-lg bg-[hsl(42_74%_64%/.12)] px-3 py-2 text-[11px] leading-5 text-[hsl(26_55%_31%)]">Assumption: {task.assumptions.join(' · ')}</p>}<div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-[hsl(var(--muted-foreground))]"><span>{task.dueDate ? `Due ${new Date(task.dueDate).toLocaleDateString()}` : 'No inferred due date'}</span><span>{task.groupName}</span>{source && <span className="inline-flex items-center gap-1 rounded-md bg-[hsl(var(--muted)/.6)] px-2 py-1">{task.sourceType === 'gmail' ? <Mail size={12} /> : <CalendarDays size={12} />}{source.originLabel}</span>}{task.sourceLink && <a href={task.sourceLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[hsl(var(--primary))]">{task.sourceType === 'gmail' ? <Mail size={12} /> : <CalendarDays size={12} />}Open source <ExternalLink size={11} /></a>}</div></div>
-                  {task.status === 'pending' ? <div className="flex shrink-0 flex-wrap gap-2"><button type="button" onClick={() => rejectTask.mutate({ proposalId: proposal.id, taskId: task.id })} disabled={approveTask.isPending || rejectTask.isPending} className="rounded-xl border border-[hsl(var(--border))] p-2 text-[hsl(var(--muted-foreground))] disabled:opacity-50" aria-label={`Dismiss ${task.title}`}><X size={15} /></button>{!task.proposedCategory && <button type="button" onClick={() => approveTask.mutate({ proposalId: proposal.id, taskId: task.id })} disabled={approveTask.isPending || rejectTask.isPending} className="rounded-xl border border-[hsl(var(--primary))] px-3 py-2 text-xs font-semibold text-[hsl(var(--primary))] disabled:opacity-50">{approveTask.isPending ? 'Adding…' : 'Approve'}</button>}<button type="button" onClick={() => setEditingTask({ proposalId: proposal.id, task })} disabled={approveTask.isPending} className="rounded-xl border border-[hsl(var(--border))] px-3 py-2 text-xs font-semibold disabled:opacity-50">{task.proposedCategory ? 'Choose category' : 'Edit & approve'}</button>{!task.proposedCategory && (task.sourceType === 'gmail' || (task.sourceType === 'calendar' && proposal.sources.some((source) => source.sourceType === 'calendar' && source.sourceId === task.sourceId && source.recurringId))) && <button type="button" onClick={() => approveFromNowOn(proposal, task)} disabled={approveTask.isPending} className="rounded-xl bg-[hsl(42_74%_64%)] px-3 py-2 text-xs font-semibold text-[hsl(26_55%_20%)] disabled:opacity-50">Approve from now on</button>}</div> : <span className="rounded-full bg-[hsl(76_35%_92%)] px-3 py-1.5 font-mono text-[10px] uppercase text-[hsl(155_28%_29%)]">{task.status.replace('_', ' ')}</span>}</div></div>;
-            })}</div>
-          </article>)}
+          <Link href="/needs-you" data-testid="link-suggestions" className="flex min-h-14 items-center gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-5 text-sm font-semibold hover:bg-[hsl(var(--muted))]">
+            <Bot size={20} aria-hidden="true" className="text-[hsl(var(--primary))]" />{pending ? `${pending} suggestion${pending === 1 ? '' : 's'} to approve in Needs you` : 'No suggestions waiting'}
+          </Link>
         </main>
         <aside className="space-y-6">
           <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5" data-testid="panel-assistant-settings"><div className="flex items-center gap-3"><div className="flex size-10 items-center justify-center rounded-xl bg-[hsl(42_74%_64%/.18)] text-[hsl(26_55%_35%)]"><ShieldCheck size={19} /></div><div><p className="font-mono text-[10px] uppercase tracking-[.14em] text-[hsl(var(--primary))]">Owner controls</p><h2 className="mt-1 font-serif text-2xl">Planning guardrails</h2></div></div>
@@ -192,28 +145,7 @@ export default function AssistantPage() {
           </section>
         </aside>
       </div>
-      {editingTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setEditingTask(null)}>
-          <div className="w-full max-w-md rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-6 shadow-xl" onClick={e => e.stopPropagation()}>
-            <h3 className="font-serif text-2xl text-[hsl(var(--foreground))]">Edit & Approve</h3>
-            {editingTask.task.proposedCategory && <p className="mt-2 text-xs leading-5 text-[hsl(var(--muted-foreground))]">Claude suggested “{editingTask.task.proposedCategory}”. Select the closest approved category below.</p>}
-            <form onSubmit={handleEditAndApproveSubmit} className="mt-5 space-y-4">
-              <label className="block text-xs font-semibold">Title<input name="title" defaultValue={editingTask.task.title} required className="field-input mt-1.5 w-full" /></label>
-              <label className="block text-xs font-semibold">Main category
-                <select name="groupName" defaultValue={currentCategory(editingTask.task.groupName)} required className="field-input mt-1.5 w-full">
-                  {MAIN_CATEGORIES.map((name) => <option key={name} value={name}>{name}</option>)}
-                </select>
-              </label>
-              <label className="block text-xs font-semibold">Due Date (YYYY-MM-DD)<input name="dueDate" defaultValue={editingTask.task.dueDate ? editingTask.task.dueDate.slice(0,10) : ''} className="field-input mt-1.5 w-full" placeholder="e.g. 2024-11-20" /></label>
-              <label className="block text-xs font-semibold">Notes<textarea name="notes" defaultValue={editingTask.task.notes} className="field-input mt-1.5 w-full resize-y" rows={3} /></label>
-              <div className="flex justify-end gap-3 mt-6">
-                <button type="button" onClick={() => setEditingTask(null)} className="rounded-xl px-4 py-2.5 text-xs font-semibold text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]">Cancel</button>
-                <button type="submit" className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-semibold text-[hsl(var(--primary-foreground))]">Approve</button>
-              </div>
-            </form>
-          </div>
-        </div>
-       )}</>}
+      </>}
     </div>
   </PlannerShell>;
 }

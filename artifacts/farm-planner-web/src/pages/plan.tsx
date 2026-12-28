@@ -7,6 +7,7 @@ import { PlanView, peopleFrom, type PlanViewMode } from '@/components/plan/plan-
 import { MoveSheet } from '@/components/plan/move-sheet';
 import { FailedChanges, RefusedMoves } from '@/components/plan/failed-changes';
 import { CrewWeatherForecast } from '@/components/crew-weather-forecast';
+import { PlanTabs } from '@/components/plan/plan-tabs';
 import { PinPanel } from '@/components/plan/pin-panel';
 import { HoursReminder } from '@/components/hours/hours-reminder';
 import { DoingNow } from '@/components/doing-now';
@@ -78,7 +79,7 @@ export default function PlanPage() {
   const sprayProducts = useSpraySetup(isHarnold).data?.products;
   const pins = usePins(Boolean(member)).data ?? [];
   const myPin = member ? pins.find((pin) => pin.memberId === member.clerkId) : undefined;
-  const needsYou = useNeedsYouCount(isHarnold);
+  const needsYou = useNeedsYouCount(member?.isHarnold === true, isHarnold);
   const finish = useFinishJob({ scope: accountScope, online: offline.online, refresh: offline.refresh, today, saveTask: offline.saveTask, myPin, tasks: offline.tasks, isHarnold, workDays: member?.workDays });
   const doingNow = useDoingNow(offline, member, today);
   const toggleStep = (task: FarmTask, stepId: string, done: boolean) => {
@@ -101,6 +102,7 @@ export default function PlanPage() {
     >
       <div className="page-enter mx-auto w-full max-w-[3200px] px-3 py-5 md:px-8 md:py-8">
         <PageHeader eyebrow="Plan" title={isHarnold ? 'Farm plan' : 'My week'} />
+        <PlanTabs isHarnold={member?.isHarnold === true} />
         {member && <HoursReminder me={member} today={today} tasks={tasks} />}
         {member && (
           <div className="mb-3 max-w-md">
@@ -112,7 +114,7 @@ export default function PlanPage() {
           <RetryPendingChangesButton pendingCount={offline.pendingCount} syncing={offline.syncing} onRetry={async () => { await offline.retryPendingChanges(); }} testId="button-retry-pending-plan" />
         </div>
         {isHarnold && needsYou > 0 && (
-          <Link href="/needs-you" data-testid="link-needs-you" className="mb-3 inline-flex min-h-11 items-center rounded-xl bg-[hsl(42_74%_88%)] px-3 text-sm font-semibold">Needs you: {needsYou}</Link>
+          <Link href="/needs-you" data-testid="link-needs-you" className="mb-3 inline-flex lg:hidden min-h-11 items-center rounded-xl bg-[hsl(42_74%_88%)] px-3 text-sm font-semibold">Needs you: {needsYou}</Link>
         )}
         <RefusedMoves moves={offline.refusedMoves ?? []} onDismiss={offline.dismissRefusedMove} />
         <FailedChanges failed={offline.failedMutations ?? []} onDiscard={(id) => void offline.discardMutation(id)} />

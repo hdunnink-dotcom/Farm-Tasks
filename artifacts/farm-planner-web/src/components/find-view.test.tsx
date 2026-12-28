@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { FarmTask, Place } from '@workspace/api-client-react';
 import { FindView } from './find-view';
-import type { FindFilter } from '@/lib/find-jobs';
+import { NOBODY, type FindFilter } from '@/lib/find-jobs';
 
 afterEach(cleanup);
 const job = (id: string, extra: Partial<FarmTask>): FarmTask => ({
@@ -58,4 +58,25 @@ it('shows 50 at first and all on asking', () => {
   expect(hidden()).toBe(10);
   fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
   expect(hidden()).toBe(0);
+});
+
+it('finds the jobs nobody has yet', () => {
+  render(<Screen jobs={[job('fence', { task: 'Fix the fence' }), job('prune', { task: 'Prune the pears', assigneeNames: ['Lou'] }), job('old', { task: 'Old job', done: true })]} />);
+  fireEvent.change(screen.getByLabelText('Person'), { target: { value: NOBODY } });
+  expect(screen.getByTestId('found-fence')).toBeTruthy();
+  expect(screen.queryByTestId('found-prune')).toBeNull();
+  expect(screen.queryByTestId('found-old')).toBeNull();
+  expect(screen.getByTestId('find-summary').textContent).toContain('Nobody yet');
+});
+
+it('shows the list until something is asked, and more filters beside its own', () => {
+  render(<FindView jobs={JOBS} places={PLACES} today="2026-12-24" showHours filter={{ text: '', kind: '', place: '', person: '', from: '', to: '' }} onFilter={() => {}} onOpen={onOpen} onPrint={() => {}}
+    moreFilters={<label>Category<select /></label>} moreFiltersOn={2}><p>The list</p></FindView>);
+  expect(screen.getByText('The list')).toBeTruthy();
+  expect(screen.getByText('Filters (2)').closest('details')?.open).toBe(true);
+  expect(screen.getByLabelText('Category')).toBeTruthy();
+  cleanup();
+  render(<Screen />);
+  fireEvent.click(screen.getByRole('button', { name: 'Orchard sprays' }));
+  expect(screen.queryByText('The list')).toBeNull();
 });

@@ -139,3 +139,14 @@ describe('NeedsYouView', () => {
     expect(screen.getByRole('link', { name: 'Open stock' }).getAttribute('href')).toBe('/stock');
   });
 });
+
+it('shows where a waiting job is and what was written with it', () => {
+  renderView({ moves: [], skipped: [], waiting: [testJob('w2', { task: 'Fix the gate', group: 'Property & Grounds', location: 'North side', notes: 'Hinge is gone', reviewStatus: 'pending', submittedByName: 'Lou' } as never)] });
+  const row = screen.getByTestId('needs-waiting-w2');
+  for (const text of ['From Lou', 'Property & Grounds', 'North side', 'Hinge is gone']) expect(row.textContent).toContain(text);
+});
+
+it('does not say nothing needs you while a suggestion waits', () => {
+  renderView({ moves: [], skipped: [], waiting: [], quiet: true });
+  expect(screen.queryByText('Nothing needs you right now.')).toBeNull();
+});

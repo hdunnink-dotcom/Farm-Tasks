@@ -757,7 +757,7 @@ describe('useOfflineFieldbook', () => {
       weekStart: '2026-09-07',
       view: 'all' as const,
       sort: 'title' as const,
-      locationFilter: 'North field',
+      groupFilter: 'North field',
     };
     const workerPreferences = {
       ...defaultTaskViewPreferences(),

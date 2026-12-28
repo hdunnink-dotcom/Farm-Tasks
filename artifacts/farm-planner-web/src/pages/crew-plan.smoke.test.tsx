@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('wouter', () => ({
+  Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
   useLocation: () => [state.location, state.setLocation],
 }));
 
@@ -305,7 +306,7 @@ describe('authenticated /crew-plan browser smoke path', () => {
     const tomorrowKey = tomorrow.toISOString().slice(0, 10);
 
     expect(window.location.pathname).toBe('/crew-plan');
-    expect(screen.getByRole('heading', { name: '30-Day Board' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '30 days, per person' })).toBeTruthy();
     expect(screen.getByTestId('crew-plan-grid-scroll')).toBeTruthy();
     expect(screen.getByTestId('crew-weather-loading')).toBeTruthy();
 
@@ -469,7 +470,7 @@ describe('authenticated /crew-plan browser smoke path', () => {
       expect(screen.getByTestId('mobile-crew-date-controls')).toBeTruthy();
     } else {
       expect(screen.getByTestId('crew-plan-grid-scroll')).toBeTruthy();
-      expect(screen.getByRole('heading', { name: '30-Day Board' })).toBeTruthy();
+      expect(screen.getByRole('heading', { name: '30 days, per person' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Previous week' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Next week' })).toBeTruthy();
       expect(screen.getByTestId('crew-plan-task-sidebar')).toBeTruthy();
@@ -530,7 +531,7 @@ describe('authenticated /crew-plan browser smoke path', () => {
     expect(within(agenda).queryByText('Jason checks the pump')).toBeNull();
     expect(within(agenda).queryByTestId('mobile-crew-view-team')).toBeNull();
     expect(within(agenda).queryByTestId(`mobile-crew-add-task-${today}`)).toBeNull();
-    expect(screen.queryByRole('heading', { name: '30-Day Board' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '30 days, per person' })).toBeNull();
     expect(screen.getByText('Assignment changes are managed by your farm manager.')).toBeTruthy();
   });
 

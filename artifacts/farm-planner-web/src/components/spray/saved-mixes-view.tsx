@@ -93,7 +93,7 @@ export function SavedMixesView({ mixes, products, rules, onSave, onDelete, onApp
                   ? <button type="button" aria-label={`Yes, delete ${label}`} className={`${button} border-red-400 text-red-700`} onClick={() => void remove(draft)}>Yes, delete</button>
                   : <button type="button" aria-label={`Delete ${label}`} className={button} disabled={Boolean(busy)} onClick={() => setDeleting(draft.id)}>Delete</button>}
                 {!draft.isNew && (
-                  <Link href={`/tasks?${new URLSearchParams({ title: draft.name.trim(), mix: draft.id }).toString()}`} aria-label={`New job from ${label}`} className={button}>New job from this mix</Link>
+                  <Link href={`/jobs?${new URLSearchParams({ title: draft.name.trim(), mix: draft.id }).toString()}`} aria-label={`New job from ${label}`} className={button}>New job from this mix</Link>
                 )}
               </div>
             </li>

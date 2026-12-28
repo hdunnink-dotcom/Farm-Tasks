@@ -5,16 +5,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { approveFarmTask, getSprayRecordPrefill, getSprayWeather, markSkipChecked, markSprayRecordNotApplied, markCrewNoteSeen, markTaskMoveSeen, rejectFarmTask, sendSprayRecord, undoTaskMove, updateFarmTask, type CrewNote, type FarmTask, type SprayBlockInfo, type SprayRecord, type SprayRecordPrefill, type SprayRecordSendInput, type StockFlag, type TaskMove, closeStockFlag, markStockOrdered } from '@workspace/api-client-react';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { noteWhen } from '@/components/crew-notes';
+import { Suggestions } from '@/components/assistant/suggestions';
 import { BiogroCheck } from '@/components/spray/biogro-check';
 import { TaskFormDialog } from '@/components/task-form-dialog';
 import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { SPRAY_SETUP_QUERY_KEY, useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
 import { STOCK_QUERY_KEY, useStock } from '@/hooks/use-stock';
-import { NEW_NOTES_QUERY_KEY, SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, WAITING_RECORDS_QUERY_KEY, useNewCrewNotes, useSkippedJobs, useUnseenMoves, useWaitingJobs, useWaitingSprayRecords } from '@/hooks/use-moves';
+import { NEW_NOTES_QUERY_KEY, SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, WAITING_RECORDS_QUERY_KEY, useNewCrewNotes, useSkippedJobs, useUnseenMoves, useWaitingJobs, useWaitingSprayRecords, useSuggestions } from '@/hooks/use-moves';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
 import { useWorkers } from '@/hooks/use-workers';
+import { trackEvent } from '@/lib/analytics';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { dayLabel } from '@/lib/plan-layout';
 import { sendToDiary } from '@/lib/spray-check';
@@ -43,7 +45,7 @@ function MoveRow({ move, onSeen, onUndo }: { move: TaskMove; onSeen: (move: Task
 }
 
 /** Crew moves to check and crew jobs waiting for Harnold. */
-export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped = [], records = [], blocksInfo = [], toOrder = [], onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied, onLoadPrefill, onLoadWeather }: {
+export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped = [], records = [], blocksInfo = [], toOrder = [], quiet = false, onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied, onLoadPrefill, onLoadWeather }: {
   moves: TaskMove[];
   notes?: CrewNote[];
   onNoteSeen?: (note: CrewNote) => void;
@@ -60,13 +62,15 @@ export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped =
   skipped?: FarmTask[];
   onPutBack?: (task: FarmTask) => void;
   onSkipOk?: (task: FarmTask) => void;
+  /** Something else on the page still needs you, so do not say nothing does. */
+  quiet?: boolean;
   onSeen: (move: TaskMove) => void;
   onUndo: (move: TaskMove) => Promise<unknown>;
   onApprove: (task: FarmTask) => void;
   onChange: (task: FarmTask) => void;
   onReject: (task: FarmTask) => void;
 }) {
-  if (!moves.length && !notes.length && !waiting.length && !skipped.length && !records.length && !toOrder.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
+  if (!moves.length && !notes.length && !waiting.length && !skipped.length && !records.length && !toOrder.length) return quiet ? null : <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
   return (
     <div className="space-y-6">
       {moves.length > 0 && (
@@ -97,7 +101,8 @@ export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped =
             {waiting.map((task) => (
               <li key={task.id} data-testid={`needs-waiting-${task.id}`} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
                 <p className="font-semibold">{task.task}</p>
-                {task.submittedByName && <p className="text-xs text-[hsl(var(--muted-foreground))]">From {task.submittedByName}</p>}
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">{[task.submittedByName && `From ${task.submittedByName}`, task.group, task.location].filter(Boolean).join(' · ')}</p>
+                {task.notes && <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm">{task.notes}</p>}
                 <div className="mt-2 flex gap-2">
                   <button type="button" className={`${buttonClass} bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]`} onClick={() => onApprove(task)}>Approve</button>
                   <button type="button" className={buttonClass} onClick={() => onChange(task)}>Change</button>
@@ -171,6 +176,8 @@ export default function NeedsYouPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const me = useMe(AUTH_DISABLED || Boolean(isLoaded && isSignedIn)).data;
   const isHarnold = Boolean(me?.isHarnold);
+  const isManager = me?.role === 'master';
+  const suggested = Boolean(useSuggestions(isManager).data?.some((proposal) => proposal.tasks.some((task) => task.status === 'pending')));
   const moves = useUnseenMoves(isHarnold);
   const notes = useNewCrewNotes(isHarnold);
   const waiting = useWaitingJobs(isHarnold);
@@ -212,15 +219,17 @@ export default function NeedsYouPage() {
     <PlannerShell>
       <div className="page-enter mx-auto w-full max-w-2xl px-4 py-5 md:px-8 md:py-8">
         <PageHeader eyebrow="Plan" title="Needs you" />
-        {!me ? null : !isHarnold ? <p className="text-sm">Only Harnold sees this page.</p> : (
+        {isManager && <Suggestions enabled />}
+        {!me ? null : !isHarnold ? <p className="text-sm">{isManager ? 'Suggestions from the assistant show here.' : 'Only managers see this page.'}</p> : (
           <NeedsYouView
+            quiet={suggested}
             moves={moves.data?.moves ?? []}
             notes={notes.data?.notes ?? []}
             onNoteSeen={(note) => { markCrewNoteSeen(note.id).then(() => queryClient.invalidateQueries({ queryKey: NEW_NOTES_QUERY_KEY }), failed('Could not mark it seen.')); }}
             waiting={waiting.data?.tasks ?? []}
             onSeen={(move) => { markTaskMoveSeen(move.id).then(refresh, failed('Could not mark it seen.')); }}
             onUndo={async (move) => { await undoTaskMove(move.id); toast({ title: 'Moved back.' }); refresh(); }}
-            onApprove={(task) => { approveFarmTask(task.id).then(() => { toast({ title: 'Approved.' }); refresh(); }, failed('Could not approve that job.')); }}
+            onApprove={(task) => { approveFarmTask(task.id).then(() => { trackEvent('worker_submission_reviewed', { outcome: 'approved' }); toast({ title: 'Approved.' }); refresh(); }, failed('Could not approve that job.')); }}
             skipped={skipped.data?.tasks ?? []}
             records={records.data?.records ?? []}
             toOrder={stock.data?.flags.filter((flag) => flag.status === 'needed') ?? []}
@@ -236,7 +245,7 @@ export default function NeedsYouPage() {
             onChange={setChanging}
             onReject={(task) => {
               const reviewNote = window.prompt('Reason for rejecting this job:')?.trim();
-              if (reviewNote) rejectFarmTask(task.id, { reviewNote }).then(() => { toast({ title: 'Rejected.' }); refresh(); }, failed('Could not reject that job.'));
+              if (reviewNote) rejectFarmTask(task.id, { reviewNote }).then(() => { trackEvent('worker_submission_reviewed', { outcome: 'rejected' }); toast({ title: 'Rejected.' }); refresh(); }, failed('Could not reject that job.'));
             }}
           />
         )}

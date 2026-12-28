@@ -94,7 +94,7 @@ export default function MapPage() {
       </div>
       <TaskDetailsDialog task={open} places={places} noteScope={scope} isHarnold={isManager} onClose={() => setOpenId(null)}
         onMarkers={isManager ? saveMarkers(offline.saveTask) : undefined}
-        onEdit={isManager ? (job) => navigate(`/tasks?edit=${encodeURIComponent(job.id)}`) : undefined} />
+        onEdit={isManager ? (job) => navigate(`/jobs?edit=${encodeURIComponent(job.id)}`) : undefined} />
     </PlannerShell>
   );
 }
