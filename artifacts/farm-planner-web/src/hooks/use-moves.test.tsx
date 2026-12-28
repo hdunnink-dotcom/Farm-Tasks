@@ -8,6 +8,7 @@ vi.mock('@workspace/api-client-react', () => ({
   listPendingFarmTasks: async () => ({ tasks: [], pendingCount: 1 }),
   listSkippedFarmTasks: async () => ({ tasks: [], uncheckedCount: 3 }),
   listSprayRecords: async () => ({ records: [{ id: 'r1' }, { id: 'r2' }] }),
+  listFieldNews: async () => ({ news: [{ id: 'm1' }] }),
   getListAssistantProposalsQueryKey: () => ['/api/assistant/proposals'],
   listAssistantProposals: async () => [{ id: 1, tasks: [{ status: 'pending' }, { status: 'pending' }, { status: 'approved' }] }],
   listStock: async () => ({ items: [], flags: [{ id: 'f1', status: 'needed' }, { id: 'f2', status: 'ordered' }] }),
@@ -23,9 +24,9 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe('useNeedsYouCount', () => {
-  it('adds up moves, waiting jobs, skipped jobs, BioGro records to check, products to order and suggestions', async () => {
+  it('adds up moves, news from the map, waiting jobs, skipped jobs, BioGro records to check, products to order and suggestions', async () => {
     const { result } = renderHook(() => useNeedsYouCount(true), { wrapper });
-    await waitFor(() => expect(result.current).toBe(11));
+    await waitFor(() => expect(result.current).toBe(12));
   });
 
   it('counts only the suggestions for a manager who is not the farm manager', async () => {

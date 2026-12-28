@@ -41,10 +41,10 @@ export const refusedField = (scope: string) => readRefused<FieldEntry>(key(scope
 export const setRefusedField = (scope: string, entry: Queued<FieldEntry>, message?: string) => setRefused<FieldEntry>(key(scope), same, entry, message);
 
 /** What is known, with the ticks this phone still has to send. */
-export function plantingsNow(plantings: Plantings, waiting: Array<Queued<FieldEntry>>, myName: string): Plantings {
+export function plantingsNow(plantings: Plantings, waiting: Array<Queued<FieldEntry>>, me: { id: string; name: string }): Plantings {
   const mine = waiting.flatMap((entry): PlantMark[] => (entry.kind !== 'mark' || plantings.marks.some(({ id }) => id === entry.taskId) ? [] : [{
     id: entry.taskId, placeId: entry.input.placeId, kind: entry.input.kind, day: entry.input.day, note: entry.input.note ?? '', taskId: entry.input.taskId ?? '',
-    byName: myName, fromJob: false, at: new Date(entry.queuedAt).toISOString(),
+    byId: me.id, byName: me.name, fromJob: false, at: new Date(entry.queuedAt).toISOString(),
   }]));
   // Its job may be known as finished already; the tick stands for it.
   const finished = new Set(mine.map(({ taskId }) => taskId).filter(Boolean));
@@ -59,7 +59,7 @@ export function trapsNow(traps: Trap[], waiting: Array<Queued<FieldEntry>>, me: 
     const known = now.find(({ id }) => id === entry.taskId);
     const { setDay, ...changes } = entry.input;
     if (known) Object.assign(known, changes);
-    else now.push({ id: entry.taskId, ...changes, note: changes.note ?? '', setDay, removed: false, checks: [] });
+    else now.push({ id: entry.taskId, ...changes, note: changes.note ?? '', setDay, byId: me.id, byName: me.name, removed: false, checks: [] });
   }
   return now.map((trap) => {
     const mine = waiting.flatMap((entry): TrapCheck[] => (entry.kind !== 'check' || entry.input.trapId !== trap.id || trap.checks.some(({ id }) => id === entry.taskId) ? [] : [{

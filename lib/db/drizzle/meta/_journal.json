@@ -176,6 +176,13 @@
       "when": 1798451391819,
       "tag": "0024_field_log",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798470909562,
+      "tag": "0025_field_news",
+      "breakpoints": true
     }
   ]
 }

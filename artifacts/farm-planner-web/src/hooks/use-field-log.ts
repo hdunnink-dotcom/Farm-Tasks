@@ -115,7 +115,7 @@ export function usePlantings(scope: string, myName: string) {
   const waiting = pendingField(scope);
   const waitingKey = JSON.stringify(waiting);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- waitingKey stands for what waits
-  const plantings = useMemo(() => plantingsNow(query.data ?? NO_PLANTINGS, waiting, myName), [query.data, waitingKey, myName]);
+  const plantings = useMemo(() => plantingsNow(query.data ?? NO_PLANTINGS, waiting, { id: scope, name: myName }), [query.data, waitingKey, scope, myName]);
   return {
     plantings, failed: query.isError && !query.data,
     mark: (input: PlantMarkInput, title: string) => { queueMark(scope, crypto.randomUUID(), input, title); queued(); },

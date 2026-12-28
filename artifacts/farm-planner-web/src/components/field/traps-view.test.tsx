@@ -12,7 +12,7 @@ import { TrapsView } from './traps-view';
 
 const TODAY = '2026-12-29';
 const check = (id: string, day: string, caught = '', count = 0, byId = 'lou') => ({ id, day, caught, count, newBait: false, note: '', byId, byName: byId === 'kit' ? 'Kit' : 'Lou' });
-const trap = (id: string, name: string, extra = {}): Trap => ({ id, name, kind: 'Rat and stoat trap', latitude: -41.2, longitude: 172.9, everyDays: 14, note: '', setDay: '2026-11-01', removed: false, checks: [], ...extra });
+const trap = (id: string, name: string, extra = {}): Trap => ({ id, name, kind: 'Rat and stoat trap', latitude: -41.2, longitude: 172.9, everyDays: 14, note: '', setDay: '2026-11-01', byId: 'lou', byName: 'Lou', removed: false, checks: [], ...extra });
 const TRAPS = [
   trap('t1', '1', { checks: [check('c2', '2026-12-26', 'Stoat', 1), check('c1', '2026-12-12', 'Rat', 2, 'kit')] }),
   trap('t2', '2', { note: 'Behind the log pile' }), trap('t3', '3', { removed: true, checks: [check('c3', '2026-12-01', 'Rat', 1)] }),
@@ -27,7 +27,7 @@ beforeEach(() => {
   // The pretend server remembers what it was sent.
   const traps = TRAPS.map((item) => ({ ...item }));
   api.listTraps.mockImplementation(async () => ({ traps: traps.map((item) => ({ ...item })) }));
-  api.saveTrap.mockImplementation(async (id: string, input: object) => { const known = traps.find((item) => item.id === id); if (known) Object.assign(known, input); else traps.push(trap(id, '', input)); });
+  api.saveTrap.mockImplementation(async (id: string, input: object) => { const known = traps.find((item) => item.id === id); if (known) Object.assign(known, input); else traps.push(trap(id, '', { ...input, byId: 'kit', byName: 'Kit' })); });
   api.addTrapCheck.mockImplementation(async (id: string, { trapId, ...input }: { trapId: string }) => { const known = traps.find((item) => item.id === trapId)!; known.checks = [{ ...check(id, ''), ...input, byId: 'kit' }, ...known.checks]; });
 });
 afterEach(cleanup);
@@ -43,7 +43,6 @@ describe('traps on the map', () => {
     const colors = shown.map.pins.map((pin: { id: string; text: string; color: string }) => [pin.id, pin.text, pin.color]);
     expect(colors.map(([id, text]: string[]) => `${id} ${text}`)).toEqual(['t2 2', 't1 1']);
     expect(colors[0][2]).not.toBe(colors[1][2]);
-    expect(screen.queryByRole('button', { name: 'Add a trap' })).toBeNull();
   });
 
   it('logs nothing caught in one tap', async () => {
@@ -95,6 +94,18 @@ describe('traps on the map', () => {
     fireEvent.click(save);
     await waitFor(() => expect(api.saveTrap).toHaveBeenCalledWith(expect.any(String), { name: '4', kind: 'Wasp bait station', latitude: -41.25, longitude: 172.95, everyDays: 7, note: '', setDay: TODAY }));
     expect(screen.getByText('Trap 4')).toBeTruthy();
+  });
+
+  it('lets the crew add traps, and change or take away only their own', async () => {
+    show(false);
+    fireEvent.click(await screen.findByRole('button', { name: /Trap 2/ }));
+    expect(screen.queryByRole('button', { name: 'Change or move' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a trap' }));
+    act(() => shown.map.onAdd(-41.25, 172.95));
+    fireEvent.click(screen.getByRole('button', { name: 'Save trap' }));
+    await waitFor(() => expect(api.saveTrap).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Change or move' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Take away' })).toBeTruthy();
   });
 
   it('moves, changes and takes away a trap', async () => {

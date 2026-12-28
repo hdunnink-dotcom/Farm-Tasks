@@ -14,6 +14,8 @@ export interface PlantMark {
   /** The Auckland day the work was done. */
   day: string;
   note: string;
+  /** Empty when it comes from a job. */
+  byId: string;
   byName: string;
   /** The hand release job it finished or came from. */
   taskId: string;

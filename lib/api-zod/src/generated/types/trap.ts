@@ -16,6 +16,9 @@ export interface Trap {
   everyDays: number;
   note: string;
   setDay: string;
+  /** Who set it. */
+  byId: string;
+  byName: string;
   removed: boolean;
   /** Newest first. */
   checks: TrapCheck[];

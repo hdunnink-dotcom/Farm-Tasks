@@ -1,5 +1,5 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { db, farmPlantMarks, farmSettings, farmTaskCompletionEvents, farmTasks, farmTrapChecks, farmTraps, farmWorkEntries } from "@workspace/db";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { db, farmFieldNews, farmPlaces, farmPlantMarks, farmSettings, farmTaskCompletionEvents, farmTasks, farmTrapChecks, farmTraps, farmWorkEntries } from "@workspace/db";
 import { aucklandDate, FIRST_ROUND, type PlantMark } from "@workspace/planner-rules";
 
 type By = { id: string; name: string };
@@ -24,7 +24,7 @@ async function marksFromJobs(ticked: Set<string>): Promise<PlantMark[]> {
     const event = job.done ? events.find(({ taskId }) => taskId === job.id) : undefined;
     const at = event?.completedAt ?? job.updatedAt;
     return job.placeIds.map((placeId) => ({
-      id: `job:${job.id}:${placeId}`, placeId, kind: job.done ? "released" : "part", day: worked ?? aucklandDate(at), note: "", byName: event?.completedByName ?? "",
+      id: `job:${job.id}:${placeId}`, placeId, kind: job.done ? "released" : "part", day: worked ?? aucklandDate(at), note: "", byId: "", byName: event?.completedByName ?? "",
       taskId: job.id, fromJob: true, at: at.toISOString(),
     }));
   });
@@ -35,7 +35,7 @@ export async function readPlantings(): Promise<{ releaseFrom: string; marks: Pla
     db.select().from(farmPlantMarks), db.select({ from: farmSettings.releaseFrom }).from(farmSettings).where(eq(farmSettings.id, 1)),
   ]);
   const ticks = rows.map((row): PlantMark => ({
-    id: row.id, placeId: row.placeId, kind: row.kind as PlantMark["kind"], day: row.day, note: row.note, byName: row.byName, taskId: row.taskId, fromJob: false, at: row.createdAt.toISOString(),
+    id: row.id, placeId: row.placeId, kind: row.kind as PlantMark["kind"], day: row.day, note: row.note, byId: row.byId, byName: row.byName, taskId: row.taskId, fromJob: false, at: row.createdAt.toISOString(),
   }));
   const marks = [...ticks, ...await marksFromJobs(new Set(ticks.map(({ taskId }) => taskId).filter(Boolean)))];
   return { releaseFrom: settings?.from ?? FIRST_ROUND, marks: marks.sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id)) };
@@ -44,6 +44,11 @@ export async function readPlantings(): Promise<{ releaseFrom: string; marks: Pla
 /** Sending the same id again changes nothing. */
 export async function addPlantMark(id: string, input: PlantMarkInput, by: By): Promise<void> {
   await db.insert(farmPlantMarks).values({ id, ...input, byId: by.id, byName: by.name }).onConflictDoNothing();
+}
+
+export async function findPlantMark(id: string) {
+  const [mark] = await db.select().from(farmPlantMarks).where(eq(farmPlantMarks.id, id));
+  return mark ?? null;
 }
 
 export async function removePlantMark(id: string): Promise<void> {
@@ -65,10 +70,15 @@ export async function readTraps() {
   }));
 }
 
-/** Sets a trap, or changes it. The day it was set stays. */
-export async function saveTrap(id: string, input: TrapInput): Promise<void> {
+/** Sets a trap, or changes it. The day it was set, and who set it, stay. */
+export async function saveTrap(id: string, input: TrapInput, by: By): Promise<void> {
   const { setDay: _setDay, ...changes } = input;
-  await db.insert(farmTraps).values({ id, ...input }).onConflictDoUpdate({ target: farmTraps.id, set: { ...changes, updatedAt: new Date() } });
+  await db.insert(farmTraps).values({ id, ...input, byId: by.id, byName: by.name }).onConflictDoUpdate({ target: farmTraps.id, set: { ...changes, updatedAt: new Date() } });
+}
+
+export async function findTrap(id: string) {
+  const [trap] = await db.select().from(farmTraps).where(eq(farmTraps.id, id));
+  return trap ?? null;
 }
 
 /** The trap goes off the map; its records stay. */
@@ -91,4 +101,62 @@ export async function findTrapCheck(id: string) {
 
 export async function removeTrapCheck(id: string): Promise<void> {
   await db.delete(farmTrapChecks).where(eq(farmTrapChecks.id, id));
+}
+
+type News = { what: string; name: string; day?: string; note?: string };
+async function findNews(id: string) {
+  const [row] = await db.select().from(farmFieldNews).where(eq(farmFieldNews.id, id));
+  return row ? { what: row.what, unseen: row.seenAt === null } : null;
+}
+async function tell(id: string, news: News, by: By): Promise<void> {
+  const values = { day: "", note: "", ...news, byName: by.name, at: new Date(), seenAt: null };
+  await db.insert(farmFieldNews).values({ id, ...values }).onConflictDoUpdate({ target: farmFieldNews.id, set: values });
+}
+/** Something new that goes again before it was seen is no news at all. */
+async function tellGone(id: string, news: News, by: By): Promise<void> {
+  const known = await findNews(id);
+  if (known?.unseen && known.what !== "changed") await db.delete(farmFieldNews).where(eq(farmFieldNews.id, id));
+  else await tell(id, news, by);
+}
+
+async function tickNews(id: string): Promise<News | null> {
+  const mark = await findPlantMark(id);
+  if (!mark) return null;
+  const [place] = await db.select({ name: farmPlaces.name }).from(farmPlaces).where(eq(farmPlaces.id, mark.placeId));
+  return { what: mark.kind, name: place?.name ?? "", day: mark.day, note: mark.note };
+}
+
+/** Tells Harnold about a tick, once. */
+export async function tellTick(id: string, by: By): Promise<void> {
+  const news = await tickNews(id);
+  if (news && !await findNews(id)) await tell(id, news, by);
+}
+
+/** To run before the tick goes. */
+export async function tellTickGone(id: string, by: By): Promise<void> {
+  const news = await tickNews(id);
+  if (news) await tellGone(id, { ...news, what: "off" }, by);
+}
+
+/** A trap changed before it was seen is still a new trap. */
+export async function tellTrap(id: string, by: By): Promise<void> {
+  const [trap, known] = await Promise.all([findTrap(id), findNews(id)]);
+  if (!trap) return;
+  const isNew = known ? known.what === "set" && known.unseen : trap.byId === by.id;
+  await tell(id, { what: isNew ? "set" : "changed", name: trap.name }, by);
+}
+
+export async function tellTrapGone(id: string, by: By): Promise<void> {
+  const trap = await findTrap(id);
+  if (trap) await tellGone(id, { what: "gone", name: trap.name }, by);
+}
+
+/** What Harnold has not seen yet, oldest first. */
+export async function readFieldNews() {
+  const rows = await db.select().from(farmFieldNews).where(isNull(farmFieldNews.seenAt)).orderBy(farmFieldNews.at);
+  return rows.map(({ seenAt: _seenAt, at, ...news }) => ({ ...news, at: at.toISOString() }));
+}
+
+export async function markFieldNewsSeen(id: string): Promise<void> {
+  await db.update(farmFieldNews).set({ seenAt: new Date() }).where(eq(farmFieldNews.id, id));
 }

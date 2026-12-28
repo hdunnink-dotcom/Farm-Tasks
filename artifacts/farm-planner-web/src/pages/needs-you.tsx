@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { approveFarmTask, getSprayRecordPrefill, getSprayWeather, markSkipChecked, markSprayRecordNotApplied, markCrewNoteSeen, markTaskMoveSeen, rejectFarmTask, sendSprayRecord, undoTaskMove, updateFarmTask, type CrewNote, type FarmTask, type SprayBlockInfo, type SprayRecord, type SprayRecordPrefill, type SprayRecordSendInput, type StockFlag, type TaskMove, closeStockFlag, markStockOrdered } from '@workspace/api-client-react';
+import { approveFarmTask, getSprayRecordPrefill, getSprayWeather, markSkipChecked, markSprayRecordNotApplied, markCrewNoteSeen, markFieldNewsSeen, markTaskMoveSeen, rejectFarmTask, sendSprayRecord, undoTaskMove, updateFarmTask, type CrewNote, type FarmTask, type FieldNews, type SprayBlockInfo, type SprayRecord, type SprayRecordPrefill, type SprayRecordSendInput, type StockFlag, type TaskMove, closeStockFlag, markStockOrdered } from '@workspace/api-client-react';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { noteWhen } from '@/components/crew-notes';
 import { Suggestions } from '@/components/assistant/suggestions';
@@ -12,13 +12,14 @@ import { useMe } from '@/hooks/use-me';
 import { usePlaces } from '@/hooks/use-places';
 import { SPRAY_SETUP_QUERY_KEY, useSavedMixes, useSpraySetup } from '@/hooks/use-spray-setup';
 import { STOCK_QUERY_KEY, useStock } from '@/hooks/use-stock';
-import { NEW_NOTES_QUERY_KEY, SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, WAITING_RECORDS_QUERY_KEY, useNewCrewNotes, useSkippedJobs, useUnseenMoves, useWaitingJobs, useWaitingSprayRecords, useSuggestions } from '@/hooks/use-moves';
+import { FIELD_NEWS_QUERY_KEY, NEW_NOTES_QUERY_KEY, SKIPPED_JOBS_QUERY_KEY, UNSEEN_MOVES_QUERY_KEY, WAITING_JOBS_QUERY_KEY, WAITING_RECORDS_QUERY_KEY, useFieldNews, useNewCrewNotes, useSkippedJobs, useUnseenMoves, useWaitingJobs, useWaitingSprayRecords, useSuggestions } from '@/hooks/use-moves';
 import { serverMessage } from '@/hooks/use-plan-actions';
 import { toast } from '@/hooks/use-toast';
 import { useWorkers } from '@/hooks/use-workers';
 import { trackEvent } from '@/lib/analytics';
 import { AUTH_DISABLED } from '@/lib/auth-config';
 import { dayLabel } from '@/lib/plan-layout';
+import { dayText } from '@/lib/planting-areas';
 import { sendToDiary } from '@/lib/spray-check';
 
 const days = (dates: string[]) => dates.length ? dates.map(dayLabel).join(' and ') : 'no day';
@@ -44,11 +45,24 @@ function MoveRow({ move, onSeen, onUndo }: { move: TaskMove; onSeen: (move: Task
   );
 }
 
+function newsText({ what, name, day, byName }: FieldNews): string {
+  if (what === 'set') return `${byName} put trap ${name} on the map`;
+  if (what === 'changed') return `${byName} changed trap ${name}`;
+  if (what === 'gone') return `${byName} took away trap ${name}`;
+  const area = name || 'an area';
+  if (what === 'off') return `${byName} took a tick off ${area}`;
+  if (what === 'unplanted') return `${byName} says ${area} is not planted yet`;
+  return `${byName} ticked off ${area} as ${{ released: 'released', part: 'partly released', planted: 'planted' }[what]} on ${dayText(day)}`;
+}
+const NEWS_VIEW: Record<FieldNews['what'], string> = { released: 'release', part: 'release', off: 'release', planted: 'planting', unplanted: 'planting', set: 'traps', changed: 'traps', gone: 'traps' };
+
 /** Crew moves to check and crew jobs waiting for Harnold. */
-export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped = [], records = [], blocksInfo = [], toOrder = [], quiet = false, onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied, onLoadPrefill, onLoadWeather }: {
+export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, news = [], onNewsSeen, skipped = [], records = [], blocksInfo = [], toOrder = [], quiet = false, onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied, onLoadPrefill, onLoadWeather }: {
   moves: TaskMove[];
   notes?: CrewNote[];
   onNoteSeen?: (note: CrewNote) => void;
+  news?: FieldNews[];
+  onNewsSeen?: (item: FieldNews) => void;
   records?: SprayRecord[];
   toOrder?: StockFlag[];
   onOrdered?: (flag: StockFlag) => void;
@@ -70,7 +84,7 @@ export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped =
   onChange: (task: FarmTask) => void;
   onReject: (task: FarmTask) => void;
 }) {
-  if (!moves.length && !notes.length && !waiting.length && !skipped.length && !records.length && !toOrder.length) return quiet ? null : <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
+  if (!moves.length && !notes.length && !news.length && !waiting.length && !skipped.length && !records.length && !toOrder.length) return quiet ? null : <p className="text-sm text-[hsl(var(--muted-foreground))]">Nothing needs you right now.</p>;
   return (
     <div className="space-y-6">
       {moves.length > 0 && (
@@ -89,6 +103,23 @@ export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, skipped =
                 <p className="mt-1 whitespace-pre-wrap text-sm">{note.text}</p>
                 <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{note.memberName}, {noteWhen(note.createdAt)}</p>
                 <button type="button" className={`${buttonClass} mt-2`} onClick={() => onNoteSeen?.(note)}>Seen</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {news.length > 0 && (
+        <section>
+          <h2 className="detail-label mb-2">On the map by others</h2>
+          <ul className="space-y-2">
+            {news.map((item) => (
+              <li key={item.id} data-testid={`needs-news-${item.id}`} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
+                <p className="text-sm">{newsText(item)}</p>
+                {item.note && <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{item.note}</p>}
+                <div className="mt-2 flex items-center gap-2">
+                  <button type="button" className={buttonClass} onClick={() => onNewsSeen?.(item)}>Seen</button>
+                  <Link href={`/map?show=${NEWS_VIEW[item.what]}`} className="flex min-h-11 items-center px-2 text-sm font-semibold text-[hsl(var(--primary))] underline-offset-2 hover:underline">See the map</Link>
+                </div>
               </li>
             ))}
           </ul>
@@ -180,6 +211,7 @@ export default function NeedsYouPage() {
   const suggested = Boolean(useSuggestions(isManager).data?.some((proposal) => proposal.tasks.some((task) => task.status === 'pending')));
   const moves = useUnseenMoves(isHarnold);
   const notes = useNewCrewNotes(isHarnold);
+  const news = useFieldNews(isHarnold);
   const waiting = useWaitingJobs(isHarnold);
   const skipped = useSkippedJobs(isHarnold);
   const workers = useWorkers(isHarnold).data ?? [];
@@ -226,6 +258,8 @@ export default function NeedsYouPage() {
             moves={moves.data?.moves ?? []}
             notes={notes.data?.notes ?? []}
             onNoteSeen={(note) => { markCrewNoteSeen(note.id).then(() => queryClient.invalidateQueries({ queryKey: NEW_NOTES_QUERY_KEY }), failed('Could not mark it seen.')); }}
+            news={news.data?.news ?? []}
+            onNewsSeen={(item) => { markFieldNewsSeen(item.id).then(() => queryClient.invalidateQueries({ queryKey: FIELD_NEWS_QUERY_KEY }), failed('Could not mark it seen.')); }}
             waiting={waiting.data?.tasks ?? []}
             onSeen={(move) => { markTaskMoveSeen(move.id).then(refresh, failed('Could not mark it seen.')); }}
             onUndo={async (move) => { await undoTaskMove(move.id); toast({ title: 'Moved back.' }); refresh(); }}

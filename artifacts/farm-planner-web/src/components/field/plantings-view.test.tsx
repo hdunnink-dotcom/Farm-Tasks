@@ -31,7 +31,7 @@ beforeEach(() => {
   // The pretend server remembers what it was sent.
   const marks: object[] = [];
   api.listPlantings.mockImplementation(async () => ({ releaseFrom: '2026-09-01', marks: [...marks] }));
-  api.addPlantMark.mockImplementation(async (id: string, input: object) => { marks.push({ id, ...input, byName: 'Kit', fromJob: false, at: '2026-12-29T00:00:00Z' }); });
+  api.addPlantMark.mockImplementation(async (id: string, input: object) => { marks.push({ id, ...input, byId: 'kit', byName: 'Kit', fromJob: false, at: '2026-12-29T00:00:00Z' }); });
 });
 afterEach(cleanup);
 
@@ -62,8 +62,8 @@ describe('hand release and planting on the map', () => {
 
   it('takes a wrong tick off and opens its job again, but not what a job says', async () => {
     api.listPlantings.mockResolvedValue({ releaseFrom: '2026-09-01', marks: [
-      { id: 'm1', placeId: 'a', kind: 'released', day: '2026-12-20', note: 'Top half thin', byName: 'Lou', taskId: 'j1', fromJob: false, at: '2026-12-20T00:00:00Z' },
-      { id: 'job:j9:a', placeId: 'a', kind: 'released', day: '2026-10-02', note: '', byName: 'Kit', taskId: 'j9', fromJob: true, at: '2026-10-02T00:00:00Z' },
+      { id: 'm1', placeId: 'a', kind: 'released', day: '2026-12-20', note: 'Top half thin', byId: 'lou', byName: 'Lou', taskId: 'j1', fromJob: false, at: '2026-12-20T00:00:00Z' },
+      { id: 'job:j9:a', placeId: 'a', kind: 'released', day: '2026-10-02', note: '', byId: '', byName: 'Kit', taskId: 'j9', fromJob: true, at: '2026-10-02T00:00:00Z' },
     ] });
     const done = { ...job, done: true };
     const props = show({ tasks: [done] });
@@ -76,6 +76,16 @@ describe('hand release and planting on the map', () => {
     expect(props.onSaveTask).toHaveBeenCalledWith(done, { task: 'Release Fern bank', done: false });
   });
 
+  it('lets the crew tick areas off, and take off only their own ticks', async () => {
+    api.listPlantings.mockResolvedValue({ releaseFrom: '2026-09-01', marks: ['kit', 'lou'].map((byId) => ({ id: `m-${byId}`, placeId: 'a', kind: 'part', day: '2026-12-20', note: '', byId, byName: byId, taskId: '', fromJob: false, at: '2026-12-20T00:00:00Z' })) });
+    show({ isManager: false });
+    fireEvent.click(await screen.findByRole('button', { name: /Fern bank/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Take off' }));
+    await waitFor(() => expect(api.removePlantMark).toHaveBeenCalledWith('m-kit'));
+    fireEvent.click(screen.getByRole('button', { name: 'Released' }));
+    await waitFor(() => expect(api.addPlantMark).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ placeId: 'a', kind: 'released' })));
+  });
+
   it('starts a new round, managers only', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
@@ -85,7 +95,6 @@ describe('hand release and planting on the map', () => {
     cleanup();
     show({ isManager: false });
     fireEvent.click(await screen.findByRole('button', { name: /Fern bank/ }));
-    expect(screen.queryByRole('button', { name: 'Released' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
   });
 

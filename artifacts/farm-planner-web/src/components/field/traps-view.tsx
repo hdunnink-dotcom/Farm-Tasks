@@ -95,7 +95,7 @@ function TrapDetails({ trap, today, scope, isManager, isWaiting, onCheck, onUnch
   const checks = all ? trap.checks : trap.checks.slice(0, SHOWN_CHECKS);
   return (
     <>
-      <p className="text-sm">{trap.kind}, every {trap.everyDays} days, set {dayText(trap.setDay)}</p>
+      <p className="text-sm">{trap.kind}, every {trap.everyDays} days, set {dayText(trap.setDay)}{trap.byName && ` by ${trap.byName}`}</p>
       {trap.note && <p className="text-sm">{trap.note}</p>}
       <CheckForm trap={trap} today={today} onCheck={onCheck} />
       <History lines={checks.map((item) => ({
@@ -103,7 +103,7 @@ function TrapDetails({ trap, today, scope, isManager, isWaiting, onCheck, onUnch
         onRemove: isManager || item.byId === scope ? () => onUncheck(item.id) : undefined,
       }))} />
       {trap.checks.length > SHOWN_CHECKS && <button type="button" onClick={() => setAll(!all)} className="min-h-11 text-xs font-semibold underline">{all ? 'Show less' : `Show all ${trap.checks.length} checks`}</button>}
-      {isManager && (
+      {(isManager || trap.byId === scope) && (
         <div className="mt-2 flex flex-wrap gap-2 border-t border-[hsl(var(--border))] pt-3">
           <button type="button" className={button} onClick={onChange}>Change or move</button>
           {!sure && <button type="button" className={button} onClick={() => setSure(true)}>Take away</button>}
@@ -166,10 +166,10 @@ export function TrapsView({ scope, myName, isManager, height, today }: { scope: 
         <p className="font-semibold">{due} of {set.length} {set.length === 1 ? 'trap' : 'traps'} to check</p>
         {caught.length > 0 && <p>Caught in {year}: {caught.map(([name, count]) => `${name} ${count}`).join(', ')}</p>}
         {failed && <p role="status" className="mt-1">Could not load the traps. Try again with signal.</p>}
-        {isManager && !draft && <button type="button" onClick={add} className={`mt-2 ${mainButton}`}>Add a trap</button>}
+        {!draft && <button type="button" onClick={add} className={`mt-2 ${mainButton}`}>Add a trap</button>}
       </div>
       {form}
-      {!set.length && !draft && <p className="text-sm">{isManager ? 'No traps on the map yet. Add the first one.' : 'No traps on the map yet.'}</p>}
+      {!set.length && !draft && <p className="text-sm">No traps on the map yet. Add the first one.</p>}
       <ul className="space-y-1.5">
         {set.map((item) => (
           <FieldRow key={item.trap.id} testId={`trap-${item.trap.id}`} open={item.trap.id === openId && !draft} color={item.due ? DUE : IN_TIME} title={`Trap ${item.trap.name}`} state={stateOf(item)} side={item.trap.kind}

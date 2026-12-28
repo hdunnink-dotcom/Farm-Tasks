@@ -48,6 +48,7 @@ import type {
   FarmSettings,
   FarmSettingsUpdate,
   FarmTask,
+  FieldNewsList,
   GetFarmMonthlySummaryParams,
   GetSprayWeatherParams,
   HealthStatus,
@@ -5822,7 +5823,7 @@ export const getAddPlantMarkUrl = (markId: string,) => {
 }
 
 /**
- * @summary A manager ticks off a planting area. Sending the same id again adds nothing.
+ * @summary Anyone ticks off a planting area. Harnold is told. Sending the same id again adds nothing.
  */
 export const addPlantMark = async (markId: string,
     plantMarkInput: PlantMarkInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
@@ -5872,7 +5873,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AddPlantMarkMutationError = ErrorType<unknown>
 
     /**
- * @summary A manager ticks off a planting area. Sending the same id again adds nothing.
+ * @summary Anyone ticks off a planting area. Harnold is told. Sending the same id again adds nothing.
  */
 export const useAddPlantMark = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPlantMark>>, TError,{markId: string;data: BodyType<PlantMarkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -5894,7 +5895,7 @@ export const getRemovePlantMarkUrl = (markId: string,) => {
 }
 
 /**
- * @summary A manager takes a wrong tick off
+ * @summary Take a wrong tick off. The crew only their own.
  */
 export const removePlantMark = async (markId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
@@ -5943,7 +5944,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemovePlantMarkMutationError = ErrorType<unknown>
 
     /**
- * @summary A manager takes a wrong tick off
+ * @summary Take a wrong tick off. The crew only their own.
  */
 export const useRemovePlantMark = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePlantMark>>, TError,{markId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -6042,7 +6043,7 @@ export const getSaveTrapUrl = (trapId: string,) => {
 }
 
 /**
- * @summary A manager sets a trap on the map, or changes one
+ * @summary Anyone sets a trap on the map, or changes one. The crew only their own. Harnold is told.
  */
 export const saveTrap = async (trapId: string,
     trapInput: TrapInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
@@ -6092,7 +6093,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SaveTrapMutationError = ErrorType<unknown>
 
     /**
- * @summary A manager sets a trap on the map, or changes one
+ * @summary Anyone sets a trap on the map, or changes one. The crew only their own. Harnold is told.
  */
 export const useSaveTrap = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveTrap>>, TError,{trapId: string;data: BodyType<TrapInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -6114,7 +6115,7 @@ export const getRemoveTrapUrl = (trapId: string,) => {
 }
 
 /**
- * @summary A manager takes a trap away. Its records stay.
+ * @summary Take a trap away. The crew only their own. Its records stay.
  */
 export const removeTrap = async (trapId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
@@ -6163,7 +6164,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemoveTrapMutationError = ErrorType<unknown>
 
     /**
- * @summary A manager takes a trap away. Its records stay.
+ * @summary Take a trap away. The crew only their own. Its records stay.
  */
 export const useRemoveTrap = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeTrap>>, TError,{trapId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -6174,6 +6175,154 @@ export const useRemoveTrap = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRemoveTrapMutationOptions(options));
+    }
+
+export const getListFieldNewsUrl = () => {
+
+
+
+
+  return `/api/field-news`
+}
+
+/**
+ * @summary Ticks and traps from others that Harnold has not seen yet
+ */
+export const listFieldNews = async ( options?: Parameters<typeof customFetch>[1]): Promise<FieldNewsList> => {
+
+  return customFetch<FieldNewsList>(getListFieldNewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFieldNewsQueryKey = () => {
+    return [
+    `/api/field-news`
+    ] as const;
+    }
+
+
+export const getListFieldNewsQueryOptions = <TData = Awaited<ReturnType<typeof listFieldNews>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFieldNews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFieldNewsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFieldNews>>> = ({ signal }) => listFieldNews({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFieldNews>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListFieldNewsQueryResult = NonNullable<Awaited<ReturnType<typeof listFieldNews>>>
+export type ListFieldNewsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Ticks and traps from others that Harnold has not seen yet
+ */
+
+export function useListFieldNews<TData = Awaited<ReturnType<typeof listFieldNews>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFieldNews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListFieldNewsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMarkFieldNewsSeenUrl = (newsId: string,) => {
+
+
+
+
+  return `/api/field-news/${newsId}/seen`
+}
+
+/**
+ * @summary Harnold has seen it
+ */
+export const markFieldNewsSeen = async (newsId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getMarkFieldNewsSeenUrl(newsId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkFieldNewsSeenMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markFieldNewsSeen>>, TError,{newsId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markFieldNewsSeen>>, TError,{newsId: string}, TContext> => {
+
+const mutationKey = ['markFieldNewsSeen'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markFieldNewsSeen>>, {newsId: string}> = (props) => {
+          const {newsId} = props ?? {};
+
+          return  markFieldNewsSeen(newsId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkFieldNewsSeenMutationResult = NonNullable<Awaited<ReturnType<typeof markFieldNewsSeen>>>
+
+    export type MarkFieldNewsSeenMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Harnold has seen it
+ */
+export const useMarkFieldNewsSeen = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markFieldNewsSeen>>, TError,{newsId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markFieldNewsSeen>>,
+        TError,
+        {newsId: string},
+        TContext
+      > => {
+      return useMutation(getMarkFieldNewsSeenMutationOptions(options));
     }
 
 export const getAddTrapCheckUrl = (checkId: string,) => {

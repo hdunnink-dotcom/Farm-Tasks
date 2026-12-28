@@ -6,9 +6,10 @@ const state = vi.hoisted(() => ({
   store: {
     readPlantings: vi.fn(), addPlantMark: vi.fn(), removePlantMark: vi.fn(), setReleaseFrom: vi.fn(),
     readTraps: vi.fn(), saveTrap: vi.fn(), removeTrap: vi.fn(), addTrapCheck: vi.fn(), findTrapCheck: vi.fn(), removeTrapCheck: vi.fn(),
+    findPlantMark: vi.fn(), findTrap: vi.fn(), tellTick: vi.fn(), tellTickGone: vi.fn(), tellTrap: vi.fn(), tellTrapGone: vi.fn(), readFieldNews: vi.fn(), markFieldNewsSeen: vi.fn(),
   },
 }));
-vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role === "master" }));
+vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role === "master", isHarnold: (member: { clerkId: string }) => member.clerkId === "harnold" }));
 vi.mock("../lib/field-log-store", () => state.store);
 
 import router from "./field-log";
@@ -29,6 +30,7 @@ async function request(method: string, path: string, body?: unknown) {
 
 const KIT = { clerkId: "kit", displayName: "Kit", role: "worker" };
 const HARNOLD = { clerkId: "harnold", displayName: "Harnold", role: "master" };
+const LOU = { clerkId: "lou", displayName: "Lou", role: "master" };
 const tick = { placeId: "a", kind: "released", day: "2026-12-20" };
 const trap = { name: "1", kind: "Rat and stoat trap", latitude: -41.2, longitude: 172.9, everyDays: 14, setDay: "2026-12-01" };
 const check = { trapId: "t1", day: "2026-12-20", caught: "Rat", count: 2 };
@@ -41,21 +43,52 @@ beforeEach(() => {
   state.store.readTraps.mockResolvedValue([]);
   state.store.addTrapCheck.mockResolvedValue(true);
   state.store.findTrapCheck.mockResolvedValue({ id: "c1", byId: "kit" });
+  state.store.findPlantMark.mockResolvedValue({ id: "m1", byId: "kit" });
+  state.store.findTrap.mockResolvedValue(null);
 });
 
 describe("planting ticks", () => {
-  it("lets everyone look, and only managers tick, take off and start a round", async () => {
+  it("lets everyone look and tick, take off only their own ticks, and only managers start a round", async () => {
     state.requireMember.mockResolvedValue(KIT);
     expect(await request("GET", "/plantings")).toEqual({ status: 200, body: { releaseFrom: "2026-09-01", marks: [] } });
-    expect((await request("PUT", "/plantings/marks/m1", tick)).status).toBe(403);
-    expect((await request("DELETE", "/plantings/marks/m1")).status).toBe(403);
-    expect((await request("PUT", "/plantings/round", { from: "2026-12-01" })).status).toBe(403);
-    state.requireMember.mockResolvedValue(HARNOLD);
     expect((await request("PUT", "/plantings/marks/m1", tick)).status).toBe(204);
-    expect(state.store.addPlantMark).toHaveBeenCalledWith("m1", { placeId: "a", kind: "released", day: "2026-12-20", note: "", taskId: "" }, { id: "harnold", name: "Harnold" });
+    expect(state.store.addPlantMark).toHaveBeenCalledWith("m1", { placeId: "a", kind: "released", day: "2026-12-20", note: "", taskId: "" }, { id: "kit", name: "Kit" });
     expect((await request("DELETE", "/plantings/marks/m1")).status).toBe(204);
+    state.store.findPlantMark.mockResolvedValue({ id: "m2", byId: "lou" });
+    expect((await request("DELETE", "/plantings/marks/m2")).status).toBe(403);
+    expect((await request("PUT", "/plantings/round", { from: "2026-12-01" })).status).toBe(403);
+    state.requireMember.mockResolvedValue(LOU);
+    expect((await request("DELETE", "/plantings/marks/m1")).status).toBe(204);
+    state.store.findPlantMark.mockResolvedValue(null);
+    expect((await request("DELETE", "/plantings/marks/gone")).status).toBe(204);
+    expect(state.store.removePlantMark).toHaveBeenCalledTimes(2);
     expect((await request("PUT", "/plantings/round", { from: "2026-12-01" })).status).toBe(204);
     expect(state.store.setReleaseFrom).toHaveBeenCalledWith("2026-12-01");
+  });
+
+  it("tells Harnold what others tick and take off, not what he does himself", async () => {
+    state.requireMember.mockResolvedValue(KIT);
+    await request("PUT", "/plantings/marks/m1", tick); await request("DELETE", "/plantings/marks/m1");
+    expect(state.store.tellTick).toHaveBeenCalledWith("m1", { id: "kit", name: "Kit" });
+    expect(state.store.tellTickGone).toHaveBeenCalledWith("m1", { id: "kit", name: "Kit" });
+    // Read before the tick itself goes.
+    expect(state.store.tellTickGone.mock.invocationCallOrder[0]).toBeLessThan(state.store.removePlantMark.mock.invocationCallOrder[0]!);
+    state.requireMember.mockResolvedValue(HARNOLD);
+    await request("PUT", "/plantings/marks/m1", tick); await request("DELETE", "/plantings/marks/m1"); await request("PUT", "/traps/t1", trap); await request("DELETE", "/traps/t1");
+    expect(state.store.tellTick).toHaveBeenCalledTimes(1);
+    expect(state.store.tellTickGone).toHaveBeenCalledTimes(1);
+    expect(state.store.tellTrap).not.toHaveBeenCalled();
+    expect(state.store.markFieldNewsSeen).toHaveBeenCalledWith("m1");
+  });
+
+  it("shows the news to Harnold only", async () => {
+    state.store.readFieldNews.mockResolvedValue([{ id: "m1", what: "released", name: "Fern bank", day: "2026-12-20", note: "", byName: "Kit", at: "2026-12-20T00:00:00.000Z" }]);
+    expect((await request("GET", "/field-news")).body.news).toMatchObject([{ id: "m1", what: "released", name: "Fern bank" }]);
+    expect((await request("POST", "/field-news/m1/seen")).status).toBe(204);
+    expect(state.store.markFieldNewsSeen).toHaveBeenCalledWith("m1");
+    state.requireMember.mockResolvedValue(LOU);
+    expect((await request("GET", "/field-news")).status).toBe(403);
+    expect((await request("POST", "/field-news/m1/seen")).status).toBe(403);
   });
 
   it("takes no day that is still to come, by the farm's clock", async () => {
@@ -67,16 +100,26 @@ describe("planting ticks", () => {
 });
 
 describe("traps", () => {
-  it("lets managers set, change and take away traps", async () => {
-    expect((await request("PUT", "/traps/t1", trap)).status).toBe(204);
-    expect(state.store.saveTrap).toHaveBeenCalledWith("t1", { ...trap, note: "" });
+  it("lets everyone set traps, and the crew change and take away only their own", async () => {
     expect((await request("PUT", "/traps/t1", { ...trap, name: " " })).status).toBe(400);
     expect((await request("PUT", "/traps/t1", { ...trap, everyDays: 0 })).status).toBe(400);
-    expect((await request("DELETE", "/traps/t1")).status).toBe(204);
     state.requireMember.mockResolvedValue(KIT);
+    expect((await request("GET", "/traps")).body).toEqual({ traps: [] });
+    expect((await request("PUT", "/traps/t1", trap)).status).toBe(204);
+    expect(state.store.saveTrap).toHaveBeenCalledWith("t1", { ...trap, note: "" }, { id: "kit", name: "Kit" });
+    expect(state.store.tellTrap).toHaveBeenCalledWith("t1", { id: "kit", name: "Kit" });
+    state.store.findTrap.mockResolvedValue({ id: "t1", byId: "kit" });
+    expect((await request("PUT", "/traps/t1", trap)).status).toBe(204);
+    expect((await request("DELETE", "/traps/t1")).status).toBe(204);
+    expect(state.store.tellTrapGone).toHaveBeenCalledWith("t1", { id: "kit", name: "Kit" });
+    state.store.findTrap.mockResolvedValue({ id: "t1", byId: "lou" });
     expect((await request("PUT", "/traps/t1", trap)).status).toBe(403);
     expect((await request("DELETE", "/traps/t1")).status).toBe(403);
-    expect((await request("GET", "/traps")).body).toEqual({ traps: [] });
+    state.requireMember.mockResolvedValue(LOU);
+    state.store.findTrap.mockResolvedValue({ id: "t1", byId: "kit" });
+    expect((await request("PUT", "/traps/t1", trap)).status).toBe(204);
+    expect((await request("DELETE", "/traps/t1")).status).toBe(204);
+    expect(state.store.removeTrap).toHaveBeenCalledTimes(2);
   });
 
   it("lets everyone log a check, and says when the trap is not here yet", async () => {

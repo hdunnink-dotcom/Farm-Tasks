@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { AddPlantMarkBody, AddTrapCheckBody, ListPlantingsResponse, ListTrapsResponse, SaveTrapBody, SetReleaseRoundBody } from "@workspace/api-zod";
+import { AddPlantMarkBody, AddTrapCheckBody, ListFieldNewsResponse, ListPlantingsResponse, ListTrapsResponse, SaveTrapBody, SetReleaseRoundBody } from "@workspace/api-zod";
 import { aucklandDate } from "@workspace/planner-rules";
-import { isMaster, requireMember } from "../lib/farm-access";
+import { isHarnold, isMaster, requireMember } from "../lib/farm-access";
 import * as store from "../lib/field-log-store";
 
 const router: IRouter = Router();
@@ -12,12 +12,16 @@ const by = (member: Member) => ({ id: member.clerkId, name: member.displayName }
 const isPast = (day: string) => !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().startsWith(day) && day <= aucklandDate(new Date());
 const bad = (res: Response, error: string) => { res.status(400).json({ error }); };
 
-/** Runs a route for a member, or only for managers, and says plainly when it went wrong. */
-function forMember(work: (req: Request<Record<string, string>>, res: Response, member: Member) => Promise<unknown>, failed: string, managersOnly = false) {
+/** The crew may change only what they put on the map themselves. */
+const mayChange = (member: Member, item: { byId: string }) => isMaster(member) || item.byId === member.clerkId;
+const refuse = (res: Response, error: string) => { res.status(403).json({ error }); };
+
+/** Runs a route for a member, or only for some, and says plainly when it went wrong. */
+function forMember(work: (req: Request<Record<string, string>>, res: Response, member: Member) => Promise<unknown>, failed: string, only: (member: Member) => boolean = () => true) {
   return async (req: Request<Record<string, string>>, res: Response): Promise<void> => {
     const member = await requireMember(req, res);
     if (!member) return;
-    if (managersOnly && !isMaster(member)) { res.status(403).json({ error: "Only a manager can do this." }); return; }
+    if (!only(member)) return refuse(res, "Only a manager can do this.");
     try {
       res.set("Cache-Control", "no-store");
       await work(req, res, member);
@@ -35,28 +39,47 @@ router.put("/plantings/round", forMember(async (req, res) => {
   const body = SetReleaseRoundBody.safeParse(req.body);
   if (!body.success || !isPast(body.data.from)) return bad(res, "Pick a day up to today.");
   await store.setReleaseFrom(body.data.from);
-}, "Could not save the round.", true));
+}, "Could not save the round.", isMaster));
 
 router.put("/plantings/marks/:markId", forMember(async (req, res, member) => {
   const body = AddPlantMarkBody.safeParse(req.body);
   if (!body.success || !isPast(body.data.day)) return bad(res, "Pick a day up to today.");
   const { placeId, kind, day, note = "", taskId = "" } = body.data;
   await store.addPlantMark(req.params.markId!, { placeId, kind, day, note: note.trim(), taskId }, by(member));
-}, "Could not save the planting area.", true));
+  if (!isHarnold(member)) await store.tellTick(req.params.markId!, by(member));
+}, "Could not save the planting area."));
 
-router.delete("/plantings/marks/:markId", forMember(async (req) => { await store.removePlantMark(req.params.markId!); }, "Could not take that off.", true));
+router.delete("/plantings/marks/:markId", forMember(async (req, res, member) => {
+  const id = req.params.markId!;
+  const mark = await store.findPlantMark(id);
+  if (!mark) return;
+  if (!mayChange(member, mark)) return refuse(res, "You can only take off your own ticks.");
+  await (isHarnold(member) ? store.markFieldNewsSeen(id) : store.tellTickGone(id, by(member)));
+  await store.removePlantMark(id);
+}, "Could not take that off."));
 
 router.get("/traps", forMember(async (_req, res) => { res.json(ListTrapsResponse.parse({ traps: await store.readTraps() })); }, "Could not load the traps."));
 
-router.put("/traps/:trapId", forMember(async (req, res) => {
+router.put("/traps/:trapId", forMember(async (req, res, member) => {
   const body = SaveTrapBody.safeParse(req.body);
   const name = body.success ? body.data.name.trim() : "";
   if (!body.success || !name || !isPast(body.data.setDay)) return bad(res, "Give the trap a name or number, and how often to check it in whole days.");
   const { kind, latitude, longitude, everyDays, note = "", setDay } = body.data;
-  await store.saveTrap(req.params.trapId!, { name, kind: kind.trim(), latitude, longitude, everyDays, note: note.trim(), setDay });
-}, "Could not save the trap.", true));
+  const id = req.params.trapId!;
+  const known = await store.findTrap(id);
+  if (known && !mayChange(member, known)) return refuse(res, "You can only change traps you set yourself.");
+  await store.saveTrap(id, { name, kind: kind.trim(), latitude, longitude, everyDays, note: note.trim(), setDay }, by(member));
+  if (!isHarnold(member)) await store.tellTrap(id, by(member));
+}, "Could not save the trap."));
 
-router.delete("/traps/:trapId", forMember(async (req) => { await store.removeTrap(req.params.trapId!); }, "Could not take the trap away.", true));
+router.delete("/traps/:trapId", forMember(async (req, res, member) => {
+  const id = req.params.trapId!;
+  const trap = await store.findTrap(id);
+  if (!trap) return;
+  if (!mayChange(member, trap)) return refuse(res, "You can only take away traps you set yourself.");
+  await (isHarnold(member) ? store.markFieldNewsSeen(id) : store.tellTrapGone(id, by(member)));
+  await store.removeTrap(id);
+}, "Could not take the trap away."));
 
 router.put("/trap-checks/:checkId", forMember(async (req, res, member) => {
   const body = AddTrapCheckBody.safeParse(req.body);
@@ -70,8 +93,12 @@ router.put("/trap-checks/:checkId", forMember(async (req, res, member) => {
 router.delete("/trap-checks/:checkId", forMember(async (req, res, member) => {
   const check = await store.findTrapCheck(req.params.checkId!);
   if (!check) return;
-  if (!isMaster(member) && check.byId !== member.clerkId) { res.status(403).json({ error: "You can only take off your own checks." }); return; }
+  if (!mayChange(member, check)) return refuse(res, "You can only take off your own checks.");
   await store.removeTrapCheck(req.params.checkId!);
 }, "Could not take the check off."));
+
+router.get("/field-news", forMember(async (_req, res) => { res.json(ListFieldNewsResponse.parse({ news: await store.readFieldNews() })); }, "Could not load the news from the map.", isHarnold));
+
+router.post("/field-news/:newsId/seen", forMember(async (req) => { await store.markFieldNewsSeen(req.params.newsId!); }, "Could not mark it seen.", isHarnold));
 
 export default router;

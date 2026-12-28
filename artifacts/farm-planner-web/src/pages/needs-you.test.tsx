@@ -30,6 +30,26 @@ describe('NeedsYouView', () => {
 
   afterEach(cleanup);
 
+  it('shows what others ticked and set on the map, until it is seen', () => {
+    const onNewsSeen = vi.fn();
+    const base = { day: '', note: '', byName: 'Kit', at: '2026-12-28T01:00:00Z' };
+    const news = [
+      { ...base, id: 'm1', what: 'released' as const, name: 'Fern bank', day: '2026-12-20', note: 'Top half thin' },
+      { ...base, id: 'm2', what: 'planted' as const, name: 'Hill top', day: '2026-12-21' },
+      { ...base, id: 't1', what: 'set' as const, name: '4' }, { ...base, id: 't2', what: 'gone' as const, name: '5' },
+    ];
+    renderView({ moves: [], waiting: [], skipped: [], news, onNewsSeen });
+    expect(screen.getByTestId('needs-news-m1').textContent).toContain('Kit ticked off Fern bank as released on 20 Dec 2026');
+    expect(screen.getByTestId('needs-news-m1').textContent).toContain('Top half thin');
+    expect(screen.getByTestId('needs-news-m2').textContent).toContain('Kit ticked off Hill top as planted on 21 Dec 2026');
+    expect(screen.getByTestId('needs-news-t1').textContent).toContain('Kit put trap 4 on the map');
+    expect(screen.getByTestId('needs-news-t2').textContent).toContain('Kit took away trap 5');
+    const links = screen.getAllByRole('link', { name: 'See the map' }).map((link) => link.getAttribute('href'));
+    expect(links).toEqual(['/map?show=release', '/map?show=planting', '/map?show=traps', '/map?show=traps']);
+    fireEvent.click(within(screen.getByTestId('needs-news-t1')).getByRole('button', { name: 'Seen' }));
+    expect(onNewsSeen).toHaveBeenCalledWith(news[2]);
+  });
+
   it('lists unseen moves with Seen and Undo', () => {
     const props = renderView();
     const row = screen.getByTestId('needs-move-m1');

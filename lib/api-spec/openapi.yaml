@@ -1163,7 +1163,7 @@ paths:
     put:
       operationId: addPlantMark
       tags: [places]
-      summary: A manager ticks off a planting area. Sending the same id again adds nothing.
+      summary: Anyone ticks off a planting area. Harnold is told. Sending the same id again adds nothing.
       parameters:
         - { in: path, name: markId, required: true, schema: { type: string } }
       requestBody:
@@ -1177,7 +1177,7 @@ paths:
     delete:
       operationId: removePlantMark
       tags: [places]
-      summary: A manager takes a wrong tick off
+      summary: Take a wrong tick off. The crew only their own.
       parameters:
         - { in: path, name: markId, required: true, schema: { type: string } }
       responses:
@@ -1198,7 +1198,7 @@ paths:
     put:
       operationId: saveTrap
       tags: [places]
-      summary: A manager sets a trap on the map, or changes one
+      summary: Anyone sets a trap on the map, or changes one. The crew only their own. Harnold is told.
       parameters:
         - { in: path, name: trapId, required: true, schema: { type: string } }
       requestBody:
@@ -1212,9 +1212,30 @@ paths:
     delete:
       operationId: removeTrap
       tags: [places]
-      summary: A manager takes a trap away. Its records stay.
+      summary: Take a trap away. The crew only their own. Its records stay.
       parameters:
         - { in: path, name: trapId, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Saved
+  /field-news:
+    get:
+      operationId: listFieldNews
+      tags: [places]
+      summary: Ticks and traps from others that Harnold has not seen yet
+      responses:
+        "200":
+          description: Oldest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FieldNewsList" }
+  /field-news/{newsId}/seen:
+    post:
+      operationId: markFieldNewsSeen
+      tags: [places]
+      summary: Harnold has seen it
+      parameters:
+        - { in: path, name: newsId, required: true, schema: { type: string } }
       responses:
         "204":
           description: Saved
@@ -2862,11 +2883,12 @@ components:
         kind: { $ref: "#/components/schemas/PlantMarkKind" }
         day: { type: string, description: The Auckland day the work was done. }
         note: { type: string }
+        byId: { type: string, description: Empty when it comes from a job. }
         byName: { type: string }
         taskId: { type: string, description: The hand release job it finished or came from. }
         fromJob: { type: boolean, description: Worked out from a job, so there is no tick to take off. }
         at: { type: string }
-      required: [id, placeId, kind, day, note, byName, taskId, fromJob, at]
+      required: [id, placeId, kind, day, note, byId, byName, taskId, fromJob, at]
     Plantings:
       type: object
       properties:
@@ -2910,9 +2932,27 @@ components:
         everyDays: { type: number }
         note: { type: string }
         setDay: { type: string }
+        byId: { type: string, description: Who set it. }
+        byName: { type: string }
         removed: { type: boolean }
         checks: { type: array, items: { $ref: "#/components/schemas/TrapCheck" }, description: Newest first. }
-      required: [id, name, kind, latitude, longitude, everyDays, note, setDay, removed, checks]
+      required: [id, name, kind, latitude, longitude, everyDays, note, setDay, byId, byName, removed, checks]
+    FieldNews:
+      type: object
+      properties:
+        id: { type: string }
+        what: { type: string, enum: [released, part, planted, unplanted, "off", set, changed, gone] }
+        name: { type: string, description: The area or the trap. }
+        day: { type: string, description: The day of the work. Empty for a trap. }
+        note: { type: string }
+        byName: { type: string }
+        at: { type: string }
+      required: [id, what, name, day, note, byName, at]
+    FieldNewsList:
+      type: object
+      properties:
+        news: { type: array, items: { $ref: "#/components/schemas/FieldNews" } }
+      required: [news]
     TrapList:
       type: object
       properties:

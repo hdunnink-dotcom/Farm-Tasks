@@ -10,7 +10,8 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("field log in the database", () => {
   let store: typeof import("./field-log-store");
   const clear = async () => {
     const { inArray } = await import("drizzle-orm");
-    await tables.db.delete(tables.farmPlantMarks); await tables.db.delete(tables.farmTrapChecks); await tables.db.delete(tables.farmTraps);
+    await tables.db.delete(tables.farmPlantMarks); await tables.db.delete(tables.farmTrapChecks); await tables.db.delete(tables.farmTraps); await tables.db.delete(tables.farmFieldNews);
+    await tables.db.delete(tables.farmPlaces).where(inArray(tables.farmPlaces.id, ["a"]));
     await tables.db.delete(tables.farmTasks).where(inArray(tables.farmTasks.id, IDS));
     await tables.db.delete(tables.farmTaskCompletionEvents).where(inArray(tables.farmTaskCompletionEvents.taskId, IDS));
     await tables.db.delete(tables.farmWorkEntries).where(inArray(tables.farmWorkEntries.taskId, IDS));
@@ -33,7 +34,7 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("field log in the database", () => {
     const tick = { placeId: "a", kind: "part" as const, day: "2026-12-20", note: "Top half", taskId: "" };
     await store.addPlantMark("m1", tick, KIT);
     await store.addPlantMark("m1", { ...tick, note: "Other" }, KIT);
-    expect((await store.readPlantings()).marks).toMatchObject([{ id: "m1", placeId: "a", kind: "part", day: "2026-12-20", note: "Top half", byName: "Kit", fromJob: false }]);
+    expect((await store.readPlantings()).marks).toMatchObject([{ id: "m1", placeId: "a", kind: "part", day: "2026-12-20", note: "Top half", byId: "kit", byName: "Kit", fromJob: false }]);
     await store.removePlantMark("m1");
     expect((await store.readPlantings()).marks).toEqual([]);
   });
@@ -56,6 +57,33 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("field log in the database", () => {
     expect((await store.readPlantings()).marks.map(({ taskId, kind, day }) => [taskId, kind, day])).toEqual([["t-open", "part", "2026-12-15"], ["t-ticked", "released", "2026-12-01"]]);
   });
 
+  it("keeps news of ticks and traps until it is seen", async () => {
+    const news = async () => (await store.readFieldNews()).map(({ id, what, name, day, note, byName }) => [id, what, name, day, note, byName]);
+    await tables.db.insert(tables.farmPlaces).values({ id: "a", name: "Fern bank" });
+    await store.addPlantMark("m1", { placeId: "a", kind: "released", day: "2026-12-20", note: "Top half", taskId: "" }, KIT);
+    await store.tellTick("m1", KIT); await store.tellTick("m1", KIT);
+    await store.saveTrap("t1", trap, LOU);
+    await store.tellTrap("t1", LOU);
+    // Changed before it was seen: still a new trap, under its last name.
+    await store.saveTrap("t1", { ...trap, name: "1a" }, LOU); await store.tellTrap("t1", LOU);
+    expect(await news()).toEqual([["m1", "released", "Fern bank", "2026-12-20", "Top half", "Kit"], ["t1", "set", "1a", "", "", "Lou"]]);
+    await store.markFieldNewsSeen("m1"); await store.markFieldNewsSeen("t1");
+    // A second send of the same tick is not news again.
+    await store.tellTick("m1", KIT);
+    expect(await news()).toEqual([]);
+    await store.tellTrap("t1", LOU);
+    expect(await news()).toEqual([["t1", "changed", "1a", "", "", "Lou"]]);
+    await store.tellTickGone("m1", KIT); await store.tellTrapGone("t1", LOU);
+    expect((await news()).map(([id, what]) => [id, what])).toEqual([["m1", "off"], ["t1", "gone"]]);
+  });
+
+  it("drops the news of something taken off before it was seen", async () => {
+    await store.addPlantMark("m1", { placeId: "a", kind: "released", day: "2026-12-20", note: "", taskId: "" }, KIT); await store.tellTick("m1", KIT);
+    await store.saveTrap("t1", trap, LOU); await store.tellTrap("t1", LOU);
+    await store.tellTickGone("m1", KIT); await store.tellTrapGone("t1", LOU);
+    expect(await store.readFieldNews()).toEqual([]);
+  });
+
   it("remembers when the round started", async () => {
     expect((await store.readPlantings()).releaseFrom).toBe("2026-09-01");
     await store.setReleaseFrom("2027-02-01");
@@ -63,14 +91,14 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("field log in the database", () => {
   });
 
   it("keeps traps with their checks, newest first, also after a trap is taken away", async () => {
-    await store.saveTrap("t1", trap);
-    await store.saveTrap("t1", { ...trap, name: "1a", latitude: -41.3, setDay: "2026-12-05" });
+    await store.saveTrap("t1", trap, KIT);
+    await store.saveTrap("t1", { ...trap, name: "1a", latitude: -41.3, setDay: "2026-12-05" }, LOU);
     expect(await store.addTrapCheck("c1", "t1", { day: "2026-12-10", caught: "Rat", count: 2, newBait: true, note: "" }, LOU)).toBe(true);
     expect(await store.addTrapCheck("c1", "t1", { day: "2026-12-10", caught: "Rat", count: 5, newBait: true, note: "" }, LOU)).toBe(true);
     await store.addTrapCheck("c2", "t1", { day: "2026-12-20", caught: "", count: 0, newBait: false, note: "" }, KIT);
     expect(await store.addTrapCheck("c3", "gone", { day: "2026-12-20", caught: "", count: 0, newBait: false, note: "" }, KIT)).toBe(false);
     await store.removeTrap("t1");
-    expect(await store.readTraps()).toMatchObject([{ id: "t1", name: "1a", latitude: -41.3, setDay: "2026-12-01", removed: true, checks: [{ id: "c2", caught: "", byId: "kit" }, { id: "c1", count: 2, byName: "Lou" }] }]);
+    expect(await store.readTraps()).toMatchObject([{ id: "t1", name: "1a", latitude: -41.3, setDay: "2026-12-01", byId: "kit", byName: "Kit", removed: true, checks: [{ id: "c2", caught: "", byId: "kit" }, { id: "c1", count: 2, byName: "Lou" }] }]);
     expect((await store.findTrapCheck("c1"))?.byId).toBe("lou");
     await store.removeTrapCheck("c1");
     expect(await store.findTrapCheck("c1")).toBeNull();

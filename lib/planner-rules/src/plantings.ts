@@ -4,7 +4,9 @@ export const PLANT_MARK_KINDS = ["released", "part", "planted", "unplanted"] as 
 export type PlantMark = {
   id: string; placeId: string; kind: (typeof PLANT_MARK_KINDS)[number];
   /** The day the work was done. */
-  day: string; note: string; byName: string;
+  day: string; note: string;
+  /** Who ticked it. Empty when it comes from a job. */
+  byId: string; byName: string;
   /** The hand release job it finished, or came from. */
   taskId: string;
   /** Worked out from a job, so there is no tick to take off. */

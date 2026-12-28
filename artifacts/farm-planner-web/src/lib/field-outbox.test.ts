@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dropField, flushField, pendingField, plantingsNow, queueCheck, queueMark, queueTrap, refusedField, trapsNow, type FieldApi } from './field-outbox';
 
 const trapInput = { name: '1', kind: 'Rat and stoat trap', latitude: -41.2, longitude: 172.9, everyDays: 14, note: '', setDay: '2026-12-01' };
-const trap = (id: string, extra: Partial<Trap> = {}): Trap => ({ id, ...trapInput, removed: false, checks: [], ...extra });
+const trap = (id: string, extra: Partial<Trap> = {}): Trap => ({ id, ...trapInput, byId: 'lou', byName: 'Lou', removed: false, checks: [], ...extra });
 const plantings: Plantings = { releaseFrom: '2026-09-01', marks: [] };
 const check = { trapId: 't1', day: '2026-12-20', caught: 'Rat', count: 1, newBait: false, note: '' };
 const api = (): FieldApi => ({ mark: vi.fn().mockResolvedValue(undefined), check: vi.fn().mockResolvedValue(undefined), trap: vi.fn().mockResolvedValue(undefined) });
@@ -20,8 +20,8 @@ describe('ticks, checks and traps on the phone', () => {
     queueCheck('kit', 'c1', check, 'Trap 1', NOW);
     queueCheck('kit', 'c2', { ...check, trapId: 't2' }, 'Trap 2', NOW);
     const waiting = pendingField('kit');
-    expect(plantingsNow(plantings, waiting, 'Kit').marks).toMatchObject([{ id: 'm1', placeId: 'a', byName: 'Kit', fromJob: false }]);
-    expect(plantingsNow({ ...plantings, marks: plantingsNow(plantings, waiting, 'Kit').marks }, waiting, 'Kit').marks).toHaveLength(1);
+    expect(plantingsNow(plantings, waiting, { id: 'kit', name: 'Kit' }).marks).toMatchObject([{ id: 'm1', placeId: 'a', byId: 'kit', byName: 'Kit', fromJob: false }]);
+    expect(plantingsNow({ ...plantings, marks: plantingsNow(plantings, waiting, { id: 'kit', name: 'Kit' }).marks }, waiting, { id: 'kit', name: 'Kit' }).marks).toHaveLength(1);
     const old = { id: 'c0', day: '2026-12-10', caught: '', count: 0, newBait: false, note: '', byId: 'lou', byName: 'Lou' };
     const now = trapsNow([trap('t1', { checks: [old] })], waiting, { id: 'kit', name: 'Kit' });
     expect(now.map(({ id, latitude, checks }) => [id, latitude, checks.map((item) => item.id)])).toEqual([['t1', -41.3, ['c1', 'c0']], ['t2', -41.2, ['c2']]]);

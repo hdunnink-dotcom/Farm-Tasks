@@ -3684,6 +3684,7 @@ export const ListPlantingsResponse = zod.object({
   "kind": zod.enum(['released', 'part', 'planted', 'unplanted']),
   "day": zod.string().describe('The Auckland day the work was done.'),
   "note": zod.string(),
+  "byId": zod.string().describe('Empty when it comes from a job.'),
   "byName": zod.string(),
   "taskId": zod.string().describe('The hand release job it finished or came from.'),
   "fromJob": zod.boolean().describe('Worked out from a job'),
@@ -3706,7 +3707,7 @@ export const SetReleaseRoundResponse = zod.void()
 
 
 /**
- * @summary A manager ticks off a planting area. Sending the same id again adds nothing.
+ * @summary Anyone ticks off a planting area. Harnold is told. Sending the same id again adds nothing.
  */
 export const AddPlantMarkParams = zod.object({
   "markId": zod.coerce.string()
@@ -3733,7 +3734,7 @@ export const AddPlantMarkResponse = zod.void()
 
 
 /**
- * @summary A manager takes a wrong tick off
+ * @summary Take a wrong tick off. The crew only their own.
  */
 export const RemovePlantMarkParams = zod.object({
   "markId": zod.coerce.string()
@@ -3755,6 +3756,8 @@ export const ListTrapsResponse = zod.object({
   "everyDays": zod.number(),
   "note": zod.string(),
   "setDay": zod.string(),
+  "byId": zod.string().describe('Who set it.'),
+  "byName": zod.string(),
   "removed": zod.boolean(),
   "checks": zod.array(zod.object({
   "id": zod.string(),
@@ -3771,7 +3774,7 @@ export const ListTrapsResponse = zod.object({
 
 
 /**
- * @summary A manager sets a trap on the map, or changes one
+ * @summary Anyone sets a trap on the map, or changes one. The crew only their own. Harnold is told.
  */
 export const SaveTrapParams = zod.object({
   "trapId": zod.coerce.string()
@@ -3809,13 +3812,39 @@ export const SaveTrapResponse = zod.void()
 
 
 /**
- * @summary A manager takes a trap away. Its records stay.
+ * @summary Take a trap away. The crew only their own. Its records stay.
  */
 export const RemoveTrapParams = zod.object({
   "trapId": zod.coerce.string()
 })
 
 export const RemoveTrapResponse = zod.void()
+
+
+/**
+ * @summary Ticks and traps from others that Harnold has not seen yet
+ */
+export const ListFieldNewsResponse = zod.object({
+  "news": zod.array(zod.object({
+  "id": zod.string(),
+  "what": zod.enum(['released', 'part', 'planted', 'unplanted', 'off', 'set', 'changed', 'gone']),
+  "name": zod.string().describe('The area or the trap.'),
+  "day": zod.string().describe('The day of the work. Empty for a trap.'),
+  "note": zod.string(),
+  "byName": zod.string(),
+  "at": zod.string()
+}))
+})
+
+
+/**
+ * @summary Harnold has seen it
+ */
+export const MarkFieldNewsSeenParams = zod.object({
+  "newsId": zod.coerce.string()
+})
+
+export const MarkFieldNewsSeenResponse = zod.void()
 
 
 /**

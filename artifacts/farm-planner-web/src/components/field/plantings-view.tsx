@@ -105,10 +105,10 @@ export function PlantingsView({ view, scope, myName, isManager, tasks, places, h
           <button type="button" onClick={() => onOpenJob(job.id)} className="min-h-11 shrink-0 px-2 text-xs font-semibold underline">Open job</button>
         </div>
       ))}
-      {isManager && <Tick key={area.id} area={area} view={view} today={today} onMark={tick(area)} />}
+      <Tick key={area.id} area={area} view={view} today={today} onMark={tick(area)} />
       <History lines={area.marks.map((item) => ({
         id: item.id, what: `${MARK_TEXT[item.kind]} ${dayText(item.day)}`, by: [item.byName, item.fromJob && 'from the job'].filter(Boolean).join(', '), note: item.note, waiting: isWaiting(item.id),
-        onRemove: isManager && !item.fromJob ? () => void takeOff(item) : undefined,
+        onRemove: !item.fromJob && (isManager || item.byId === scope) ? () => void takeOff(item) : undefined,
       }))} />
     </>
   );

@@ -1512,6 +1512,8 @@ export interface PlantMark {
   /** The Auckland day the work was done. */
   day: string;
   note: string;
+  /** Empty when it comes from a job. */
+  byId: string;
   byName: string;
   /** The hand release job it finished or came from. */
   taskId: string;
@@ -1567,9 +1569,42 @@ export interface Trap {
   everyDays: number;
   note: string;
   setDay: string;
+  /** Who set it. */
+  byId: string;
+  byName: string;
   removed: boolean;
   /** Newest first. */
   checks: TrapCheck[];
+}
+
+export type FieldNewsWhat = typeof FieldNewsWhat[keyof typeof FieldNewsWhat];
+
+
+export const FieldNewsWhat = {
+  released: 'released',
+  part: 'part',
+  planted: 'planted',
+  unplanted: 'unplanted',
+  off: 'off',
+  set: 'set',
+  changed: 'changed',
+  gone: 'gone',
+} as const;
+
+export interface FieldNews {
+  id: string;
+  what: FieldNewsWhat;
+  /** The area or the trap. */
+  name: string;
+  /** The day of the work. Empty for a trap. */
+  day: string;
+  note: string;
+  byName: string;
+  at: string;
+}
+
+export interface FieldNewsList {
+  news: FieldNews[];
 }
 
 export interface TrapList {

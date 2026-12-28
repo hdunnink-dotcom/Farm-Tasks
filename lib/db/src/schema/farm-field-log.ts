@@ -28,6 +28,9 @@ export const farmTraps = pgTable("farm_traps", {
   note: text("note").notNull().default(""),
   /** Auckland date it was set. */
   setDay: text("set_day").notNull(),
+  /** Who set it. The crew may change and take away only their own. */
+  byId: text("by_id").notNull().default(""),
+  byName: text("by_name").notNull().default(""),
   removedAt: timestamp("removed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -47,3 +50,17 @@ export const farmTrapChecks = pgTable("farm_trap_checks", {
   byName: text("by_name").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("farm_trap_checks_trap_idx").on(table.trapId)]);
+
+/** What others ticked or set on the map, for Harnold to see. One line per tick or trap, about the last thing that happened to it. */
+export const farmFieldNews = pgTable("farm_field_news", {
+  /** The id of the tick or the trap. */
+  id: text("id").primaryKey(),
+  what: text("what").notNull(),
+  /** The area or trap, as it was called then. */
+  name: text("name").notNull().default(""),
+  day: text("day").notNull().default(""),
+  note: text("note").notNull().default(""),
+  byName: text("by_name").notNull().default(""),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  seenAt: timestamp("seen_at", { withTimezone: true }),
+});
