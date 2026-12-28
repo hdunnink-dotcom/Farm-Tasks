@@ -54,3 +54,12 @@ export function History({ lines }: { lines: Array<{ id: string; what: string; by
     </ul>
   );
 }
+
+/** The plantings on the map, or all of them in a table. */
+export function MapOrTable({ table, onView }: { table: boolean; onView: (view: 'planting' | 'table') => void }) {
+  return (
+    <div role="group" aria-label="Map or table" className="mb-2 flex gap-1.5">
+      {([['planting', 'Map'], ['table', 'Table']] as const).map(([key, name]) => <button key={key} type="button" aria-pressed={table === (key === 'table')} onClick={() => onView(key)} className={chip(table === (key === 'table'))}>{name}</button>)}
+    </div>
+  );
+}

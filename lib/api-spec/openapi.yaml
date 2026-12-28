@@ -1146,6 +1146,17 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Plantings" }
+  /plantings/plan:
+    get:
+      operationId: getPlantingPlan
+      tags: [places]
+      summary: The species mixes and areas from the planting plan sheet, without its prices
+      responses:
+        "200":
+          description: What the sheet says, or why it could not be read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlantingPlanAnswer" }
   /plantings/round:
     put:
       operationId: setReleaseRound
@@ -2896,6 +2907,54 @@ components:
         releaseFrom: { type: string, description: The day the hand release round started. }
         marks: { type: array, items: { $ref: "#/components/schemas/PlantMark" } }
       required: [releaseFrom, marks]
+    PlantingPlanAnswer:
+      type: object
+      properties:
+        sheet: { type: string, enum: [read, none, failed] }
+        link: { type: string, description: The sheet itself, for managers. }
+        plan: { $ref: "#/components/schemas/PlantingPlan" }
+      required: [sheet, link]
+    PlantingPlan:
+      type: object
+      properties:
+        species:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              common: { type: string }
+              nursery: { type: string }
+              shares: { type: object, description: "Its part of each mix, 0 to 1.", additionalProperties: { type: number } }
+            required: [name, common, nursery, shares]
+        mixFor: { type: object, description: Plant type on the map to the name of its mix., additionalProperties: { type: string } }
+        exceptions:
+          type: array
+          items:
+            type: object
+            properties: { area: { type: string }, kind: { type: string }, mix: { type: string } }
+            required: [area, kind, mix]
+        areas:
+          type: array
+          items:
+            type: object
+            properties: { year: { type: number }, name: { type: string }, plants: { type: number }, status: { type: string } }
+            required: [year, name, plants, status]
+        offMap:
+          type: array
+          description: Planned plants that have no shape on the map.
+          items:
+            type: object
+            properties: { year: { type: number }, name: { type: string }, plants: { type: number }, note: { type: string } }
+            required: [year, name, plants, note]
+        extras:
+          type: array
+          description: Species ordered on top of the mixes.
+          items:
+            type: object
+            properties: { year: { type: number }, where: { type: string }, species: { type: string }, plants: { type: number } }
+            required: [year, where, species, plants]
+      required: [species, mixFor, exceptions, areas, offMap, extras]
     ReleaseRound:
       type: object
       properties:

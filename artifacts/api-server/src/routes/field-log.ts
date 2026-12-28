@@ -1,8 +1,9 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { AddPlantMarkBody, AddTrapCheckBody, ListFieldNewsResponse, ListPlantingsResponse, ListTrapsResponse, SaveTrapBody, SetReleaseRoundBody } from "@workspace/api-zod";
+import { AddPlantMarkBody, AddTrapCheckBody, ListFieldNewsResponse, GetPlantingPlanResponse, ListPlantingsResponse, ListTrapsResponse, SaveTrapBody, SetReleaseRoundBody } from "@workspace/api-zod";
 import { aucklandDate } from "@workspace/planner-rules";
 import { isHarnold, isMaster, requireMember } from "../lib/farm-access";
 import * as store from "../lib/field-log-store";
+import { readPlantingPlan } from "../lib/planting-sheet";
 
 const router: IRouter = Router();
 type Member = NonNullable<Awaited<ReturnType<typeof requireMember>>>;
@@ -34,6 +35,11 @@ function forMember(work: (req: Request<Record<string, string>>, res: Response, m
 }
 
 router.get("/plantings", forMember(async (_req, res) => { res.json(ListPlantingsResponse.parse(await store.readPlantings())); }, "Could not load the plantings."));
+
+router.get("/plantings/plan", forMember(async (_req, res, member) => {
+  const plan = await readPlantingPlan();
+  res.json(GetPlantingPlanResponse.parse(isMaster(member) ? plan : { ...plan, link: "" }));
+}, "Could not load the planting plan."));
 
 router.put("/plantings/round", forMember(async (req, res) => {
   const body = SetReleaseRoundBody.safeParse(req.body);

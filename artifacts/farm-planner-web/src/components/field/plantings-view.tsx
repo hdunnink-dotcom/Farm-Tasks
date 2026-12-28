@@ -6,7 +6,7 @@ import { usePlantings } from '@/hooks/use-field-log';
 import { useMapLayers } from '@/hooks/use-map-layers';
 import { toast } from '@/hooks/use-toast';
 import { areaColor, areasToPlant, areasToRelease, CHECK_LOOK, checkJob, checkText, dayText, PLANTED_COLOR, plantingAreas, plantsText, RELEASE_LOOK, stateText, yearColor, type AreaView, type PlantingArea } from '@/lib/planting-areas';
-import { button, chip, Dot, FieldLayout, FieldRow, History, input, label, mainButton, muted } from './field-parts';
+import { button, chip, Dot, FieldLayout, FieldRow, History, input, label, mainButton, MapOrTable, muted } from './field-parts';
 
 const MARK_TEXT: Record<PlantMark['kind'], string> = { released: 'Released', part: 'Partly released', planted: 'Planted', unplanted: 'Not planted yet',
   good: 'Checked, all good', ...Object.fromEntries(Object.entries(CHECK_NEEDS).map(([kind, { label }]) => [kind, `Checked, needs: ${label.toLowerCase()}`])) as Record<CheckNeed, string> };
@@ -18,8 +18,8 @@ const NO_PINS: never[] = [];
 export type PlantingsViewProps = {
   view: AreaView; scope: string; myName: string; isManager: boolean; tasks: FarmTask[]; places: Place[]; height: number; today: string;
   onOpenJob: (id: string) => void;
-  /** Between hand release and the checks. */
-  onView: (view: AreaView) => void;
+  /** Between hand release and the checks, or the planting map and its table. */
+  onView: (view: AreaView | 'table') => void;
   /** Without a job it makes a new one. */
   onSaveTask: (task: FarmTask | undefined, input: TaskInput) => Promise<unknown>;
 };
@@ -165,6 +165,7 @@ export function PlantingsView({ view, scope, myName, isManager, tasks, places, h
             {([['release', 'Hand release'], ['check', 'Checks']] as const).map(([key, name]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => { setOnly(null); onView(key); }} className={chip(view === key)}>{name}</button>)}
           </div>
         )}
+        {view === 'planting' && <MapOrTable table={false} onView={onView} />}
         <p className="font-semibold">{checking ? 'Checked' : releasing ? 'Released' : 'Planted'}: {finished.length} of {inRound.length} {inRound.length === 1 ? 'area' : 'areas'}{plants(inRound) > 0 && `, ${plants(finished).toLocaleString('en-NZ')} of ${plantsText(plants(inRound))}`}</p>
         {releasing && <p className={muted}>Since {dayText(plantings.releaseFrom)}{isManager && <button type="button" aria-expanded={changing} onClick={() => setChanging(!changing)} className="ml-2 min-h-9 px-1 font-semibold underline">Change</button>}</p>}
         {checking && <p className={muted}>{round.name}, up to {dayText(round.until)}. Every area is checked twice a year.</p>}

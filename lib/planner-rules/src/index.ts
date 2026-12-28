@@ -18,3 +18,4 @@ export * from "./product-facts";
 export * from "./shopping";
 export * from "./plantings";
 export * from "./traps";
+export * from "./planting-plan";

@@ -36,6 +36,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('hand release and planting on the map', () => {
+  it('goes from the planting map to the table', async () => {
+    const { onView } = show({ view: 'planting' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Table' }));
+    expect(onView).toHaveBeenCalledWith('table');
+  });
+
   it('ticks an area off from the map, and finishes its job', async () => {
     const props = show();
     await waitFor(() => expect(screen.getByTestId('area-a').textContent).toContain('To do'));

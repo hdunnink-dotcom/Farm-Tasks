@@ -19,6 +19,7 @@ vi.mock('@/components/farm-planner', () => ({
 }));
 
 vi.mock('@/components/field/plantings-view', () => ({ PlantingsView: (props: Record<string, any>) => { shown.field = props; return <p>Areas: {props.view}</p>; } }));
+vi.mock('@/components/field/planting-table', () => ({ PlantingTable: (props: Record<string, any>) => { shown.field = props; return <p>Planting table</p>; } }));
 vi.mock('@/components/field/traps-view', () => ({ TrapsView: () => <p>Traps here</p> }));
 
 import MapPage from './map';
@@ -43,6 +44,15 @@ describe('the map page', () => {
     expect(shown.map.pins[0].number).toBe(2);
     shown.map.onOpen('a');
     return screen.findByText('Open: Mow');
+  });
+
+  it('has the plantings as a table too, under Planting', async () => {
+    const memory = show('/map?show=table');
+    await screen.findByText('Planting table');
+    expect(screen.getByRole('button', { name: 'Planting' }).getAttribute('aria-pressed')).toBe('true');
+    act(() => shown.field.onView('planting'));
+    await screen.findByText('Areas: planting');
+    expect(memory.history?.at(-1)).toContain('show=planting');
   });
 
   it('lets a manager move pins and save them together, or leave them where they were', async () => {

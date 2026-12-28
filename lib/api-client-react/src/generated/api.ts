@@ -89,6 +89,7 @@ import type {
   PlaceInput,
   PlaceUpdate,
   PlantMarkInput,
+  PlantingPlanAnswer,
   Plantings,
   PrepareFarmEvent200,
   ReleaseRound,
@@ -5731,6 +5732,83 @@ export function useListPlantings<TData = Awaited<ReturnType<typeof listPlantings
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListPlantingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPlantingPlanUrl = () => {
+
+
+
+
+  return `/api/plantings/plan`
+}
+
+/**
+ * @summary The species mixes and areas from the planting plan sheet, without its prices
+ */
+export const getPlantingPlan = async ( options?: Parameters<typeof customFetch>[1]): Promise<PlantingPlanAnswer> => {
+
+  return customFetch<PlantingPlanAnswer>(getGetPlantingPlanUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPlantingPlanQueryKey = () => {
+    return [
+    `/api/plantings/plan`
+    ] as const;
+    }
+
+
+export const getGetPlantingPlanQueryOptions = <TData = Awaited<ReturnType<typeof getPlantingPlan>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPlantingPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPlantingPlanQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlantingPlan>>> = ({ signal }) => getPlantingPlan({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlantingPlan>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPlantingPlanQueryResult = NonNullable<Awaited<ReturnType<typeof getPlantingPlan>>>
+export type GetPlantingPlanQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The species mixes and areas from the planting plan sheet, without its prices
+ */
+
+export function useGetPlantingPlan<TData = Awaited<ReturnType<typeof getPlantingPlan>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPlantingPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPlantingPlanQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

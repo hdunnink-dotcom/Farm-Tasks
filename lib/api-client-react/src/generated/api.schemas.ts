@@ -1536,6 +1536,79 @@ export interface Plantings {
   marks: PlantMark[];
 }
 
+export type PlantingPlanAnswerSheet = typeof PlantingPlanAnswerSheet[keyof typeof PlantingPlanAnswerSheet];
+
+
+export const PlantingPlanAnswerSheet = {
+  read: 'read',
+  none: 'none',
+  failed: 'failed',
+} as const;
+
+/**
+ * Its part of each mix, 0 to 1.
+ */
+export type PlantingPlanSpeciesItemShares = {[key: string]: number};
+
+export type PlantingPlanSpeciesItem = {
+  name: string;
+  common: string;
+  nursery: string;
+  /** Its part of each mix, 0 to 1. */
+  shares: PlantingPlanSpeciesItemShares;
+};
+
+/**
+ * Plant type on the map to the name of its mix.
+ */
+export type PlantingPlanMixFor = {[key: string]: string};
+
+export type PlantingPlanExceptionsItem = {
+  area: string;
+  kind: string;
+  mix: string;
+};
+
+export type PlantingPlanAreasItem = {
+  year: number;
+  name: string;
+  plants: number;
+  status: string;
+};
+
+export type PlantingPlanOffMapItem = {
+  year: number;
+  name: string;
+  plants: number;
+  note: string;
+};
+
+export type PlantingPlanExtrasItem = {
+  year: number;
+  where: string;
+  species: string;
+  plants: number;
+};
+
+export interface PlantingPlan {
+  species: PlantingPlanSpeciesItem[];
+  /** Plant type on the map to the name of its mix. */
+  mixFor: PlantingPlanMixFor;
+  exceptions: PlantingPlanExceptionsItem[];
+  areas: PlantingPlanAreasItem[];
+  /** Planned plants that have no shape on the map. */
+  offMap: PlantingPlanOffMapItem[];
+  /** Species ordered on top of the mixes. */
+  extras: PlantingPlanExtrasItem[];
+}
+
+export interface PlantingPlanAnswer {
+  sheet: PlantingPlanAnswerSheet;
+  /** The sheet itself */
+  link: string;
+  plan?: PlantingPlan;
+}
+
 export interface ReleaseRound {
   /** @pattern ^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$ */
   from: string;

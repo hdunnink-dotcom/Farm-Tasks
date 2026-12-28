@@ -3695,6 +3695,47 @@ export const ListPlantingsResponse = zod.object({
 
 
 /**
+ * @summary The species mixes and areas from the planting plan sheet, without its prices
+ */
+export const GetPlantingPlanResponse = zod.object({
+  "sheet": zod.enum(['read', 'none', 'failed']),
+  "link": zod.string().describe('The sheet itself'),
+  "plan": zod.object({
+  "species": zod.array(zod.object({
+  "name": zod.string(),
+  "common": zod.string(),
+  "nursery": zod.string(),
+  "shares": zod.record(zod.string(), zod.number()).describe('Its part of each mix, 0 to 1.')
+})),
+  "mixFor": zod.record(zod.string(), zod.string()).describe('Plant type on the map to the name of its mix.'),
+  "exceptions": zod.array(zod.object({
+  "area": zod.string(),
+  "kind": zod.string(),
+  "mix": zod.string()
+})),
+  "areas": zod.array(zod.object({
+  "year": zod.number(),
+  "name": zod.string(),
+  "plants": zod.number(),
+  "status": zod.string()
+})),
+  "offMap": zod.array(zod.object({
+  "year": zod.number(),
+  "name": zod.string(),
+  "plants": zod.number(),
+  "note": zod.string()
+})).describe('Planned plants that have no shape on the map.'),
+  "extras": zod.array(zod.object({
+  "year": zod.number(),
+  "where": zod.string(),
+  "species": zod.string(),
+  "plants": zod.number()
+})).describe('Species ordered on top of the mixes.')
+}).optional()
+})
+
+
+/**
  * @summary A manager starts a hand release round. Only what was released since counts as done.
  */
 export const setReleaseRoundBodyFromRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');

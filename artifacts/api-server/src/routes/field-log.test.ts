@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role === "master", isHarnold: (member: { clerkId: string }) => member.clerkId === "harnold" }));
 vi.mock("../lib/field-log-store", () => state.store);
+vi.mock("../lib/planting-sheet", () => ({ readPlantingPlan: async () => ({ sheet: "failed", link: "https://example.com/sheet" }) }));
 
 import router from "./field-log";
 
@@ -48,6 +49,12 @@ beforeEach(() => {
 });
 
 describe("planting ticks", () => {
+  it("shows everyone the planting plan, and only managers the way to the sheet", async () => {
+    expect(await request("GET", "/plantings/plan")).toEqual({ status: 200, body: { sheet: "failed", link: "https://example.com/sheet" } });
+    state.requireMember.mockResolvedValue(KIT);
+    expect(await request("GET", "/plantings/plan")).toEqual({ status: 200, body: { sheet: "failed", link: "" } });
+  });
+
   it("lets everyone look and tick, take off only their own ticks, and only managers start a round", async () => {
     state.requireMember.mockResolvedValue(KIT);
     expect(await request("GET", "/plantings")).toEqual({ status: 200, body: { releaseFrom: "2026-09-01", marks: [] } });

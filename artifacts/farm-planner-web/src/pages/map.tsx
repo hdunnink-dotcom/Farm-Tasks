@@ -5,6 +5,7 @@ import { aucklandDate, PLACE_GROUPS } from '@workspace/planner-rules';
 import { FarmMap } from '@/components/farm-map';
 import { PlannerShell, TaskDetailsDialog } from '@/components/farm-planner';
 import { MapPrintSheet } from '@/components/map-print-sheet';
+import { PlantingTable } from '@/components/field/planting-table';
 import { PlantingsView } from '@/components/field/plantings-view';
 import { usePinMover } from '@/components/pin-mover';
 import { TrapsView } from '@/components/field/traps-view';
@@ -74,9 +75,9 @@ export default function MapPage() {
   const which = (asked in MAP_JOBS ? asked : 'week') as MapJobs;
   const place = places.find((item) => item.id === params.get('place'));
   const wanted = params.get('show') ?? '';
-  const view = (wanted in VIEWS || wanted === 'check' ? wanted : 'jobs') as View | 'check';
-  // The checks belong to hand release.
-  const shownView: View = view === 'check' ? 'release' : view;
+  const view = (wanted in VIEWS || wanted === 'check' || wanted === 'table' ? wanted : 'jobs') as View | 'check' | 'table';
+  // The checks belong to hand release, and the table to planting.
+  const shownView: View = view === 'check' ? 'release' : view === 'table' ? 'planting' : view;
   const choose = (key: 'jobs' | 'place' | 'show', value: string) => {
     if (value) params.set(key, value); else params.delete(key);
     navigate(params.size ? `/map?${params}` : '/map', { replace: true });
@@ -136,6 +137,7 @@ export default function MapPage() {
         {me && (view === 'release' || view === 'check' || view === 'planting') && (
           <PlantingsView key={shownView} view={view} onView={(next) => choose('show', next)} scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} tasks={tasks} places={places} height={height} today={today} onOpenJob={setOpenId} onSaveTask={offline.saveTask} />
         )}
+        {me && view === 'table' && <PlantingTable scope={me.clerkId} myName={me.displayName ?? ''} places={places} today={today} height={height} onView={(next) => choose('show', next)} />}
         {me && view === 'traps' && <TrapsView scope={me.clerkId} myName={me.displayName ?? ''} isManager={isManager} height={height} today={today} />}
       </div>
       {picture && <MapPrintSheet title={`${orchard ? 'Orchard jobs' : 'Jobs'}: ${MAP_JOBS[which]}${place ? `, ${place.name}` : ''}`} note={hidden ? `${hiddenText} left out` : ''} jobs={jobs} today={today} picture={picture} />}

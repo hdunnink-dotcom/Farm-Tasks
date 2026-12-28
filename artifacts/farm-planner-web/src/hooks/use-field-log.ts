@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  addPlantMark, addTrapCheck, listPlantings, listTraps, removePlantMark, removeTrap, removeTrapCheck, saveTrap, setReleaseRound,
-  type PlantMarkInput, type Plantings, type TrapCheckInput, type TrapInput, type TrapList,
+  addPlantMark, addTrapCheck, getPlantingPlan, listPlantings, listTraps, removePlantMark, removeTrap, removeTrapCheck, saveTrap, setReleaseRound,
+  type PlantingPlanAnswer, type PlantMarkInput, type Plantings, type TrapCheckInput, type TrapInput, type TrapList,
 } from '@workspace/api-client-react';
 import { FIRST_ROUND } from '@workspace/planner-rules';
 import { serverMessage } from '@/hooks/use-plan-actions';
@@ -58,6 +58,9 @@ function useKept<T extends object>(key: readonly string[], scope: string, load: 
     staleTime: 60_000,
   });
 }
+
+/** The planting plan sheet: which plants go where, and what it has per area. */
+export const usePlantingPlan = (scope: string) => useKept<PlantingPlanAnswer>(['/api/plantings/plan'], scope, getPlantingPlan);
 
 /** Sends what waits on the phone, and runs the changes that need signal. */
 function useSending(scope: string) {

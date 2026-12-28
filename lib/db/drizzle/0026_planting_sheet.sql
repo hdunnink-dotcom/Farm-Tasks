@@ -1,0 +1,1 @@
+ALTER TABLE "farm_map" ADD COLUMN "planting_sheet_id" text DEFAULT '' NOT NULL;
