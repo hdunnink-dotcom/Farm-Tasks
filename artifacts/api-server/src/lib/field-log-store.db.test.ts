@@ -94,6 +94,14 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("field log in the database", () => {
     expect((await news()).map(([id, what]) => [id, what])).toEqual([["m1", "off"], ["t1", "gone"]]);
   });
 
+  it("keeps the plants that went in, and tells Harnold how many", async () => {
+    const counts = [{ name: "Carex secta", common: "pūrei", plants: 1200 }, { name: "Kunzea ericoides", common: "kānuka", plants: 45 }];
+    await store.addPlantMark("m1", { placeId: "a", kind: "partPlanted", day: "2026-12-20", note: "Top half", taskId: "", counts }, KIT);
+    expect((await store.readPlantings()).marks).toMatchObject([{ id: "m1", kind: "partPlanted", counts }]);
+    await store.tellTick("m1", KIT);
+    expect(await store.readFieldNews()).toMatchObject([{ what: "partPlanted", note: "1,245 plants. Top half" }]);
+  });
+
   it("drops the news of something taken off before it was seen", async () => {
     await store.addPlantMark("m1", { placeId: "a", kind: "released", day: "2026-12-20", note: "", taskId: "" }, KIT); await store.tellTick("m1", KIT);
     await store.saveTrap("t1", trap, LOU); await store.tellTrap("t1", LOU);

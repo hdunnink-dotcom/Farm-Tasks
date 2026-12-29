@@ -3,7 +3,7 @@ import { db, farmFieldNews, farmPlaces, farmPlantMarks, farmSettings, farmTaskCo
 import { aucklandDate, checkJobId, FIRST_ROUND, isCheckNeed, type PlantMark } from "@workspace/planner-rules";
 
 type By = { id: string; name: string };
-export type PlantMarkInput = Pick<PlantMark, "placeId" | "kind" | "day" | "note" | "taskId">;
+export type PlantMarkInput = Pick<PlantMark, "placeId" | "kind" | "day" | "note" | "taskId" | "counts">;
 export type TrapInput = { name: string; kind: string; latitude: number; longitude: number; everyDays: number; note: string; setDay: string };
 export type TrapCheckInput = { day: string; caught: string; count: number; newBait: boolean; note: string };
 
@@ -46,7 +46,7 @@ export async function readPlantings(): Promise<{ releaseFrom: string; marks: Pla
     db.select().from(farmPlantMarks), db.select({ from: farmSettings.releaseFrom }).from(farmSettings).where(eq(farmSettings.id, 1)),
   ]);
   const ticks = rows.map((row): PlantMark => ({
-    id: row.id, placeId: row.placeId, kind: row.kind as PlantMark["kind"], day: row.day, note: row.note, byId: row.byId, byName: row.byName, taskId: row.taskId, fromJob: false, at: row.createdAt.toISOString(),
+    id: row.id, placeId: row.placeId, kind: row.kind as PlantMark["kind"], day: row.day, note: row.note, byId: row.byId, byName: row.byName, taskId: row.taskId, counts: row.counts, fromJob: false, at: row.createdAt.toISOString(),
   }));
   const [fromJobs, checked] = await Promise.all([marksFromJobs(new Set(ticks.map(({ taskId }) => taskId).filter(Boolean))), withCheckJobs(ticks)]);
   const marks = [...checked, ...fromJobs];
@@ -135,7 +135,8 @@ async function tickNews(id: string): Promise<News | null> {
   const mark = await findPlantMark(id);
   if (!mark) return null;
   const [place] = await db.select({ name: farmPlaces.name }).from(farmPlaces).where(eq(farmPlaces.id, mark.placeId));
-  return { what: mark.kind, name: place?.name ?? "", day: mark.day, note: mark.note };
+  const plants = mark.counts.reduce((sum, count) => sum + count.plants, 0);
+  return { what: mark.kind, name: place?.name ?? "", day: mark.day, note: [plants && `${plants.toLocaleString("en-NZ")} plants`, mark.note].filter(Boolean).join(". ") };
 }
 
 /** Tells Harnold about a tick, once. */

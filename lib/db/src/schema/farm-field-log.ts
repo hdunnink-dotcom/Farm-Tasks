@@ -1,6 +1,6 @@
-import { boolean, doublePrecision, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, doublePrecision, index, jsonb, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
-/** A planting area ticked off on the map: released, partly released, planted, or not planted after all. */
+/** A planting area ticked off on the map: released, partly released, planted, partly planted, or not planted after all. */
 export const farmPlantMarks = pgTable("farm_plant_marks", {
   /** Made on the phone, so a second send is stored once. */
   id: text("id").primaryKey(),
@@ -9,6 +9,8 @@ export const farmPlantMarks = pgTable("farm_plant_marks", {
   /** Auckland date the work was done. */
   day: text("day").notNull(),
   note: text("note").notNull().default(""),
+  /** The plants that really went in that day, per kind. */
+  counts: jsonb("counts").$type<Array<{ name: string; common: string; plants: number }>>().notNull().default([]),
   /** The hand release job this tick finished. */
   taskId: text("task_id").notNull().default(""),
   byId: text("by_id").notNull(),

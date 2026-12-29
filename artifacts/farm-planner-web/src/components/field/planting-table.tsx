@@ -24,6 +24,19 @@ function download(years: TableYear[], only: number | null) {
 
 /** The varieties of one area, per plant type. */
 function Varieties({ area }: { area: TableArea }) {
+  if (area.varieties.length) {
+    return (
+      <div data-testid={`varieties-${area.id}`} className="max-w-xl pb-3 pl-6">
+        <table aria-label={`Planned and planted in ${area.name}`} className="w-full text-sm">
+          <thead><tr><th className={head}>Variety</th><th className={`${head} text-right`}>Planned</th><th className={`${head} text-right`}>Planted</th></tr></thead>
+          <tbody>
+            {area.varieties.map((item) => <tr key={item.name} className="border-t border-[hsl(var(--border))]"><td className="py-1.5">{item.common || item.name}</td><td className={number}>{countText(item.plants)}</td><td className={`${number} font-semibold`}>{countText(item.planted)}</td></tr>)}
+          </tbody>
+          <tfoot><tr className="border-t border-[hsl(var(--border))] font-semibold"><td className="py-1.5">Together</td><td className={number}>{countText(area.varieties.reduce((sum, item) => sum + item.plants, 0))}</td><td className={number}>{countText(area.wentIn)}</td></tr></tfoot>
+        </table>
+      </div>
+    );
+  }
   return (
     <div data-testid={`varieties-${area.id}`} className="grid gap-x-8 gap-y-3 pb-3 pl-6 sm:grid-cols-2 2xl:grid-cols-3">
       {!area.zones.length && <p className={muted}>This area has no shape on the map.</p>}
@@ -37,7 +50,7 @@ function Varieties({ area }: { area: TableArea }) {
           {!species.length && plants > 0 && <p className={muted}>The sheet has no mix for this plant type.</p>}
         </div>
       ))}
-      {area.planted && area.zones.some(({ species }) => species.length > 0) && <p className={`${muted} sm:col-span-full`}>These varieties are an estimate from the order mix. What was really planted here is not in the sheet.</p>}
+      {area.planted && area.zones.some(({ species }) => species.length > 0) && <p className={`${muted} sm:col-span-full`}>These varieties are an estimate from the order mix. What really went in was not filled in.</p>}
     </div>
   );
 }
@@ -58,6 +71,10 @@ export function PlantingTable({ scope, myName, places, today, height, onView }: 
     : sheet?.sheet === 'none' ? 'The planting plan sheet is not linked yet, so there are no varieties.'
       : sheet || isError ? 'The planting plan sheet could not be read, so there are no varieties. The numbers are from the map.' : 'Reading the planting plan sheet…';
   const varieties = years.length === 1 ? years[0]! : null;
+  /** The column is there once somebody filled in what went in. */
+  const filled = years.some(({ wentIn }) => wentIn > 0);
+  const inVariety = (year: TableYear, name: string) => year.planted.find((item) => item.name === name)?.plants ?? 0;
+  const varietyRows = varieties ? [...varieties.species, ...varieties.planted.filter(({ name }) => !varieties.species.some((item) => item.name === name)).map((item) => ({ ...item, nursery: '', plants: 0 }))] : [];
 
   return (
     <div style={{ height }} className="overflow-y-auto overscroll-contain px-2 pb-6">
@@ -76,12 +93,12 @@ export function PlantingTable({ scope, myName, places, today, height, onView }: 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(20rem,1fr)]">
         {years.length > 0 && <table aria-label="Planting areas" className={`w-full text-sm ${varieties ? '' : 'max-w-6xl xl:col-span-full'}`}>
           <thead className="sticky top-0 z-10 bg-[hsl(var(--background))]">
-            <tr><th className={head}>Area</th><th className={`${head} ${wide}`}>Plant types</th><th className={`${head} ${wide} text-right`}>Size</th><th className={`${head} text-right`}>Plants</th>{plan && <th className={`${head} text-right`}>In the sheet</th>}<th className={`${head} whitespace-nowrap pl-3`}>Status</th></tr>
+            <tr><th className={head}>Area</th><th className={`${head} ${wide}`}>Plant types</th><th className={`${head} ${wide} text-right`}>Size</th><th className={`${head} text-right`}>{filled ? 'Planned' : 'Plants'}</th>{filled && <th className={`${head} pl-3 text-right`}>Planted</th>}{plan && <th className={`${head} pl-3 text-right`}>In the sheet</th>}<th className={`${head} whitespace-nowrap pl-3`}>Status</th></tr>
           </thead>
-          {years.map(({ year, areas, plants, size, onlyInSheet }) => (
+          {years.map(({ year, areas, plants, size, wentIn, onlyInSheet }) => (
             <tbody key={year}>
               <tr className="border-t border-[hsl(var(--border))] bg-[hsl(var(--muted))] font-semibold">
-                <th scope="rowgroup" className="py-1.5 pl-2 text-left">{year}</th><td className={wide}>{areas.length} {areas.length === 1 ? 'area' : 'areas'}</td><td className={`${number} ${wide}`}>{areaSize(size)}</td><td className={number}>{plants > 0 && countText(plants)}</td>{plan && <td />}<td />
+                <th scope="rowgroup" className="py-1.5 pl-2 text-left">{year}</th><td className={wide}>{areas.length} {areas.length === 1 ? 'area' : 'areas'}</td><td className={`${number} ${wide}`}>{areaSize(size)}</td><td className={number}>{plants > 0 && countText(plants)}</td>{filled && <td className={number}>{wentIn > 0 && countText(wentIn)}</td>}{plan && <td />}<td />
               </tr>
               {areas.map((area) => {
                 const open = area.id === openId;
@@ -92,33 +109,34 @@ export function PlantingTable({ scope, myName, places, today, height, onView }: 
                       <td className={wide}>{area.zones.map(({ kind }) => kind).filter(Boolean).join(', ')}</td>
                       <td className={`${number} ${wide}`}>{areaSize(area.size)}</td>
                       <td className={number}>{area.plants ? countText(area.plants) : <span title="Not known" className={muted}>?</span>}</td>
+                      {filled && <td className={number}>{area.wentIn > 0 && countText(area.wentIn)}</td>}
                       {plan && <td className={number}><span className={area.differs ? 'rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-950' : ''}>{area.sheet}</span></td>}
-                      <td className="whitespace-nowrap pl-3">{area.planted ? 'Planted' : 'To plant'}</td>
+                      <td className="whitespace-nowrap pl-3">{area.status}</td>
                     </tr>
-                    {open && <tr><td colSpan={plan ? 6 : 5}><Varieties area={area} /></td></tr>}
+                    {open && <tr><td colSpan={5 + Number(Boolean(plan)) + Number(filled)}><Varieties area={area} /></td></tr>}
                   </Fragment>
                 );
               })}
               {onlyInSheet.map(({ name, plants: count, note }) => (
                 <tr key={name} className="border-t border-[hsl(var(--border))]">
-                  <td className="py-1.5 pl-6"><span>{name}</span><span className={`block ${muted}`}>{note}</span></td><td className={wide} /><td className={wide} /><td />
+                  <td className="py-1.5 pl-6"><span>{name}</span><span className={`block ${muted}`}>{note}</span></td><td className={wide} /><td className={wide} /><td />{filled && <td />}
                   <td className={number}><span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-950">{countText(count)}</span></td><td className="pl-3">Not on the map</td>
                 </tr>
               ))}
             </tbody>
           ))}
         </table>}
-        {varieties && varieties.species.length > 0 && (
+        {varieties && varietyRows.length > 0 && (
           <div>
             <table aria-label="Varieties" className="w-full text-sm">
-              <thead><tr><th className={head}>Variety</th><th className={head}>Nursery</th><th className={`${head} text-right`}>Plants</th></tr></thead>
+              <thead><tr><th className={head}>Variety</th><th className={head}>Nursery</th><th className={`${head} text-right`}>{filled ? 'Planned' : 'Plants'}</th>{filled && <th className={`${head} pl-3 text-right`}>Planted</th>}</tr></thead>
               <tbody>
-                {varieties.species.map((item) => <tr key={item.name} className="border-t border-[hsl(var(--border))]"><td className="py-1.5">{item.common || item.name}{item.common && item.common !== item.name && <span className={`block ${muted}`}>{item.name}</span>}</td><td>{item.nursery}</td><td className={number}>{countText(item.plants)}</td></tr>)}
+                {varietyRows.map((item) => <tr key={item.name} className="border-t border-[hsl(var(--border))]"><td className="py-1.5">{item.common || item.name}{item.common && item.common !== item.name && <span className={`block ${muted}`}>{item.name}</span>}</td><td>{item.nursery}</td><td className={number}>{countText(item.plants)}</td>{filled && <td className={number}>{countText(inVariety(varieties, item.name))}</td>}</tr>)}
               </tbody>
-              <tfoot><tr className="border-t border-[hsl(var(--border))] font-semibold"><td className="py-1.5" colSpan={2}>Together</td><td className={number}>{countText(varieties.species.reduce((sum, item) => sum + item.plants, 0))}</td></tr></tfoot>
+              <tfoot><tr className="border-t border-[hsl(var(--border))] font-semibold"><td className="py-1.5" colSpan={2}>Together</td><td className={number}>{countText(varieties.species.reduce((sum, item) => sum + item.plants, 0))}</td>{filled && <td className={number}>{countText(varieties.wentIn)}</td>}</tr></tfoot>
             </table>
             {varieties.extras.map((item) => <p key={item.where + item.species} className={`mt-1 ${muted}`}>With {countText(item.plants)} {varieties.species.find(({ name }) => name === item.species)?.common || item.species} for {item.where}.</p>)}
-            {varieties.areas.some(({ planted }) => planted) && <p className={`mt-1 ${muted}`}>For what is already planted this is an estimate from the order mix.</p>}
+            {varieties.areas.some(({ planted, wentIn }) => planted && !wentIn) && <p className={`mt-1 ${muted}`}>For planted areas without numbers filled in this is an estimate from the order mix.</p>}
           </div>
         )}
         {!varieties && plan && <p className={muted}>Pick a year to see its varieties together, or open an area to see them there.</p>}

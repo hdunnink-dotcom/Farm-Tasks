@@ -190,6 +190,13 @@
       "when": 1798492093592,
       "tag": "0026_planting_sheet",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798509699470,
+      "tag": "0027_planted_counts",
+      "breakpoints": true
     }
   ]
 }

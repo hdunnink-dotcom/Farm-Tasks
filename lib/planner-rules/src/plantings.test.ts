@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkRound, checkState, isPlantedNow, plantingSeason, releaseState, type PlantMark } from "./plantings";
+import { checkRound, checkState, isPartPlanted, isPlantedNow, plantedCounts, plantingSeason, releaseState, type PlantMark } from "./plantings";
 
 const mark = (kind: PlantMark["kind"], day: string, extra: Partial<PlantMark> = {}): PlantMark => ({ id: `${kind}-${day}`, placeId: "a", kind, day, note: "", byName: "Kit", taskId: "", fromJob: false, at: `${day}T01:00:00Z`, ...extra });
 const FROM = "2026-09-01";
@@ -40,6 +40,30 @@ describe("planted or not", () => {
 
   it("goes by when it was said, not by the day it is about", () => {
     expect(isPlantedNow(false, [mark("unplanted", "2027-06-02", { at: "2027-06-02T01:00:00Z" }), mark("planted", "2027-05-20", { at: "2027-06-03T01:00:00Z" })])).toBe(true);
+  });
+});
+
+describe("what really went in", () => {
+  const kanuka = (plants: number) => [{ name: "Kunzea ericoides", common: "kānuka", plants }];
+  const part = (day: string, plants: number) => mark("partPlanted", day, { counts: kanuka(plants) });
+
+  it("adds up every planting day, most first", () => {
+    expect(plantedCounts([])).toEqual([]);
+    expect(plantedCounts([part("2027-05-18", 40), mark("planted", "2027-08-31", { counts: [...kanuka(10), { name: "Carex secta", common: "pūrei", plants: 90 }] }), mark("released", "2027-11-09")]))
+      .toEqual([{ name: "Carex secta", common: "pūrei", plants: 90 }, { name: "Kunzea ericoides", common: "kānuka", plants: 50 }]);
+  });
+
+  it("is partly planted until the rest is in", () => {
+    expect([isPartPlanted(false, [part("2027-05-18", 40)]), isPlantedNow(false, [part("2027-05-18", 40)])]).toEqual([true, false]);
+    const all = [part("2027-05-18", 40), mark("planted", "2027-08-31")];
+    expect([isPartPlanted(false, all), isPlantedNow(false, all)]).toEqual([false, true]);
+    expect(isPartPlanted(true, [part("2027-05-18", 40)])).toBe(false);
+  });
+
+  it("starts again after somebody says it is not planted yet", () => {
+    const marks = [part("2027-05-18", 40), mark("unplanted", "2027-05-19")];
+    expect([plantedCounts(marks), isPartPlanted(false, marks)]).toEqual([[], false]);
+    expect(plantedCounts([...marks, part("2027-05-20", 7)])).toEqual(kanuka(7));
   });
 });
 

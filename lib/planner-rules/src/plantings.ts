@@ -9,13 +9,18 @@ export const CHECK_NEEDS = {
 export type CheckNeed = keyof typeof CHECK_NEEDS;
 export const isCheckNeed = (kind: string): kind is CheckNeed => Object.hasOwn(CHECK_NEEDS, kind);
 
-export const PLANT_MARK_KINDS = ["released", "part", "planted", "unplanted", "good", "needsRelease", "needsWeedwack", "needsSpray", "needsWeeding", "needsOther"] as const;
+export const PLANT_MARK_KINDS = ["released", "part", "planted", "partPlanted", "unplanted", "good", "needsRelease", "needsWeedwack", "needsSpray", "needsWeeding", "needsOther"] as const;
+
+/** Plants of one kind that really went in. */
+export type PlantCount = { name: string; common: string; plants: number };
 
 /** Something done, or said, about one planting area. */
 export type PlantMark = {
   id: string; placeId: string; kind: (typeof PLANT_MARK_KINDS)[number];
   /** The day the work was done. */
   day: string; note: string;
+  /** What went in that day, when somebody filled it in. */
+  counts?: PlantCount[];
   /** Who ticked it. Empty when it comes from a job. */
   byId: string; byName: string;
   /** The hand release job it finished, or came from. For a check: the job made for it. */
@@ -42,6 +47,25 @@ export function isPlantedNow(inAtlas: boolean, marks: PlantMark[]): boolean {
   const said = plantedMark(marks);
   return said ? said.kind === "planted" : inAtlas;
 }
+
+/** The planting days that count: those since somebody last said it is not planted. */
+function plantingDays(marks: PlantMark[]): PlantMark[] {
+  const off = latest(marks.filter(({ kind }) => kind === "unplanted"));
+  return marks.filter(({ kind, at }) => (kind === "planted" || kind === "partPlanted") && (!off || at > off.at));
+}
+
+/** Some plants are in, the rest is still to come. */
+export const isPartPlanted = (inAtlas: boolean, marks: PlantMark[]) => !isPlantedNow(inAtlas, marks) && plantingDays(marks).length > 0;
+
+/** Every kind once with its plants together, most first. */
+export function addCounts<T extends PlantCount>(list: T[]): T[] {
+  const total = new Map<string, T>();
+  for (const item of list) total.set(item.name, { ...item, plants: (total.get(item.name)?.plants ?? 0) + item.plants });
+  return [...total.values()].sort((a, b) => b.plants - a.plants || a.name.localeCompare(b.name));
+}
+
+/** What really went in, all planting days together. */
+export const plantedCounts = (marks: PlantMark[]): PlantCount[] => addCounts(plantingDays(marks).flatMap(({ counts }) => counts ?? []));
 
 /** How a planted area stands in the hand release round that started on `from`. */
 export function releaseState({ marks, year, from, planned }: { marks: PlantMark[]; year: number; from: string; /** A release job has a day. */ planned: boolean }): ReleaseState {

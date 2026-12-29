@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PlantCount } from './plantCount';
 import type { PlantMarkKind } from './plantMarkKind';
 
 export interface PlantMarkInput {
@@ -20,4 +21,9 @@ export interface PlantMarkInput {
   note?: string;
   /** @maxLength 200 */
   taskId?: string;
+  /**
+     * What really went in, for planted and partly planted.
+     * @maxItems 100
+     */
+  counts?: PlantCount[];
 }

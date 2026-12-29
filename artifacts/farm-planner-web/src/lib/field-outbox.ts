@@ -43,7 +43,7 @@ export const setRefusedField = (scope: string, entry: Queued<FieldEntry>, messag
 /** What is known, with the ticks this phone still has to send. */
 export function plantingsNow(plantings: Plantings, waiting: Array<Queued<FieldEntry>>, me: { id: string; name: string }): Plantings {
   const mine = waiting.flatMap((entry): PlantMark[] => (entry.kind !== 'mark' || plantings.marks.some(({ id }) => id === entry.taskId) ? [] : [{
-    id: entry.taskId, placeId: entry.input.placeId, kind: entry.input.kind, day: entry.input.day, note: entry.input.note ?? '', taskId: entry.input.taskId ?? '',
+    id: entry.taskId, placeId: entry.input.placeId, kind: entry.input.kind, day: entry.input.day, note: entry.input.note ?? '', taskId: entry.input.taskId ?? '', counts: entry.input.counts ?? [],
     byId: me.id, byName: me.name, fromJob: false, at: new Date(entry.queuedAt).toISOString(),
   }]));
   // Its job may be known as finished already; the tick stands for it.

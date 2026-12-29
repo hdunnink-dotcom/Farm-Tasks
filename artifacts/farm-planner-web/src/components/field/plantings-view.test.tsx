@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testPlace } from '@/components/place-test-data';
 import { testJob } from '@/components/plan/plan-test-data';
 
-const api = vi.hoisted(() => ({ listPlantings: vi.fn(), addPlantMark: vi.fn(), removePlantMark: vi.fn(), setReleaseRound: vi.fn(), listTraps: vi.fn(), saveTrap: vi.fn(), addTrapCheck: vi.fn() }));
+const api = vi.hoisted(() => ({ listPlantings: vi.fn(), addPlantMark: vi.fn(), removePlantMark: vi.fn(), setReleaseRound: vi.fn(), getPlantingPlan: vi.fn(), listTraps: vi.fn(), saveTrap: vi.fn(), addTrapCheck: vi.fn() }));
 const shown = vi.hoisted(() => ({ map: {} as Record<string, any> }));
 vi.mock('@workspace/api-client-react', async (original) => ({ ...(await original<object>()), ...api }));
 vi.mock('@/components/farm-map', () => ({ FarmMap: (props: Record<string, any>) => { shown.map = props; return null; } }));
 vi.mock('@/hooks/use-map-layers', () => ({ useMapLayers: () => ({ data: { layers: { planting: [
   { type: 'Feature', geometry: { type: 'Point', coordinates: [172.9, -41.2] }, properties: { name: 'Fern bank', year: 2025, status: 'Planted', kind: 'Wetland', details: [['Plants', '120']] } },
-  { type: 'Feature', geometry: { type: 'Point', coordinates: [172.8, -41.1] }, properties: { name: 'Hill top', year: 2027, status: 'Planned', details: [['Plants', '80']] } },
+  { type: 'Feature', geometry: { type: 'Point', coordinates: [172.8, -41.1] }, properties: { name: 'Hill top', year: 2027, status: 'Planned', kind: 'Dryland', details: [['Plants', '80']] } },
 ] } } }) }));
 
 import { forgetFieldLog } from '@/hooks/use-field-log';
@@ -19,6 +19,10 @@ import { PlantingsView } from './plantings-view';
 const places = [testPlace('a', 'Plantings', 'Fern bank', { subgroup: '2025' }), testPlace('b', 'Plantings', 'Hill top', { subgroup: '2027' })];
 const job = testJob('j1', { task: 'Release Fern bank', workType: 'Hand release', placeIds: ['a'] });
 const TODAY = '2026-12-29';
+const plan = {
+  species: [{ name: 'Tallus testus', common: 'tall one', nursery: '', shares: { Dryland: 0.75 } }, { name: 'Smallus testus', common: 'small one', nursery: '', shares: { Dryland: 0.25 } }, { name: 'Sparus testus', common: 'spare one', nursery: '', shares: {} }],
+  mixFor: { Dryland: 'Dryland' }, exceptions: [], extras: [], areas: [], offMap: [],
+};
 function show(extra: Partial<Parameters<typeof PlantingsView>[0]> = {}) {
   const props = { view: 'release' as const, scope: 'kit', myName: 'Kit', isManager: true, tasks: [job], places, height: 600, today: TODAY, onOpenJob: vi.fn(), onView: vi.fn(), onSaveTask: vi.fn().mockResolvedValue(undefined), ...extra };
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PlantingsView {...props} /></QueryClientProvider>);
@@ -28,6 +32,7 @@ function show(extra: Partial<Parameters<typeof PlantingsView>[0]> = {}) {
 beforeEach(() => {
   localStorage.clear();
   Object.values(api).forEach((call) => call.mockReset().mockResolvedValue(undefined));
+  api.getPlantingPlan.mockResolvedValue({ sheet: 'read', link: '', plan });
   // The pretend server remembers what it was sent.
   const marks: object[] = [];
   api.listPlantings.mockImplementation(async () => ({ releaseFrom: '2026-09-01', marks: [...marks] }));
@@ -109,10 +114,56 @@ describe('hand release and planting on the map', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Hill top/ }));
     expect(screen.queryByText('Fern bank')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Planted' }));
-    await waitFor(() => expect(api.addPlantMark).toHaveBeenCalledWith(expect.any(String), { placeId: 'b', kind: 'planted', day: TODAY, note: '', taskId: '' }));
+    // The planned numbers are filled in. Only what was different needs changing.
+    const row = within(screen.getByTestId('area-b'));
+    await waitFor(() => expect((row.getByLabelText('tall one') as HTMLInputElement).value).toBe('60'));
+    fireEvent.change(row.getByLabelText('tall one'), { target: { value: '55' } });
+    expect(row.getByText('75 plants')).toBeTruthy();
+    fireEvent.click(row.getByRole('button', { name: 'Save as planted' }));
+    await waitFor(() => expect(api.addPlantMark).toHaveBeenCalledWith(expect.any(String), {
+      placeId: 'b', kind: 'planted', day: TODAY, note: '', taskId: '', counts: [{ name: 'Tallus testus', common: 'tall one', plants: 55 }, { name: 'Smallus testus', common: 'small one', plants: 20 }],
+    }));
+    expect((await row.findByText(/tall one 55/)).textContent).toContain('small one 20');
     cleanup();
     show();
     expect((await screen.findByTestId('area-b')).textContent).toContain('Just planted');
+  });
+
+  it('plants an area in parts, with a kind that was not in the plan', async () => {
+    show({ view: 'planting', isManager: false });
+    fireEvent.click(await screen.findByRole('button', { name: /Hill top/ }));
+    const row = within(screen.getByTestId('area-b'));
+    fireEvent.click(row.getByRole('button', { name: 'Partly planted' }));
+    // Only part of it: nothing filled in beforehand.
+    await waitFor(() => expect((row.getByLabelText('tall one') as HTMLInputElement).value).toBe(''));
+    fireEvent.change(row.getByLabelText('tall one'), { target: { value: '40' } });
+    fireEvent.change(row.getByLabelText('Another kind'), { target: { value: 'Spare One' } });
+    fireEvent.click(row.getByRole('button', { name: 'Add' }));
+    fireEvent.change(row.getByLabelText('spare one'), { target: { value: '5' } });
+    fireEvent.click(row.getByRole('button', { name: 'Save as partly planted' }));
+    await waitFor(() => expect(api.addPlantMark).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      kind: 'partPlanted', counts: [{ name: 'Tallus testus', common: 'tall one', plants: 40 }, { name: 'Sparus testus', common: 'spare one', plants: 5 }],
+    })));
+    await waitFor(() => expect(screen.getByTestId('area-b').textContent).toContain('Partly planted, 45 of 80 plants'));
+    expect(screen.getByTestId('field-summary').textContent).toContain('Planted: 0 of 1 area, 45 of 80 plants');
+    // The rest: what is left of the plan is filled in.
+    fireEvent.click(row.getByRole('button', { name: 'Planted' }));
+    expect((row.getByLabelText('tall one') as HTMLInputElement).value).toBe('20');
+    expect((row.getByLabelText('small one') as HTMLInputElement).value).toBe('20');
+    fireEvent.click(row.getByRole('button', { name: 'Cancel' }));
+    expect(row.queryByLabelText('tall one')).toBeNull();
+    expect(api.addPlantMark).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the numbers later for an area that is planted already', async () => {
+    api.listPlantings.mockResolvedValue({ releaseFrom: '2026-09-01', marks: [{ id: 'm1', placeId: 'b', kind: 'planted', day: '2026-12-20', note: '', byId: 'lou', byName: 'Lou', taskId: '', fromJob: false, at: '2026-12-20T00:00:00Z' }] });
+    show({ view: 'planting' });
+    fireEvent.click(await screen.findByRole('button', { name: /Hill top/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Fill in the numbers' }));
+    await waitFor(() => expect((screen.getByLabelText('small one') as HTMLInputElement).value).toBe('20'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save as planted' }));
+    // On the day it was planted, not today.
+    await waitFor(() => expect(api.addPlantMark).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ kind: 'planted', day: '2026-12-20' })));
   });
 
   it('moves the map only when the list is tapped, and shows one kind when asked', async () => {

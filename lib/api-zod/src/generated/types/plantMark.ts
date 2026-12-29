@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PlantCount } from './plantCount';
 import type { PlantMarkKind } from './plantMarkKind';
 
 export interface PlantMark {
@@ -23,5 +24,7 @@ export interface PlantMark {
   taskDone?: boolean;
   /** Worked out from a job */
   fromJob: boolean;
+  /** What really went in that day. */
+  counts?: PlantCount[];
   at: string;
 }

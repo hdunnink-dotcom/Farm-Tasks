@@ -55,9 +55,9 @@ function newsText({ what, name, day, byName }: FieldNews): string {
   if (what === 'unplanted') return `${byName} says ${area} is not planted yet`;
   if (what === 'good') return `${byName} checked ${area} on ${dayText(day)}: all good`;
   if (isCheckNeed(what)) return `${byName} checked ${area} on ${dayText(day)}: ${needText(what)}`;
-  return `${byName} ticked off ${area} as ${{ released: 'released', part: 'partly released', planted: 'planted' }[what]} on ${dayText(day)}`;
+  return `${byName} ticked off ${area} as ${{ released: 'released', part: 'partly released', planted: 'planted', partPlanted: 'partly planted' }[what]} on ${dayText(day)}`;
 }
-const NEWS_VIEW: Partial<Record<FieldNews['what'], string>> = { released: 'release', part: 'release', off: 'release', planted: 'planting', unplanted: 'planting', set: 'traps', changed: 'traps', gone: 'traps' };
+const NEWS_VIEW: Partial<Record<FieldNews['what'], string>> = { released: 'release', part: 'release', off: 'release', planted: 'planting', partPlanted: 'planting', unplanted: 'planting', set: 'traps', changed: 'traps', gone: 'traps' };
 
 /** Crew moves to check and crew jobs waiting for Harnold. */
 export function NeedsYouView({ moves, waiting, notes = [], onNoteSeen, news = [], onNewsSeen, skipped = [], records = [], blocksInfo = [], toOrder = [], quiet = false, onOrdered, onNotNeeded, onSeen, onUndo, onApprove, onChange, onReject, onPutBack, onSkipOk, onSendRecord, onNotApplied, onLoadPrefill, onLoadWeather }: {

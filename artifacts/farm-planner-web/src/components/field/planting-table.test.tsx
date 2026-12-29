@@ -66,6 +66,21 @@ describe('the planting table', () => {
     expect(within(varieties).getAllByRole('row').map((line) => line.textContent)).toEqual(['VarietyNurseryPlants', 'tall oneTallus testusNorth60', 'small oneSmallus testusSouth20', 'Together80']);
   });
 
+  it('shows what went in beside the plan, once somebody filled it in', async () => {
+    show();
+    await screen.findByText('Screen');
+    expect(screen.queryByRole('columnheader', { name: 'Planted' })).toBeNull();
+    cleanup(); localStorage.clear();
+    api.listPlantings.mockResolvedValue({ releaseFrom: '2026-09-01', marks: [{ id: 'm1', placeId: 'b', kind: 'partPlanted', day: '2026-12-20', note: '', byId: 'lou', byName: 'Lou', taskId: '', fromJob: false, at: '2026-12-20T00:00:00Z', counts: [{ name: 'Tallus testus', common: 'tall one', plants: 41 }] }] });
+    show();
+    await screen.findByText('Screen');
+    await waitFor(() => expect(row('Hill top').textContent).toContain('Partly planted'));
+    expect(row('Hill top').textContent).toContain('41');
+    expect(screen.getAllByRole('columnheader', { name: 'Planned' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Hill top' }));
+    expect(within(screen.getByRole('table', { name: 'Planned and planted in Hill top' })).getAllByRole('row').map((line) => line.textContent)).toEqual(['VarietyPlannedPlanted', 'tall one6041', 'small one200', 'Together8041']);
+  });
+
   it('downloads the years it shows', async () => {
     const made: Blob[] = [];
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => { made.push(blob); return 'blob:x'; }, revokeObjectURL: vi.fn() }));

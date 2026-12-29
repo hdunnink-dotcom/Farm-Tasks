@@ -51,7 +51,8 @@ router.put("/plantings/marks/:markId", forMember(async (req, res, member) => {
   const body = AddPlantMarkBody.safeParse(req.body);
   if (!body.success || !isPast(body.data.day)) return bad(res, "Pick a day up to today.");
   const { placeId, kind, day, note = "", taskId = "" } = body.data;
-  await store.addPlantMark(req.params.markId!, { placeId, kind, day, note: note.trim(), taskId }, by(member));
+  const counts = kind === "planted" || kind === "partPlanted" ? body.data.counts ?? [] : [];
+  await store.addPlantMark(req.params.markId!, { placeId, kind, day, note: note.trim(), taskId, counts }, by(member));
   if (!isHarnold(member)) await store.tellTick(req.params.markId!, by(member));
 }, "Could not save the planting area."));
 

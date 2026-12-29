@@ -1,0 +1,1 @@
+ALTER TABLE "farm_plant_marks" ADD COLUMN "counts" jsonb DEFAULT '[]'::jsonb NOT NULL;

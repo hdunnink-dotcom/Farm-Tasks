@@ -1502,6 +1502,7 @@ export const PlantMarkKind = {
   released: 'released',
   part: 'part',
   planted: 'planted',
+  partPlanted: 'partPlanted',
   unplanted: 'unplanted',
   good: 'good',
   needsRelease: 'needsRelease',
@@ -1510,6 +1511,21 @@ export const PlantMarkKind = {
   needsWeeding: 'needsWeeding',
   needsOther: 'needsOther',
 } as const;
+
+export interface PlantCount {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /** @maxLength 120 */
+  common: string;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  plants: number;
+}
 
 export interface PlantMark {
   id: string;
@@ -1527,6 +1543,8 @@ export interface PlantMark {
   taskDone?: boolean;
   /** Worked out from a job */
   fromJob: boolean;
+  /** What really went in that day. */
+  counts?: PlantCount[];
   at: string;
 }
 
@@ -1627,6 +1645,11 @@ export interface PlantMarkInput {
   note?: string;
   /** @maxLength 200 */
   taskId?: string;
+  /**
+     * What really went in, for planted and partly planted.
+     * @maxItems 100
+     */
+  counts?: PlantCount[];
 }
 
 export interface TrapCheck {
@@ -1665,6 +1688,7 @@ export const FieldNewsWhat = {
   released: 'released',
   part: 'part',
   planted: 'planted',
+  partPlanted: 'partPlanted',
   unplanted: 'unplanted',
   good: 'good',
   needsRelease: 'needsRelease',

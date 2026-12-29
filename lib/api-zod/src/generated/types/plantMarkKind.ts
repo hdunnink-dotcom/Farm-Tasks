@@ -13,6 +13,7 @@ export const PlantMarkKind = {
   released: 'released',
   part: 'part',
   planted: 'planted',
+  partPlanted: 'partPlanted',
   unplanted: 'unplanted',
   good: 'good',
   needsRelease: 'needsRelease',

@@ -3676,12 +3676,22 @@ export const UpdatePlaceResponse = zod.object({
 /**
  * @summary What is released and planted, from ticks on the map and finished hand release jobs
  */
+export const listPlantingsResponseMarksItemCountsItemNameMax = 120;
+
+export const listPlantingsResponseMarksItemCountsItemCommonMax = 120;
+
+export const listPlantingsResponseMarksItemCountsItemPlantsMin = 0;
+export const listPlantingsResponseMarksItemCountsItemPlantsMax = 100000;
+export const listPlantingsResponseMarksItemCountsItemPlantsMultipleOf = 1;
+
+
+
 export const ListPlantingsResponse = zod.object({
   "releaseFrom": zod.string().describe('The day the hand release round started.'),
   "marks": zod.array(zod.object({
   "id": zod.string(),
   "placeId": zod.string(),
-  "kind": zod.enum(['released', 'part', 'planted', 'unplanted', 'good', 'needsRelease', 'needsWeedwack', 'needsSpray', 'needsWeeding', 'needsOther']),
+  "kind": zod.enum(['released', 'part', 'planted', 'partPlanted', 'unplanted', 'good', 'needsRelease', 'needsWeedwack', 'needsSpray', 'needsWeeding', 'needsOther']),
   "day": zod.string().describe('The Auckland day the work was done.'),
   "note": zod.string(),
   "byId": zod.string().describe('Empty when it comes from a job.'),
@@ -3689,6 +3699,11 @@ export const ListPlantingsResponse = zod.object({
   "taskId": zod.string().describe('The hand release job it finished or came from. For a check the job made for it.'),
   "taskDone": zod.boolean().optional().describe('The job made for a check is finished.'),
   "fromJob": zod.boolean().describe('Worked out from a job'),
+  "counts": zod.array(zod.object({
+  "name": zod.string().min(1).max(listPlantingsResponseMarksItemCountsItemNameMax),
+  "common": zod.string().max(listPlantingsResponseMarksItemCountsItemCommonMax),
+  "plants": zod.number().min(listPlantingsResponseMarksItemCountsItemPlantsMin).max(listPlantingsResponseMarksItemCountsItemPlantsMax).multipleOf(listPlantingsResponseMarksItemCountsItemPlantsMultipleOf)
+})).optional().describe('What really went in that day.'),
   "at": zod.string()
 }))
 })
@@ -3762,14 +3777,29 @@ export const addPlantMarkBodyNoteMax = 300;
 
 export const addPlantMarkBodyTaskIdMax = 200;
 
+export const addPlantMarkBodyCountsItemNameMax = 120;
+
+export const addPlantMarkBodyCountsItemCommonMax = 120;
+
+export const addPlantMarkBodyCountsItemPlantsMin = 0;
+export const addPlantMarkBodyCountsItemPlantsMax = 100000;
+export const addPlantMarkBodyCountsItemPlantsMultipleOf = 1;
+
+export const addPlantMarkBodyCountsMax = 100;
+
 
 
 export const AddPlantMarkBody = zod.object({
   "placeId": zod.string().min(1).max(addPlantMarkBodyPlaceIdMax),
-  "kind": zod.enum(['released', 'part', 'planted', 'unplanted', 'good', 'needsRelease', 'needsWeedwack', 'needsSpray', 'needsWeeding', 'needsOther']),
+  "kind": zod.enum(['released', 'part', 'planted', 'partPlanted', 'unplanted', 'good', 'needsRelease', 'needsWeedwack', 'needsSpray', 'needsWeeding', 'needsOther']),
   "day": zod.string().regex(addPlantMarkBodyDayRegExp),
   "note": zod.string().max(addPlantMarkBodyNoteMax).optional(),
-  "taskId": zod.string().max(addPlantMarkBodyTaskIdMax).optional()
+  "taskId": zod.string().max(addPlantMarkBodyTaskIdMax).optional(),
+  "counts": zod.array(zod.object({
+  "name": zod.string().min(1).max(addPlantMarkBodyCountsItemNameMax),
+  "common": zod.string().max(addPlantMarkBodyCountsItemCommonMax),
+  "plants": zod.number().min(addPlantMarkBodyCountsItemPlantsMin).max(addPlantMarkBodyCountsItemPlantsMax).multipleOf(addPlantMarkBodyCountsItemPlantsMultipleOf)
+})).max(addPlantMarkBodyCountsMax).optional().describe('What really went in, for planted and partly planted.')
 })
 
 export const AddPlantMarkResponse = zod.void()
@@ -3869,7 +3899,7 @@ export const RemoveTrapResponse = zod.void()
 export const ListFieldNewsResponse = zod.object({
   "news": zod.array(zod.object({
   "id": zod.string(),
-  "what": zod.enum(['released', 'part', 'planted', 'unplanted', 'good', 'needsRelease', 'needsWeedwack', 'needsSpray', 'needsWeeding', 'needsOther', 'off', 'set', 'changed', 'gone']),
+  "what": zod.enum(['released', 'part', 'planted', 'partPlanted', 'unplanted', 'good', 'needsRelease', 'needsWeedwack', 'needsSpray', 'needsWeeding', 'needsOther', 'off', 'set', 'changed', 'gone']),
   "name": zod.string().describe('The area or the trap.'),
   "day": zod.string().describe('The day of the work. Empty for a trap.'),
   "note": zod.string(),

@@ -49,6 +49,16 @@ beforeEach(() => {
 });
 
 describe("planting ticks", () => {
+  it("keeps what really went in, in whole plants, and only when something was planted", async () => {
+    const counts = [{ name: "Carex secta", common: "pūrei", plants: 30 }];
+    const send = (kind: string, list: unknown) => request("PUT", "/plantings/marks/m1", { ...tick, kind, counts: list });
+    expect((await send("partPlanted", counts)).status).toBe(204);
+    expect(state.store.addPlantMark).toHaveBeenLastCalledWith("m1", expect.objectContaining({ kind: "partPlanted", counts }), expect.anything());
+    expect((await send("released", counts)).status).toBe(204);
+    expect(state.store.addPlantMark).toHaveBeenLastCalledWith("m1", expect.objectContaining({ kind: "released", counts: [] }), expect.anything());
+    for (const plants of [-1, 1.5, "30", 1_000_000]) expect((await send("planted", [{ ...counts[0], plants }])).status).toBe(400);
+  });
+
   it("shows everyone the planting plan, and only managers the way to the sheet", async () => {
     expect(await request("GET", "/plantings/plan")).toEqual({ status: 200, body: { sheet: "failed", link: "https://example.com/sheet" } });
     state.requireMember.mockResolvedValue(KIT);
@@ -59,7 +69,7 @@ describe("planting ticks", () => {
     state.requireMember.mockResolvedValue(KIT);
     expect(await request("GET", "/plantings")).toEqual({ status: 200, body: { releaseFrom: "2026-09-01", marks: [] } });
     expect((await request("PUT", "/plantings/marks/m1", tick)).status).toBe(204);
-    expect(state.store.addPlantMark).toHaveBeenCalledWith("m1", { placeId: "a", kind: "released", day: "2026-12-20", note: "", taskId: "" }, { id: "kit", name: "Kit" });
+    expect(state.store.addPlantMark).toHaveBeenCalledWith("m1", { placeId: "a", kind: "released", day: "2026-12-20", note: "", taskId: "", counts: [] }, { id: "kit", name: "Kit" });
     expect((await request("DELETE", "/plantings/marks/m1")).status).toBe(204);
     state.store.findPlantMark.mockResolvedValue({ id: "m2", byId: "lou" });
     expect((await request("DELETE", "/plantings/marks/m2")).status).toBe(403);

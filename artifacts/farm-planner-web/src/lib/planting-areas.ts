@@ -1,11 +1,13 @@
-import type { FarmTask, Place, PlantMark, TaskInput } from '@workspace/api-client-react';
-import { CHECK_NEEDS, checkJobId, checkRound, checkState, geometryBounds, isCheckNeed, isPlantedNow, plantingSeason, releaseState, taskDays, type CheckNeed, type CheckState, type MapFeature, type ReleaseState } from '@workspace/planner-rules';
+import type { FarmTask, Place, PlantCount, PlantMark, TaskInput } from '@workspace/api-client-react';
+import { CHECK_NEEDS, checkJobId, checkRound, checkState, geometryBounds, isCheckNeed, isPartPlanted, isPlantedNow, plantedCounts, plantingSeason, releaseState, taskDays, type CheckNeed, type CheckState, type MapFeature, type ReleaseState } from '@workspace/planner-rules';
 
 export type PlantingArea = {
   /** The place on the farm map. */
   id: string; name: string; year: number;
   kinds: string[]; plants: number; shapes: MapFeature[];
-  planted: boolean; state: ReleaseState;
+  planted: boolean; /** Some plants are in, the rest is still to come. */ partPlanted: boolean; state: ReleaseState;
+  /** What really went in, most first. Empty when nobody filled it in. */
+  counts: PlantCount[];
   /** The check twice a year, and what it found. */
   check: { state: CheckState; mark?: PlantMark };
   /** Where a job for this area goes on the map. */
@@ -60,10 +62,11 @@ export function plantingAreas({ features, places, marks, jobs, from, today }: { 
     const releases = open.filter((job) => job.workType === 'Hand release');
     const plannedDay = releases.map(next).find(Boolean) ?? '';
     const year = Number(place.subgroup) || 0;
+    const inAtlas = shapes.length > 0 && shapes.every(({ properties }) => properties.status === 'Planted');
     return {
       id: place.id, name: place.name, year, shapes, marks: mine, plannedDay, jobs: open, plants: plantsOf(shapes),
       kinds: [...new Set(shapes.flatMap(({ properties }) => (properties.kind ? [properties.kind] : [])))],
-      planted: isPlantedNow(shapes.length > 0 && shapes.every(({ properties }) => properties.status === 'Planted'), mine),
+      planted: isPlantedNow(inAtlas, mine), partPlanted: isPartPlanted(inAtlas, mine), counts: plantedCounts(mine),
       state: releaseState({ marks: mine, year, from, planned: Boolean(plannedDay) }),
       releaseJob: releases.find((job) => job.placeIds?.length === 1),
       check: checkState({ marks: mine, from: round.from, jobOf }), spot: spotOf(place, shapes),
@@ -83,13 +86,26 @@ export const CHECK_LOOK: Record<CheckState, { label: string; color: string }> = 
   due: { label: 'Check due', color: '#dd9a1f' }, work: { label: 'Needs work', color: '#c53030' }, planned: { label: 'Job made', color: '#2b6cb0' }, good: { label: 'Good', color: '#2f855a' },
 };
 export const PLANTED_COLOR = RELEASE_LOOK.done.color;
+export const PART_PLANTED_COLOR = '#84cc16';
 const YEAR_COLORS = ['#b7791f', '#2b6cb0', '#8e44ad', '#b83280', '#0f766e'];
 export const yearColor = (year: number) => YEAR_COLORS[Math.abs(year - 2027) % YEAR_COLORS.length]!;
 
 export function areaColor(area: PlantingArea, view: AreaView): string {
   if (view === 'release') return RELEASE_LOOK[area.state].color;
   if (view === 'check') return CHECK_LOOK[area.check.state].color;
-  return area.planted ? PLANTED_COLOR : yearColor(area.year);
+  return area.planted ? PLANTED_COLOR : area.partPlanted ? PART_PLANTED_COLOR : yearColor(area.year);
+}
+
+/** Together, what really went in. */
+export const plantsIn = ({ counts }: PlantingArea) => counts.reduce((sum, { plants }) => sum + plants, 0);
+
+/** How the planting of an area stands, with how many are in when that is known. */
+export function plantedText(area: PlantingArea): string {
+  if (!area.planted && !area.partPlanted) return `To plant ${area.year}`;
+  const many = plantsIn(area);
+  const text = area.planted ? 'Planted' : 'Partly planted';
+  if (!many) return text;
+  return `${text}, ${area.plants && area.plants !== many ? `${many.toLocaleString('en-NZ')} of ${plantsText(area.plants)}` : plantsText(many)}`;
 }
 
 /** How the release of an area stands, with its day. */

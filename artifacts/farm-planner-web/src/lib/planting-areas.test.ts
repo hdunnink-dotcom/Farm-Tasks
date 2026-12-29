@@ -54,6 +54,18 @@ describe('planting areas', () => {
     expect(areaColor(after[1]!, 'planting')).not.toBe(areaColor(after[2]!, 'planting'));
   });
 
+  it('keeps a partly planted area in the planting list, with what is in', () => {
+    const input = { places: [area('c', 'c', '2027')], features: [zone('c', 2027, { status: 'Planned' })] };
+    const counts = [{ name: 'Carex secta', common: 'pūrei', plants: 30 }];
+    const [part] = find({ ...input, marks: [{ ...mark('c', 'partPlanted', '2026-12-20'), counts }] });
+    expect(part).toMatchObject({ planted: false, partPlanted: true, counts });
+    expect(areasToRelease([part!])).toEqual([]);
+    expect(areasToPlant([part!], TODAY)).toHaveLength(1);
+    const [none] = find(input);
+    expect(none).toMatchObject({ partPlanted: false, counts: [] });
+    expect(new Set([areaColor(part!, 'planting'), areaColor(none!, 'planting'), areaColor({ ...none!, planted: true }, 'planting')]).size).toBe(3);
+  });
+
   it('writes numbers of plants', () => {
     expect([plantsText(0), plantsText(1), plantsText(2050)]).toEqual(['', '1 plant', '2,050 plants']);
   });

@@ -143,6 +143,7 @@ export * from './placeInput';
 export * from './placeInputGeometry';
 export * from './placeSource';
 export * from './placeUpdate';
+export * from './plantCount';
 export * from './plantingPlan';
 export * from './plantingPlanAnswer';
 export * from './plantingPlanAnswerSheet';

@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
-import type { FarmTask, Place, PlantMark, PlantMarkInput, TaskInput } from '@workspace/api-client-react';
-import { CHECK_NEEDS, checkRound, geometryBounds, isCheckNeed, type CheckNeed, type CheckState, type MapFeature, type ReleaseState } from '@workspace/planner-rules';
+import type { FarmTask, Place, PlantCount, PlantMark, PlantMarkInput, TaskInput } from '@workspace/api-client-react';
+import { CHECK_NEEDS, checkRound, plantedMark, geometryBounds, isCheckNeed, type CheckNeed, type CheckState, type MapFeature, type PlantingPlan, type ReleaseState } from '@workspace/planner-rules';
 import { FarmMap } from '@/components/farm-map';
-import { usePlantings } from '@/hooks/use-field-log';
+import { usePlantingPlan, usePlantings } from '@/hooks/use-field-log';
 import { useMapLayers } from '@/hooks/use-map-layers';
 import { toast } from '@/hooks/use-toast';
-import { areaColor, areasToPlant, areasToRelease, CHECK_LOOK, checkJob, checkText, dayText, PLANTED_COLOR, plantingAreas, plantsText, RELEASE_LOOK, stateText, yearColor, type AreaView, type PlantingArea } from '@/lib/planting-areas';
+import { areaColor, areasToPlant, areasToRelease, CHECK_LOOK, checkJob, checkText, dayText, PART_PLANTED_COLOR, PLANTED_COLOR, plantedText, plantingAreas, plantsIn, plantsText, RELEASE_LOOK, stateText, yearColor, type AreaView, type PlantingArea } from '@/lib/planting-areas';
+import { plannedSpecies } from '@/lib/planting-table';
+import { PlantedForm, type PlantedKind } from './planted-form';
 import { button, chip, Dot, FieldLayout, FieldRow, History, input, label, mainButton, MapOrTable, muted } from './field-parts';
 
-const MARK_TEXT: Record<PlantMark['kind'], string> = { released: 'Released', part: 'Partly released', planted: 'Planted', unplanted: 'Not planted yet',
+const MARK_TEXT: Record<PlantMark['kind'], string> = { released: 'Released', part: 'Partly released', planted: 'Planted', partPlanted: 'Partly planted', unplanted: 'Not planted yet',
   good: 'Checked, all good', ...Object.fromEntries(Object.entries(CHECK_NEEDS).map(([kind, { label }]) => [kind, `Checked, needs: ${label.toLowerCase()}`])) as Record<CheckNeed, string> };
 const STATES: ReleaseState[] = ['todo', 'planned', 'part', 'done', 'new'];
 const CHECKS: CheckState[] = ['work', 'due', 'planned', 'good'];
@@ -24,11 +26,15 @@ export type PlantingsViewProps = {
   onSaveTask: (task: FarmTask | undefined, input: TaskInput) => Promise<unknown>;
 };
 
-function Tick({ area, view, today, onMark }: { area: PlantingArea; view: AreaView; today: string; onMark: (kind: PlantMark['kind'], day: string, note: string) => void }) {
+const countsText = (counts: PlantCount[] = []) => counts.map(({ name, common, plants }) => `${common || name} ${plants.toLocaleString('en-NZ')}`).join(', ');
+
+function Tick({ area, view, today, plan, onMark }: { area: PlantingArea; view: AreaView; today: string; plan: PlantingPlan | null; onMark: (kind: PlantMark['kind'], day: string, note: string, counts?: PlantCount[]) => void }) {
   const [day, setDay] = useState(today);
   const [note, setNote] = useState('');
   const [asking, setAsking] = useState(false);
-  const mark = (kind: PlantMark['kind']) => { setAsking(false); onMark(kind, day || today, note.trim()); setNote(''); };
+  const [form, setForm] = useState<PlantedKind | null>(null);
+  const mark = (kind: PlantMark['kind'], counts?: PlantCount[]) => { setAsking(false); setForm(null); onMark(kind, day || today, note.trim(), counts); setNote(''); };
+  const fillIn = () => { setDay(plantedMark(area.marks)?.day ?? today); setForm('planted'); };
   const releasing = view === 'release';
   const checking = view === 'check';
   return (
@@ -47,10 +53,14 @@ function Tick({ area, view, today, onMark }: { area: PlantingArea; view: AreaVie
           </div>
         </>
       )}
-      {!checking && <div className="mt-2 flex flex-wrap gap-2">
+      {form && <PlantedForm key={form} kind={form} planned={plannedSpecies(area, plan)} known={plan?.species ?? []} already={area.counts} onSave={(counts) => mark(form, counts)} onCancel={() => setForm(null)} />}
+      {!checking && !form && <div className="mt-2 flex flex-wrap gap-2">
         {releasing && <button type="button" className={mainButton} onClick={() => mark('released')}>Released</button>}
         {releasing && <button type="button" className={button} onClick={() => mark('part')}>Partly released</button>}
-        {!area.planted && <button type="button" className={mainButton} onClick={() => mark('planted')}>Planted</button>}
+        {!area.planted && <button type="button" className={mainButton} onClick={() => setForm('planted')}>Planted</button>}
+        {!area.planted && <button type="button" className={button} onClick={() => setForm('partPlanted')}>Partly planted</button>}
+        {view === 'planting' && area.planted && !area.counts.length && <button type="button" className={button} onClick={fillIn}>Fill in the numbers</button>}
+        {view === 'planting' && area.partPlanted && <button type="button" className={button} onClick={() => mark('unplanted')}>Not planted yet</button>}
         {area.planted && <button type="button" className={button} onClick={() => mark('unplanted')}>Not planted yet</button>}
       </div>}
       {releasing && area.releaseJob && <p className={`mt-2 ${muted}`}>Released also finishes the job {area.releaseJob.task}. Put the hours on the job.</p>}
@@ -73,6 +83,7 @@ function Round({ from, today, onSave }: { from: string; today: string; onSave: (
 /** Hand release, the check twice a year, or planting: every area on the map in the colour of how it stands, with the list to tick off. */
 export function PlantingsView({ view, scope, myName, isManager, tasks, places, height, today, onOpenJob, onView, onSaveTask }: PlantingsViewProps) {
   const { plantings, failed, mark, unmark, startRound, isWaiting } = usePlantings(scope, myName);
+  const plan = usePlantingPlan(scope).data?.plan ?? null;
   const layers = useMapLayers().data?.layers;
   const [openId, setOpenId] = useState<string | null>(null);
   const [goTo, setGoTo] = useState<[number, number, number, number] | null>(null);
@@ -86,10 +97,10 @@ export function PlantingsView({ view, scope, myName, isManager, tasks, places, h
     const areas = plantingAreas({ features: (layers?.planting ?? []) as MapFeature[], places, marks: plantings.marks, jobs: tasks, from: plantings.releaseFrom, today });
     return view === 'planting' ? areasToPlant(areas, today) : areasToRelease(areas);
   }, [layers, places, plantings, tasks, today, view]);
-  const kindOf = (area: PlantingArea) => (checking ? area.check.state : releasing ? area.state : area.planted ? 'planted' : String(area.year));
+  const kindOf = (area: PlantingArea) => (checking ? area.check.state : releasing ? area.state : area.planted ? 'planted' : area.partPlanted ? 'part' : String(area.year));
   const kinds = checking ? CHECKS.map((state) => ({ key: state as string, ...CHECK_LOOK[state] })) : releasing
     ? STATES.map((state) => ({ key: state as string, ...RELEASE_LOOK[state] }))
-    : [...[...new Set(all.filter(({ planted }) => !planted).map(({ year }) => year))].map((year) => ({ key: String(year), label: String(year), color: yearColor(year) })), { key: 'planted', label: 'Planted', color: PLANTED_COLOR }];
+    : [...[...new Set(all.filter(({ planted, partPlanted }) => !planted && !partPlanted).map(({ year }) => year))].map((year) => ({ key: String(year), label: String(year), color: yearColor(year) })), { key: 'part', label: 'Partly planted', color: PART_PLANTED_COLOR }, { key: 'planted', label: 'Planted', color: PLANTED_COLOR }];
   const count = (key: string) => all.filter((area) => kindOf(area) === key).length;
   const areas = only && count(only) ? all.filter((area) => kindOf(area) === only) : all;
   const isDone = (area: PlantingArea) => (checking ? area.check.state !== 'due' : releasing ? area.state === 'done' : area.planted);
@@ -102,13 +113,15 @@ export function PlantingsView({ view, scope, myName, isManager, tasks, places, h
   // Just planted areas are not in this round.
   const inRound = releasing ? all.filter(({ state }) => state !== 'new') : all;
   const plants = (list: PlantingArea[]) => list.reduce((sum, area) => sum + area.plants, 0);
+  /** What really went in counts, where it was filled in. */
+  const plantsDone = view === 'planting' ? all.reduce((sum, area) => sum + (plantsIn(area) || (area.planted ? area.plants : 0)), 0) : plants(finished);
 
   const finish = (job: FarmTask, done: boolean) => {
     onSaveTask(job, { task: job.task, done }).catch(() => toast({ title: `The job ${job.task} was not changed. Open it to ${done ? 'finish it' : 'open it again'}.`, variant: 'destructive' }));
   };
-  const tick = (area: PlantingArea) => (kind: PlantMark['kind'], day: string, note: string) => {
+  const tick = (area: PlantingArea) => (kind: PlantMark['kind'], day: string, note: string, counts?: PlantCount[]) => {
     const job = kind === 'released' ? area.releaseJob : undefined;
-    const values: PlantMarkInput = { placeId: area.id, kind, day, note, taskId: job?.id ?? '' };
+    const values: PlantMarkInput = { placeId: area.id, kind, day, note, taskId: job?.id ?? '', ...(counts && { counts }) };
     mark(values, `${MARK_TEXT[kind]}: ${area.name}`);
     if (job) finish(job, true);
   };
@@ -132,7 +145,7 @@ export function PlantingsView({ view, scope, myName, isManager, tasks, places, h
           <button type="button" onClick={() => onOpenJob(job.id)} className="min-h-11 shrink-0 px-2 text-xs font-semibold underline">Open job</button>
         </div>
       ))}
-      <Tick key={area.id} area={area} view={view} today={today} onMark={tick(area)} />
+      <Tick key={area.id} area={area} view={view} today={today} plan={plan} onMark={tick(area)} />
       {checking && area.check.state === 'work' && (
         <div className="mt-2 rounded-lg border border-[hsl(var(--border))] p-2 text-sm">
           <p className="font-semibold">{checkText(area)}</p>
@@ -141,7 +154,7 @@ export function PlantingsView({ view, scope, myName, isManager, tasks, places, h
         </div>
       )}
       <History lines={area.marks.map((item) => ({
-        id: item.id, what: `${MARK_TEXT[item.kind]} ${dayText(item.day)}`, by: [item.byName, item.fromJob && 'from the job'].filter(Boolean).join(', '), note: item.note, waiting: isWaiting(item.id),
+        id: item.id, what: `${MARK_TEXT[item.kind]} ${dayText(item.day)}`, by: [item.byName, item.fromJob && 'from the job'].filter(Boolean).join(', '), note: [countsText(item.counts), item.note].filter(Boolean).join('. '), waiting: isWaiting(item.id),
         onRemove: !item.fromJob && (isManager || item.byId === scope) ? () => void takeOff(item) : undefined,
       }))} />
     </>
@@ -166,7 +179,7 @@ export function PlantingsView({ view, scope, myName, isManager, tasks, places, h
           </div>
         )}
         {view === 'planting' && <MapOrTable table={false} onView={onView} />}
-        <p className="font-semibold">{checking ? 'Checked' : releasing ? 'Released' : 'Planted'}: {finished.length} of {inRound.length} {inRound.length === 1 ? 'area' : 'areas'}{plants(inRound) > 0 && `, ${plants(finished).toLocaleString('en-NZ')} of ${plantsText(plants(inRound))}`}</p>
+        <p className="font-semibold">{checking ? 'Checked' : releasing ? 'Released' : 'Planted'}: {finished.length} of {inRound.length} {inRound.length === 1 ? 'area' : 'areas'}{plants(inRound) > 0 && `, ${plantsDone.toLocaleString('en-NZ')} of ${plantsText(plants(inRound))}`}</p>
         {releasing && <p className={muted}>Since {dayText(plantings.releaseFrom)}{isManager && <button type="button" aria-expanded={changing} onClick={() => setChanging(!changing)} className="ml-2 min-h-9 px-1 font-semibold underline">Change</button>}</p>}
         {checking && <p className={muted}>{round.name}, up to {dayText(round.until)}. Every area is checked twice a year.</p>}
         {releasing && changing && <Round key={plantings.releaseFrom} from={plantings.releaseFrom} today={today} onSave={async (from) => { const saved = await startRound(from); if (saved) setChanging(false); return saved; }} />}
@@ -184,7 +197,7 @@ export function PlantingsView({ view, scope, myName, isManager, tasks, places, h
           <ul className="space-y-1.5">
             {areas.filter((area) => area.year === year).map((area) => (
               <FieldRow key={area.id} testId={`area-${area.id}`} open={area.id === openId} onToggle={() => toggle(area)} color={areaColor(area, view)} title={area.name}
-                state={checking ? checkText(area) : releasing ? stateText(area) : area.planted ? 'Planted' : `To plant ${area.year}`} side={plantsText(area.plants)}>{details(area)}</FieldRow>
+                state={checking ? checkText(area) : releasing ? stateText(area) : plantedText(area)} side={plantsText(area.plants)}>{details(area)}</FieldRow>
             ))}
           </ul>
         </section>
