@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { addCrewNote, setMyTaskHours, setTick } from '@workspace/api-client-react';
+import { addCrewNote, setMyClock, setMyTaskHours, setTick } from '@workspace/api-client-react';
 import { serverMessage } from '@/hooks/use-plan-actions';
+import { spanText } from '@workspace/planner-rules';
+import { clockInput, refusedClock, setRefusedClock, type ClockEntry } from '@/lib/clock-outbox';
 import { refusedHours, setRefusedHours } from '@/lib/hours-outbox';
+import { hoursText } from '@/lib/hours-week';
 import { dayLabel } from '@/lib/month-check';
 import { refusedNotes, setRefusedNotes } from '@/lib/notes-outbox';
 import { REFUSED_EVENT } from '@/lib/outbox';
@@ -13,8 +16,18 @@ import { refusedTicks, setRefusedTicks } from '@/lib/ticks-outbox';
 
 type Line = { key: string; what: string; text?: string; message: string; send: () => Promise<unknown>; set: (message?: string) => void };
 
+function clockWords(entry: ClockEntry): string {
+  const times = entry.start ? `${spanText({ start: entry.start, finish: entry.finish || null, breakMinutes: entry.breakMinutes })}` : 'Off the clock';
+  return `${times}${entry.submitHours ? `, ${hoursText(entry.submitHours)} h` : ''}, ${dayLabel(entry.date)}`;
+}
+
 function lines(scope: string): Line[] {
   return [
+    ...refusedClock(scope).map((entry): Line => {
+      // The refusal reason was added on the phone and is not part of the day.
+      const { message, ...day } = entry;
+      return { key: day.taskId, what: clockWords(day), message, send: () => setMyClock(clockInput(day)), set: (next) => setRefusedClock(scope, day, next) };
+    }),
     ...refusedHours(scope).map((entry): Line => ({
       key: `${entry.taskId}|${entry.date}`, what: `${entry.hours} h on ${entry.title ?? 'a job'}, ${dayLabel(entry.date)}`, message: entry.message,
       send: () => setMyTaskHours(entry.taskId, { date: entry.date, hours: entry.hours }), set: (message) => setRefusedHours(scope, entry, message),
@@ -38,7 +51,7 @@ function lines(scope: string): Line[] {
   ];
 }
 
-/** Hours, notes, ticks, shopping and field records the server refused, such as hours for a month approved before the phone had signal. Kept until dealt with. */
+/** The clock, hours, notes, ticks, shopping and field records the server refused, such as hours for a month approved before the phone had signal. Kept until dealt with. */
 export function NotSaved({ scope }: { scope: string }) {
   const [, redraw] = useState(0);
   const [busy, setBusy] = useState('');

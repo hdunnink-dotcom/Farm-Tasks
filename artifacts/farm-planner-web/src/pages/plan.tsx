@@ -9,7 +9,8 @@ import { FailedChanges, RefusedMoves } from '@/components/plan/failed-changes';
 import { CrewWeatherForecast } from '@/components/crew-weather-forecast';
 import { PlanTabs } from '@/components/plan/plan-tabs';
 import { PinPanel } from '@/components/plan/pin-panel';
-import { HoursReminder } from '@/components/hours/hours-reminder';
+import { ClockCard } from '@/components/clock/clock-card';
+import { RemindersAsk } from '@/components/clock/reminders';
 import { DoingNow } from '@/components/doing-now';
 import { useDoingNow } from '@/hooks/use-doing-now';
 import { useFinishJob } from '@/hooks/use-finish-job';
@@ -109,7 +110,8 @@ export default function PlanPage() {
       <div className="page-enter mx-auto w-full max-w-[3200px] px-3 py-5 md:px-8 md:py-8">
         <PageHeader eyebrow="Plan" title={isHarnold ? 'Farm plan' : 'My week'} />
         <PlanTabs isHarnold={member?.isHarnold === true} />
-        {member && <HoursReminder me={member} today={today} tasks={tasks} />}
+        {member && <ClockCard key={member.clerkId} me={member} today={today} tasks={tasks} />}
+        {member && <RemindersAsk me={member} />}
         {member && (
           <div className="mb-3 max-w-md">
             <DoingNow places={places} onStart={async (what, where) => { const task = await doingNow(what, where); setDetail({ taskId: task.id, date: today }); }} />

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const api = vi.hoisted(() => ({ hours: vi.fn(), note: vi.fn(), check: vi.fn() }));
-vi.mock('@workspace/api-client-react', async (importOriginal) => ({ ...(await importOriginal<typeof import('@workspace/api-client-react')>()), setMyTaskHours: api.hours, addCrewNote: api.note, addTrapCheck: api.check }));
+const api = vi.hoisted(() => ({ hours: vi.fn(), note: vi.fn(), check: vi.fn(), clock: vi.fn() }));
+vi.mock('@workspace/api-client-react', async (importOriginal) => ({ ...(await importOriginal<typeof import('@workspace/api-client-react')>()), setMyTaskHours: api.hours, addCrewNote: api.note, addTrapCheck: api.check, setMyClock: api.clock }));
 
 import { flushHours, queueHours, refusedHours } from '@/lib/hours-outbox';
+import { flushClock, queueClock } from '@/lib/clock-outbox';
 import { flushNotes, queueNote, refusedNotes } from '@/lib/notes-outbox';
 import { flushField, queueCheck, refusedField } from '@/lib/field-outbox';
 import { NotSaved } from './not-saved';
@@ -51,4 +52,16 @@ it('shows a refused trap check and sends it again', async () => {
   await waitFor(() => expect(screen.queryByTestId('not-saved')).toBeNull());
   expect(api.check).toHaveBeenCalledWith('c1', input);
   expect(refusedField('kit')).toEqual([]);
+});
+
+it('shows a refused day on the clock and sends it again', async () => {
+  const input = { date: '2026-12-31', start: '08:00', finish: '16:30', breakMinutes: 30, jobs: [{ taskId: 'a', hours: 8 }], submitHours: 8 };
+  queueClock('kit', input);
+  await flushClock('kit', refuse);
+  render(<NotSaved scope="kit" />);
+  expect(screen.getByTestId('not-saved').textContent).toContain('8:00 to 16:30, 30 min break, 8 h');
+  api.clock.mockResolvedValue({ clock: [], submitted: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.queryByTestId('not-saved')).toBeNull());
+  expect(api.clock).toHaveBeenCalledWith(input);
 });

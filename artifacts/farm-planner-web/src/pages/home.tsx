@@ -27,7 +27,9 @@ import { AUTH_DISABLED } from '@/lib/auth-config';
 import { activeIdentity } from '@/lib/view-as';
 import { saveMarkers } from '@/lib/save-markers';
 import { useOfflineFieldbook } from '@/lib/offline-fieldbook';
-import { HoursReminder } from '@/components/hours/hours-reminder';
+import { ClockCard } from '@/components/clock/clock-card';
+import { DayOverview } from '@/components/clock/day-overview';
+import { RemindersAsk } from '@/components/clock/reminders';
 import { TickLists } from '@/components/tick-lists';
 import { ShoppingDue } from '@/components/shopping/shopping-due';
 import { DoingNow } from '@/components/doing-now';
@@ -270,7 +272,9 @@ export default function HomePage() {
         />
 
         {needsYou > 0 && <Link href="/needs-you" data-testid="link-needs-you-home" className="mb-6 flex lg:hidden min-h-11 w-fit items-center rounded-xl bg-[hsl(42_74%_88%)] px-4 text-sm font-semibold">Needs you: {needsYou}</Link>}
-        {accountScope && member && <HoursReminder me={member} today={homeToday} tasks={offline.tasks} />}
+        {accountScope && member && <ClockCard key={member.clerkId} me={member} today={homeToday} tasks={tasks} />}
+        {accountScope && member && <DayOverview me={member} today={homeToday} tasks={tasks} team={workers} onOpen={setDetailTask} />}
+        {accountScope && member && <RemindersAsk me={member} />}
         {accountScope && (
           <div className="mb-6 max-w-md">
             <DoingNow places={places} onStart={async (what, where) => { setDetailTask(await doingNow(what, where)); }} />

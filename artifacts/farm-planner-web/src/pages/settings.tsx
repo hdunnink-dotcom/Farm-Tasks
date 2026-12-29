@@ -7,10 +7,11 @@ import { ErrorState, PageHeader, PlannerShell, SourcePill, SyncNotice } from '@/
 import { resolveDefaultLocation } from '@/lib/farm-settings-options';
 import { isSafeExternalUrl } from '@/lib/task-map-links';
 import { CALENDAR_LINK_ON, DEFAULT_WORK_DAYS } from '@workspace/planner-rules';
+import { RemindersPanel } from '@/components/clock/reminders';
 import { MapShapesPanel } from '@/components/settings/map-shapes-panel';
 import { PaySettingsPanel } from '@/components/settings/pay-settings-panel';
 import { TickListsPanel } from '@/components/settings/tick-lists-panel';
-import { farmFetch, startViewAs } from '@/lib/view-as';
+import { farmFetch, startViewAs, viewAsId } from '@/lib/view-as';
 import { ShopsTick } from '@/components/settings/shops-tick';
 import { WorkDaysRow, type WorkDaysChange } from '@/components/settings/work-days-row';
 
@@ -258,6 +259,7 @@ export default function SettingsPage() {
         <PageHeader eyebrow="The way we work" title="Settings." description="A few practical choices for the fieldbook. The shared work itself lives in one place: the connected Google Sheet." />
         {member && !member.isManager && <div className="mb-6 rounded-xl border border-[hsl(35_82%_66%/.55)] bg-[hsl(35_82%_66%/.12)] px-4 py-3 text-sm text-[hsl(var(--foreground))]" role="alert">Shared farm settings, Google Sheets, and agenda sync are managed by a farm manager. You can still create and update your assigned work from the planner.</div>}
         {saved && <div className="mb-6 flex items-center gap-2 rounded-xl border border-[hsl(76_28%_67%/.48)] bg-[hsl(76_35%_92%/.7)] px-4 py-3 text-xs font-medium text-[hsl(155_28%_29%)]" role="status" data-testid="status-settings-saved"><Check size={15} />{saved}</div>}
+        {member?.clerkId && <RemindersPanel me={{ clerkId: member.clerkId, role: member.role, isManager: member.isManager === true, isHarnold: member.isHarnold === true, viewing: Boolean(viewAsId()) }} />}
         {member?.isManager && <section className="mb-6 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5 md:p-7" data-testid="panel-team">
           <div className="flex items-start justify-between gap-4"><div><p className="font-mono text-[10px] uppercase tracking-[.15em] text-[hsl(var(--primary))]">Farm team</p><h2 className="mt-2 font-serif text-3xl text-[hsl(var(--foreground))]">Workers & access</h2><p className="mt-2 text-sm text-[hsl(var(--muted-foreground))]">Send a sign-up link. When the invited email signs in, access is linked automatically.</p></div></div>
            <div className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto]"><input value={inviteName} onChange={(event) => setInviteName(event.target.value)} placeholder="Display name" className="field-input" data-testid="input-worker-name" /><input type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="worker@example.com" className="field-input" data-testid="input-worker-email" /><label className="text-xs font-semibold"><span className="sr-only">Access level</span><select value={inviteRole} onChange={(event) => setInviteRole(event.target.value as 'manager' | 'worker')} className="field-input" data-testid="select-invite-role"><option value="worker">Worker — assigned tasks</option><option value="manager">Manager — full owner access</option></select></label><button type="button" onClick={inviteWorker} disabled={inviteSending} className="rounded-xl bg-[hsl(var(--primary))] px-4 py-2.5 text-xs font-semibold text-[hsl(var(--primary-foreground))] disabled:cursor-not-allowed disabled:opacity-60" data-testid="button-invite-worker">{inviteSending ? 'Sending…' : 'Invite member'}</button></div>

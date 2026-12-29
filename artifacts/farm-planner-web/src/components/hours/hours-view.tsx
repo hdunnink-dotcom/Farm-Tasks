@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { HoursEntry, HoursEvent, SubmittedDay, WorkTypes } from '@workspace/api-client-react';
+import type { ClockDay, HoursEntry, HoursEvent, JobTimeEntry, SubmittedDay, WorkTypes } from '@workspace/api-client-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { canEditHours, dayName, historyLine, hoursText, teamWeek, weekDays, weekStart, type TeamPerson, type TeamRow } from '@/lib/hours-week';
 import { hoursMarker, shortDay } from '@/lib/my-hours';
@@ -7,6 +7,7 @@ import { STANDARD_WORK_TYPES } from '@/hooks/use-work-types';
 import { withCurrent } from '@/lib/work-draft';
 import { dayKey, submittedStates } from '@/lib/day-check';
 import type { DayState } from '@workspace/planner-rules';
+import { ClockMark, ClockNote, clockFlag } from './clock-note';
 
 /** What a Change saves. A category is only for hours not on a job; job hours follow the job. */
 export type HoursChange = { hours: number; activity: string; note: string; category?: string };
@@ -26,7 +27,7 @@ export function SubmittedMark({ state }: { state: DayState | undefined }) {
 export type PickDay = (memberId: string, date: string) => void;
 
 /** One person's hours on one day in the team table. A tap opens that day, to add or change hours. */
-export function DayCell({ row, day, today, state, onPickDay }: { row: TeamRow; day: string; today: string; state: DayState | undefined; onPickDay?: PickDay }) {
+export function DayCell({ row, day, today, state, clocks = [], onPickDay }: { row: TeamRow; day: string; today: string; state: DayState | undefined; clocks?: ClockDay[]; onPickDay?: PickDay }) {
   const hours = row.perDay[day];
   return (
     <>
@@ -42,6 +43,7 @@ export function DayCell({ row, day, today, state, onPickDay }: { row: TeamRow; d
       ) : hours ? hoursText(hours) : ''}
       {row.lateDays.has(day) && <span aria-label="Added or changed later" title="Added or changed later" className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))] align-super" />}
       <SubmittedMark state={state} />
+      <ClockMark flag={clockFlag(clocks.find((one) => one.memberId === row.memberId && one.date === day), hours ?? 0, today)} />
     </>
   );
 }
@@ -119,10 +121,12 @@ export function EntryRow({ entry, editable, onEdit, workTypes = STANDARD_WORK_TY
   );
 }
 
-export function PersonDays({ entries, days, editable, onEdit, workTypes, totalLabel = 'Week total', emptyText = 'No hours this week.' }: {
+export function PersonDays({ entries, days, editable, onEdit, workTypes, totalLabel = 'Week total', emptyText = 'No hours this week.', clocks = [], jobTimes = [] }: {
+  /** One person's. */
+  clocks?: ClockDay[]; jobTimes?: JobTimeEntry[];
   entries: HoursEntry[]; days: string[]; editable: (entry: HoursEntry) => boolean; onEdit: EditHours; workTypes?: WorkTypes; totalLabel?: string; emptyText?: string;
 }) {
-  const worked = days.filter((day) => entries.some((entry) => entry.date === day));
+  const worked = days.filter((day) => entries.some((entry) => entry.date === day) || clocks.some((clock) => clock.date === day));
   const total = entries.reduce((sum, entry) => sum + entry.hours, 0);
   return (
     <div data-testid="hours-days">
@@ -131,12 +135,14 @@ export function PersonDays({ entries, days, editable, onEdit, workTypes, totalLa
       <div className="space-y-3">
         {worked.map((day) => {
           const onDay = entries.filter((entry) => entry.date === day);
+          const dayHours = onDay.reduce((sum, entry) => sum + entry.hours, 0);
           return (
             <section key={day} className="rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3 py-2">
               <h3 className="flex justify-between text-sm font-semibold">
                 <span>{dayName(day)}</span>
-                <span>{hoursText(onDay.reduce((sum, entry) => sum + entry.hours, 0))} h</span>
+                <span>{hoursText(dayHours)} h</span>
               </h3>
+              <ClockNote clock={clocks.find((clock) => clock.date === day)} jobHours={dayHours} jobTimes={jobTimes.filter((time) => time.date === day)} />
               <ul className="divide-y divide-[hsl(var(--border))]">
                 {onDay.map((entry) => <EntryRow key={`${entry.memberId}|${entry.taskId}|${entry.date}|${entry.hours}|${entry.activity}|${entry.note}`} entry={entry} editable={editable(entry)} onEdit={onEdit} workTypes={workTypes} />)}
               </ul>
@@ -149,7 +155,7 @@ export function PersonDays({ entries, days, editable, onEdit, workTypes, totalLa
 }
 
 /** The hours week, Monday first. Harnold sees the team; crew see their own. */
-export function HoursView({ isHarnold, meId, today, monday, entries, history, onWeek, onEdit, workTypes, submitted = [], people, onPickDay }: {
+export function HoursView({ isHarnold, meId, today, monday, entries, history, onWeek, onEdit, workTypes, submitted = [], people, onPickDay, clocks = [], jobTimes = [] }: {
   isHarnold: boolean;
   meId: string;
   today: string;
@@ -163,6 +169,8 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
   /** The team, so people without hours have a row too. */
   people?: TeamPerson[];
   onPickDay?: PickDay;
+  clocks?: ClockDay[];
+  jobTimes?: JobTimeEntry[];
 }) {
   const states = submittedStates(entries, submitted);
   const [person, setPerson] = useState<string | null>(null);
@@ -171,6 +179,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
   const shown = isHarnold ? (person ? entries.filter((entry) => entry.memberId === person) : []) : entries.filter((entry) => entry.memberId === meId);
   const editable = (entry: HoursEntry) => canEditHours(entry, { meId, isHarnold, today });
   const lines = history.filter((event) => isHarnold || event.memberId === meId).sort((a, b) => b.at.localeCompare(a.at));
+  const whose = isHarnold ? person : meId;
   const personName = rows.find((row) => row.memberId === person)?.memberName;
 
   return (
@@ -200,7 +209,7 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
                   </td>
                   {days.map((day) => (
                     <td key={day} data-testid={`hours-cell-${day}`} className="whitespace-nowrap px-1 py-1 text-center">
-                      <DayCell row={row} day={day} today={today} state={states.get(dayKey(row.memberId, day))} onPickDay={onPickDay} />
+                      <DayCell row={row} day={day} today={today} state={states.get(dayKey(row.memberId, day))} clocks={clocks} onPickDay={onPickDay} />
                     </td>
                   ))}
                   <td data-testid="hours-total" className="px-2 py-1 text-right font-semibold">{hoursText(row.total)}</td>
@@ -210,12 +219,12 @@ export function HoursView({ isHarnold, meId, today, monday, entries, history, on
           </table>
         </div>
       )}
-      {isHarnold && !person && rows.length > 0 && <p className={`text-xs ${muted}`}>Tap a name to see their days{onPickDay ? ', or a day to add or change hours' : ''}. A tick marks a submitted day, a dot hours added or changed later.</p>}
+      {isHarnold && !person && rows.length > 0 && <p className={`text-xs ${muted}`}>Tap a name to see their days{onPickDay ? ', or a day to add or change hours' : ''}. A tick marks a submitted day, a dot hours added or changed later, a clock that the clock and the job hours differ.</p>}
 
       {(!isHarnold || person) && (
         <section>
           {personName && <h2 className="detail-label mb-2">{personName}</h2>}
-          <PersonDays entries={shown} days={days} editable={editable} onEdit={onEdit} workTypes={workTypes} />
+          <PersonDays entries={shown} days={days} editable={editable} onEdit={onEdit} workTypes={workTypes} clocks={clocks.filter((clock) => clock.memberId === whose)} jobTimes={jobTimes.filter((time) => time.memberId === whose)} />
         </section>
       )}
 

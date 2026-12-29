@@ -57,3 +57,38 @@ self.addEventListener("fetch", (event) => {
       })),
   );
 });
+// Reminders. The server sends a title, a text, the page to open and a tag.
+self.addEventListener("push", (event) => {
+  let message = {};
+  try {
+    message = event.data.json();
+  } catch {
+    // A phone may block an app that gets a message and shows nothing.
+  }
+  event.waitUntil(self.registration.showNotification(message.title || "Farm Planner", {
+    body: message.body || "Open the app to see your day.",
+    tag: message.tag || "farm",
+    icon: "./icon-192.png",
+    badge: "./icon-32.png",
+    data: { url: message.url || "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const home = self.registration.scope;
+  const asked = new URL(String(event.notification.data?.url ?? "/").replace(/^\/(?!\/)/, ""), home);
+  const url = asked.origin === self.location.origin ? asked.href : home;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
+      const open = windows.find((client) => client.url.startsWith(home));
+      if (!open) return self.clients.openWindow(url);
+      try {
+        await open.focus();
+        return await open.navigate(url);
+      } catch {
+        return self.clients.openWindow(url);
+      }
+    }),
+  );
+});

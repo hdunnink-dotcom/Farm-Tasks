@@ -36,7 +36,7 @@ Hours (app is the master record)
   └─> Reports (later)
 ```
 
-Pinning a job and clocking on are the same tap. Switching the pin switches the job the hours go to.
+Built on 29 December: Clock in and Clock out are their own buttons, one start, finish and break a day. The pin times each job, and clocking out fills the job hours from those times. Every change to the clock is logged.
 
 ## Phase 1: flexible planner
 

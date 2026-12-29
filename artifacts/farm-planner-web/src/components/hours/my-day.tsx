@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import type { FarmTask, HoursEntry, WorkTypes } from '@workspace/api-client-react';
-import { dayState, taskDays } from '@workspace/planner-rules';
+import type { ClockDay, FarmTask, HoursEntry, JobTimeEntry, WorkTypes } from '@workspace/api-client-react';
+import { breakFor, clockProblem, clockSpan, dayState, suggestDay, taskDays, type ClockTimes } from '@workspace/planner-rules';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { findJobs } from '@/lib/day-check';
 import { hoursText } from '@/lib/hours-week';
 import { dayName, shiftDay, shortDay } from '@/lib/my-hours';
+import { TimesFields } from '@/components/clock/times-fields';
+import { ClockNote, clockTimes } from './clock-note';
 import { EntryRow, type EditHours } from './hours-view';
 import { OtherHoursForm, type OtherHoursInput } from './other-hours-form';
 
@@ -41,8 +43,35 @@ function JobLine({ task, day, onAdd }: { task: FarmTask; /** Shown to tell jobs 
   );
 }
 
+function TimesEditor({ clock, jobTimes, onSave, onClose }: { clock?: ClockDay; jobTimes: JobTimeEntry[]; onSave: (times: ClockTimes) => Promise<unknown>; onClose: () => void }) {
+  const [day, setDay] = useState<ClockTimes>(() => {
+    if (clock?.finish) return clockTimes(clock);
+    const { start, finish } = suggestDay({ times: jobTimes.map((time) => ({ taskId: time.taskId, start: time.start, finish: time.finish || null })), start: clock?.start ?? null, now: null });
+    return { start, finish, breakMinutes: breakFor(clockSpan(start, finish) ?? 0) };
+  });
+  const [problem, setProblem] = useState('');
+  const [saving, setSaving] = useState(false);
+  const save = (times: ClockTimes) => {
+    const wrong = times.start ? clockProblem(times) : null;
+    if (wrong) return setProblem(wrong);
+    setSaving(true);
+    onSave(times).then(onClose, (cause: unknown) => setProblem(problemText(cause, 'Could not save the times.'))).finally(() => setSaving(false));
+  };
+  return (
+    <div className="mt-2 rounded-xl border border-[hsl(var(--border))] p-3">
+      <TimesFields day={day} onChange={(next) => { setDay(next); setProblem(''); }} />
+      {problem && <p role="alert" className="mt-2 rounded-lg bg-[hsl(42_74%_88%)] p-2 text-sm">{problem}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" disabled={saving} onClick={() => save(day)} className={primary}>Save the times</button>
+        <button type="button" onClick={onClose} className={outline}>Cancel</button>
+        {clock && <button type="button" disabled={saving} onClick={() => save({ start: '', finish: '', breakMinutes: 0 })} className={`${button} underline`}>Take off the clock</button>}
+      </div>
+    </div>
+  );
+}
+
 /** The end of day check: the day's hours with the total, to change, add to and submit. A manager can do the same for someone else, but not submit it. */
-export function MyDay({ person, date, today, earliest, entries, jobs, allJobs, submittedHours, workTypes, loading = false, onDate, onEdit, onAddJob, onAddOther, onSubmit }: {
+export function MyDay({ person, date, today, earliest, entries, jobs, allJobs, submittedHours, workTypes, loading = false, onDate, onEdit, onAddJob, onAddOther, onSubmit, clock, jobTimes = [], onClock }: {
   /** Whose day it is, when it is not my own. */
   person?: string;
   date: string;
@@ -65,14 +94,19 @@ export function MyDay({ person, date, today, earliest, entries, jobs, allJobs, s
   onAddJob: (task: FarmTask, hours: number) => Promise<unknown>;
   onAddOther: (input: OtherHoursInput) => Promise<unknown>;
   onSubmit: (hours: number) => Promise<unknown>;
+  clock?: ClockDay;
+  jobTimes?: JobTimeEntry[];
+  /** Saves the start, finish and break; a blank start takes the day off the clock. */
+  onClock?: (times: ClockTimes) => Promise<unknown>;
 }) {
+  const [timing, setTiming] = useState(false);
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState('');
   const total = entries.reduce((sum, entry) => sum + entry.hours, 0);
   const state = dayState(total, submittedHours);
-  const go = (days: number) => { setAdding(false); setSearch(''); setProblem(''); onDate(shiftDay(date, days)); };
+  const go = (days: number) => { setAdding(false); setTiming(false); setSearch(''); setProblem(''); onDate(shiftDay(date, days)); };
   const submit = () => {
     setSending(true);
     setProblem('');
@@ -88,6 +122,11 @@ export function MyDay({ person, date, today, earliest, entries, jobs, allJobs, s
       </div>
       {loading ? <p className={`py-3 text-sm ${muted}`}>Loading the hours.</p> : (
         <>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <ClockNote clock={clock} jobHours={total} jobTimes={jobTimes} />
+            {onClock && !timing && <button type="button" onClick={() => setTiming(true)} className={`${button} shrink-0 underline`}>{clock ? 'Change the times' : 'Add start and finish'}</button>}
+          </div>
+          {onClock && timing && <TimesEditor key={date} clock={clock} jobTimes={jobTimes} onSave={onClock} onClose={() => setTiming(false)} />}
           <ul className="mt-2 divide-y divide-[hsl(var(--border))]">
             {entries.map((entry) => <EntryRow key={`${entry.taskId}|${entry.hours}|${entry.activity}|${entry.note}`} entry={entry} editable onEdit={onEdit} workTypes={workTypes} />)}
           </ul>

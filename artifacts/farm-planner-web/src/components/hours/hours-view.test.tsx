@@ -121,3 +121,18 @@ it('ticks submitted days in the team week', () => {
   renderView({ submitted: [{ memberId: 'kit', memberName: 'Kit', date: '2026-12-14', hours: 2, submittedAt: '' }, { memberId: 'lou', memberName: 'Lou', date: '2026-12-14', hours: 99, submittedAt: '' }] });
   expect(screen.getAllByRole('img').map((mark) => mark.getAttribute('aria-label')).sort()).toEqual(['Changed after submitting', 'Submitted']);
 });
+
+it('flags a day whose clock and job hours differ, and shows the times by person', () => {
+  const clocks = [
+    { memberId: 'kit', memberName: 'Kit', date: '2026-12-14', start: '08:00', finish: '12:00', breakMinutes: 0, changedByName: '' },
+    { memberId: 'lou', memberName: 'Lou', date: '2026-12-14', start: '08:00', finish: '09:30', breakMinutes: 0, changedByName: '' },
+    { memberId: 'lou', memberName: 'Lou', date: '2026-12-15', start: '08:00', finish: '', breakMinutes: 0, changedByName: '' },
+  ];
+  renderView({ clocks });
+  const cell = (who: string, day: string) => within(screen.getByTestId(`hours-row-${who}`)).getByTestId(`hours-cell-${day}`);
+  expect(within(cell('kit', '2026-12-14')).getByRole('img', { name: '4 h on the clock, 2 h on jobs' })).toBeTruthy();
+  expect(within(cell('lou', '2026-12-14')).queryByRole('img')).toBeNull();
+  expect(within(cell('lou', '2026-12-15')).getByRole('img', { name: 'Clocked in and never out' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Kit' }));
+  expect(screen.getByTestId('hours-days').textContent).toContain('8:00 to 12:00, no break: 4 h on the clock');
+});

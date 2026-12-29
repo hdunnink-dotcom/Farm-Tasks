@@ -34,7 +34,10 @@ Built on `claude/admiring-pasteur-n2vo2t`, one step at a time. Nothing goes to m
 - At 6 pm Auckland time on a person's work day, anyone who hasn't submitted gets one email with a link. Odd jobs people only get it on a day they have a job. Nothing is sent on days off.
 - The reminder runs on the 30 minute tick, so it goes out between 6 and 6.30 pm.
 - The email needs the Gmail send permission. Until Harnold reconnects Google, the app shows the reminder on screen only.
-- No start and finish clock.
+- Since 29 December there is a clock too. Clock in and Clock out are on the home screen and the Plan. Clocking out opens the day with start, finish, break and the jobs filled in, and one tap saves and submits it.
+- Payroll keeps using the job hours. The clock is the check: the Hours page and the month check show days where the two differ, or where nobody clocked out.
+- The 6 pm reminder is now a phone notification. The email is only used for someone without one, once Gmail may send.
+- A morning notification (7 am, the time is in Settings) opens Today with the jobs of the day. Only on days with work.
 
 ## Step 3: month approval and sending
 

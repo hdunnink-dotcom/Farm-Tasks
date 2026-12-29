@@ -13,7 +13,7 @@ export function usePhoneStart(member: { isHarnold?: boolean } | null | undefined
   const isHarnold = Boolean(member?.isHarnold);
   useEffect(() => {
     if (!known) return;
-    const path = phoneStartPath({ width: window.innerWidth, isHarnold, started: readStarted(), location });
+    const path = phoneStartPath({ width: window.innerWidth, isHarnold, started: readStarted(), location, search: window.location.search });
     try { sessionStorage.setItem(PHONE_START_KEY, '1'); } catch { /* private browsing */ }
     if (path) navigate(path, { replace: true });
     // Only when the member first becomes known, not on every page change.

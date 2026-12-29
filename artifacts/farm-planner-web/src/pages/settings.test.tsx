@@ -30,6 +30,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ setQueryData: vi.fn(), invalidateQueries: vi.fn() }),
 }));
 
+vi.mock('@/components/clock/reminders', () => ({ RemindersPanel: () => null }));
 vi.mock('@/components/farm-planner', () => ({
   ErrorState: () => null,
   PageHeader: () => null,

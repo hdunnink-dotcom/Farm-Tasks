@@ -67,4 +67,10 @@ describe('TimesheetPrint', () => {
     const css = readFileSync(`${process.cwd()}/src/index.css`, 'utf8').replace(/\s+/g, ' ');
     expect(css).toContain('body:has(.print-timesheets) { page: timesheet; }');
   });
+
+  it('prints start and finish once for each day', () => {
+    const clocks = [{ memberId: 'kit', memberName: 'Kit', date: '2026-09-02', start: '08:02', finish: '10:32', breakMinutes: 30, changedByName: '' }];
+    render(<TimesheetPrint {...props} entries={[...entries, entry({ taskId: 'z', taskTitle: 'Water' })]} clocks={clocks} memberId="kit" />);
+    expect(screen.getByTestId('timesheet-page-kit').textContent!.match(/8:02 to 10:32, 30 min break/g)).toHaveLength(1);
+  });
 });

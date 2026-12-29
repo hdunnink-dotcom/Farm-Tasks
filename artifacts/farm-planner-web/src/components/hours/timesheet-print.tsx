@@ -1,4 +1,5 @@
-import type { HoursEntry } from '@workspace/api-client-react';
+import type { ClockDay, HoursEntry } from '@workspace/api-client-react';
+import { spanText } from '@workspace/planner-rules';
 import { categoryTotals, payRef, periodLabel, periodRange, personSummaries, printHours, timesheetRows } from '@/lib/hours-summary';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -40,9 +41,10 @@ function Footer({ reference }: { reference: string }) {
   return <p className="mt-5 border-t border-[#ccc] pt-2 text-[7pt] text-[#999]">Mahakaruna Farm | Ngatimoti, Nelson, NZ | Ref: {reference}</p>;
 }
 
-function PersonPage({ memberId, name, entries, month, reference }: { memberId: string; name: string; entries: HoursEntry[]; month: string; reference: string }) {
+function PersonPage({ memberId, name, entries, clocks, month, reference }: { memberId: string; name: string; entries: HoursEntry[]; clocks: ClockDay[]; month: string; reference: string }) {
   const rows = timesheetRows(entries, memberId);
   const total = rows.reduce((sum, row) => sum + row.hours, 0);
+  const times = new Map(clocks.filter((day) => day.memberId === memberId && day.finish).map((day) => [day.date, spanText(day)]));
   return (
     <section data-testid={`timesheet-page-${memberId}`} className="timesheet-page">
       <Header title={`Timesheet - ${name} - ${month}`} reference={reference} />
@@ -65,7 +67,7 @@ function PersonPage({ memberId, name, entries, month, reference }: { memberId: s
               <td className={td}>{row.activity}</td>
               <td className={td}>{row.job}</td>
               <td className={`${td} text-right font-mono text-[8pt]`}>{printHours(row.hours)}</td>
-              <td className={`${td} timesheet-note text-[7.5pt] italic text-[#666]`}>{row.note}</td>
+              <td className={`${td} timesheet-note text-[7.5pt] italic text-[#666]`}>{rows[index - 1]?.date !== row.date && times.has(row.date) && <span className="block not-italic">{times.get(row.date)}</span>}{row.note}</td>
             </tr>
           ))}
           <tr data-testid="timesheet-total" className="border-t-2 border-[#3d5a3e] bg-[#eaf0ea] font-bold">
@@ -102,9 +104,10 @@ function PersonPage({ memberId, name, entries, month, reference }: { memberId: s
  * Monthly timesheets for printing, laid out like the budget sheet's payroll PDFs.
  * Hours only: pay, the budget and sending come with the month approval.
  */
-export function TimesheetPrint({ monthStart, entries, memberId, preparedOn }: {
+export function TimesheetPrint({ monthStart, entries, clocks = [], memberId, preparedOn }: {
   monthStart: string;
   entries: HoursEntry[];
+  clocks?: ClockDay[];
   /** One person's timesheet, or null for the summary and everyone's. */
   memberId: string | null;
   preparedOn: string;
@@ -166,7 +169,7 @@ export function TimesheetPrint({ monthStart, entries, memberId, preparedOn }: {
         </section>
       )}
       {people.map((person) => (
-        <PersonPage key={person.memberId} memberId={person.memberId} name={person.memberName} entries={inMonth} month={month} reference={reference} />
+        <PersonPage key={person.memberId} memberId={person.memberId} name={person.memberName} entries={inMonth} clocks={clocks} month={month} reference={reference} />
       ))}
     </div>
   );

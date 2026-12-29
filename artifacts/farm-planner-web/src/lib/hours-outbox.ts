@@ -25,3 +25,10 @@ export function flushHours(scope: string, send: (entry: HoursEntry) => Promise<u
 export const refusedHours = (scope: string) => readRefused<HoursEntry>(key(scope));
 /** Without a message the entry goes off the list. */
 export const setRefusedHours = (scope: string, entry: QueuedHours, message?: string) => setRefused<HoursEntry>(key(scope), same, entry, message);
+
+/** Takes waiting hours off the phone, because the whole day was filled in after them. */
+export function dropHours(scope: string, date: string, taskIds: string[]): void {
+  const before = pendingHours(scope);
+  const left = before.filter((entry) => entry.date !== date || !taskIds.includes(entry.taskId));
+  if (left.length < before.length) writeOutbox<HoursEntry>(key(scope), left);
+}

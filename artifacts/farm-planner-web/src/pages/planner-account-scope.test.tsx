@@ -129,6 +129,8 @@ vi.mock('@/components/compact-task-create', () => ({
   CompactTaskCreate: () => null,
 }));
 
+vi.mock('@/components/clock/reminders', () => ({ RemindersAsk: () => null, RemindersPanel: () => null }));
+vi.mock('@/components/clock/clock-card', () => ({ ClockCard: () => null }));
 vi.mock('@/components/tick-lists', () => ({ TickLists: () => null }));
 vi.mock('@/components/monthly-overview', () => ({
   MonthlyOverview: () => null,

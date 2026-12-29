@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getListFarmTasksQueryKey, getListHoursQueryKey, listFarmTasks, listHours, setMemberOtherHours, setMemberTaskHours, setMyOtherHours, setMyTaskHours, submitMyDay,
+  getListFarmTasksQueryKey, getListHoursQueryKey, listFarmTasks, listHours, setMemberClock, setMemberOtherHours, setMemberTaskHours, setMyClock, setMyOtherHours, setMyTaskHours, submitMyDay,
   type FarmTask, type HoursEntry,
 } from '@workspace/api-client-react';
-import { aucklandDate } from '@workspace/planner-rules';
+import { aucklandDate, type ClockTimes } from '@workspace/planner-rules';
 import { PageHeader, PlannerShell } from '@/components/farm-planner';
 import { HoursView, type HoursChange } from '@/components/hours/hours-view';
 import { HoursWide } from '@/components/hours/hours-wide';
@@ -132,6 +132,17 @@ export default function HoursPage() {
     refresh();
   };
 
+  const setClock = async ({ start, finish, breakMinutes }: ClockTimes) => {
+    const times = { date: myDate, start, finish: finish ?? '', breakMinutes };
+    try {
+      await (other ? setMemberClock(other.id, times) : setMyClock(times));
+    } catch (cause) {
+      throw new Error(serverMessage(cause, 'Could not save the times.'));
+    }
+    toast({ title: start ? 'Times saved.' : 'Taken off the clock.' });
+    await queryClient.invalidateQueries({ queryKey: ['/api/hours'] });
+  };
+
   const submit = async (hours: number) => {
     try {
       await submitMyDay({ date: myDate, hours });
@@ -169,6 +180,9 @@ export default function HoursPage() {
       onAddJob={addJobHours}
       onAddOther={addOther}
       onSubmit={submit}
+      clock={myDay.data?.clocks?.find((day) => day.memberId === dayOwner)}
+      jobTimes={(myDay.data?.jobTimes ?? []).filter((time) => time.memberId === dayOwner)}
+      onClock={setClock}
     />
   ));
 
@@ -176,7 +190,7 @@ export default function HoursPage() {
     <PlannerShell>
       <div className={`page-enter mx-auto w-full px-4 py-5 md:px-8 md:py-8 ${wide ? 'max-w-[2400px]' : 'max-w-3xl'}`}>
         {printing && mode === 'month' && (
-          <TimesheetPrint monthStart={start} entries={period.data?.entries ?? []} memberId={printing === 'all' ? null : printing} preparedOn={today} />
+          <TimesheetPrint monthStart={start} entries={period.data?.entries ?? []} clocks={period.data?.clocks} memberId={printing === 'all' ? null : printing} preparedOn={today} />
         )}
         <div className="print:hidden">
         <PageHeader eyebrow="Timesheet" title="Hours" />
@@ -211,6 +225,8 @@ export default function HoursPage() {
               submitted={period.data?.days}
               team={team}
               onPickDay={pickDay}
+              clocks={period.data?.clocks}
+              jobTimes={period.data?.jobTimes}
               onPrint={(memberId) => setPrinting(memberId ?? 'all')}
               loading={!period.data}
               monthPanel={me.isHarnold ? <MonthPanel key={start} month={start.slice(0, 7)} /> : null}
@@ -231,6 +247,8 @@ export default function HoursPage() {
               submitted={period.data?.days}
               people={isHarnold ? team : undefined}
               onPickDay={isHarnold ? pickDay : undefined}
+              clocks={period.data?.clocks}
+              jobTimes={period.data?.jobTimes}
             />
           </div>
         )}

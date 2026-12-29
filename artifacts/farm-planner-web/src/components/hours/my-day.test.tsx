@@ -82,4 +82,24 @@ describe('MyDay', () => {
     expect((screen.getByRole('button', { name: 'Previous day' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: /Submit|work this day/ })).toBeNull();
   });
+
+  it('shows the clock beside the hours, and lets it be put right', async () => {
+    const clock = { memberId: 'kit', memberName: 'Kit', date: TODAY, start: '08:02', finish: '16:32', breakMinutes: 30, changedByName: '' };
+    const jobTimes = [{ memberId: 'kit', date: TODAY, taskId: 'a', taskTitle: 'Mow rows', start: '08:10', finish: '12:00' }];
+    const onClock = vi.fn().mockResolvedValue({});
+    renderDay({ clock, jobTimes, onClock });
+    const note = screen.getByTestId('clock-note');
+    expect(note.textContent).toContain('8:02 to 16:32, 30 min break: 8 h on the clock');
+    expect(note.textContent).toContain('1.5 h not on a job');
+    expect(note.textContent).toContain('Mow rows 8:10 to 12:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Change the times' }));
+    fireEvent.change(screen.getByLabelText('Finish'), { target: { value: '15:02' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save the times' }));
+    await waitFor(() => expect(onClock).toHaveBeenCalledWith({ start: '08:02', finish: '15:02', breakMinutes: 30 }));
+  });
+
+  it('can put a day on the clock that was not', () => {
+    renderDay({ onClock: vi.fn() });
+    expect(screen.getByRole('button', { name: 'Add start and finish' })).toBeTruthy();
+  });
 });
