@@ -130,7 +130,7 @@ router.put("/hours/me/clock", async (req, res): Promise<void> => {
       const category = currentCategory(line.category);
       if ("error" in checked) { res.status(400).json(checked); return; }
       if (!category) { res.status(400).json({ error: "Choose what the other hours were for." }); return; }
-      other.push({ category, activity: line.activity.trim(), minutes: checked.minutes });
+      other.push({ category, activity: line.activity.trim(), minutes: checked.minutes, note: line.note?.trim() || undefined });
     }
     await answerClock(req, res, member, {
       memberId: member.clerkId, memberName: member.displayName, byId: member.clerkId, byName: member.displayName,

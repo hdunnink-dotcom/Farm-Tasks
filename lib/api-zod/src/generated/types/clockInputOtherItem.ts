@@ -10,4 +10,6 @@ export type ClockInputOtherItem = {
   category: string;
   activity: string;
   hours: number;
+  /** @maxLength 1000 */
+  note?: string;
 };

@@ -76,8 +76,13 @@ describe("sharing the day out over the jobs", () => {
   it("uses the timed hours first and puts what is left on the untimed jobs", () => {
     expect(shareHours(8, [job("a", { timed: 185 }), job("b", { estimate: 4 })])).toEqual({ a: 3, b: 5 });
   });
-  it("shares what is left over the timed jobs when every job was timed", () => {
-    expect(shareHours(8, [job("a", { timed: 180 }), job("b", { timed: 60 })])).toEqual({ a: 6, b: 2 });
+  it("leaves time next to the timed jobs open for small jobs, and rounds a quarter hour away", () => {
+    const jobs = [job("a", { timed: 240 }), job("b", { timed: 210 })];
+    expect(shareHours(8, jobs)).toEqual({ a: 4, b: 3.5 });
+    expect(shareHours(7.75, jobs)).toEqual({ a: 4.25, b: 3.5 });
+  });
+  it("shares all of it over the timed jobs when asked", () => {
+    expect(shareHours(8, [job("a", { timed: 180 }), job("b", { timed: 60 })], true)).toEqual({ a: 6, b: 2 });
   });
   it("shrinks timed hours that add up to more than the day", () => {
     expect(shareHours(4, [job("a", { timed: 360 }), job("b", { timed: 120 }), job("c", { estimate: 3 })])).toEqual({ a: 3, b: 1, c: 0 });

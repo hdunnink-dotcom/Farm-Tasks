@@ -113,8 +113,9 @@ function split(quarters: number, weights: number[]): number[] {
 /**
  * Shares the hours of a day out over its jobs, so a person only corrects what is wrong:
  * what they filled in stays, timed jobs come next, and the planned hours decide the rest.
+ * Half an hour or more next to timed jobs stays open, for the small jobs in between, unless all of it is to go on the jobs.
  */
-export function shareHours(dayHours: number, jobs: ShareJob[]): Record<string, number> {
+export function shareHours(dayHours: number, jobs: ShareJob[], all = false): Record<string, number> {
   const shared: Record<string, number> = {};
   for (const job of jobs) shared[job.id] = job.fixed ?? 0;
   let left = Math.max(0, Math.round((dayHours - jobs.reduce((sum, job) => sum + (job.fixed ?? 0), 0)) * 4));
@@ -125,7 +126,7 @@ export function shareHours(dayHours: number, jobs: ShareJob[]): Record<string, n
 
   const timedQuarters = timed.map((job) => Math.round(job.timed / 15));
   const timedSum = timedQuarters.reduce((sum, quarters) => sum + quarters, 0);
-  if (timedSum >= left || !untimed.length) {
+  if (timedSum >= left || (!untimed.length && (all || left - timedSum < 2))) {
     give(timed, split(left, timedQuarters));
     if (timed.length) left = 0;
   } else {

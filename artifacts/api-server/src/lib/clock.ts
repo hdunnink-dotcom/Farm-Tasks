@@ -22,7 +22,7 @@ export type ClockSave = ClockTimes & {
   tap?: boolean;
   /** Hours on jobs that day; 0 removes them. */
   jobs?: Array<{ taskId: string; taskTitle: string; category: string; minutes: number }>;
-  other?: Array<{ category: string; activity: string; minutes: number }>;
+  other?: Array<{ category: string; activity: string; minutes: number; note?: string }>;
   /** The day's total the person saw. */
   submitHours?: number;
 };
@@ -59,8 +59,8 @@ export async function saveClock(input: ClockSave): Promise<{ saved: ClockDayReco
     const saved = await writeClock(tx, input);
     const person = { memberId: input.memberId, memberName: input.memberName, date: input.date, byId: input.byId, byName: input.byName };
     for (const { taskId, taskTitle, category, minutes } of input.jobs ?? []) await writeHours(tx, { ...person, taskId, taskTitle, category, minutes });
-    for (const { category, activity, minutes } of input.other ?? []) {
-      await writeHours(tx, { ...person, taskId: otherHoursId(category, activity), taskTitle: otherHoursTitle(category, activity), category, activity, minutes });
+    for (const { category, activity, minutes, note } of input.other ?? []) {
+      await writeHours(tx, { ...person, taskId: otherHoursId(category, activity), taskTitle: otherHoursTitle(category, activity), category, activity, minutes, note });
     }
     const day = input.submitHours === undefined ? null : await submitDayIn(tx, { ...person, hours: input.submitHours });
     return { saved: saved && toDay(saved), submitted: day !== null };

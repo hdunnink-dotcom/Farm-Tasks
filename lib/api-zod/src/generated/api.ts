@@ -1230,6 +1230,8 @@ export const setMyClockBodyBreakMinutesMultipleOf = 1;
 
 export const setMyClockBodyJobsMax = 40;
 
+export const setMyClockBodyOtherItemNoteMax = 1000;
+
 export const setMyClockBodyOtherMax = 20;
 
 
@@ -1247,7 +1249,8 @@ export const SetMyClockBody = zod.object({
   "other": zod.array(zod.object({
   "category": zod.string(),
   "activity": zod.string(),
-  "hours": zod.number()
+  "hours": zod.number(),
+  "note": zod.string().max(setMyClockBodyOtherItemNoteMax).optional()
 })).max(setMyClockBodyOtherMax).optional().describe('Hours that are not on a job.'),
   "submitHours": zod.number().optional().describe('The day\'s total the person saw. Submits the day when that is what is saved.')
 })

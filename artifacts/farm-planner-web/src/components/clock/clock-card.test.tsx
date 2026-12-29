@@ -62,14 +62,50 @@ it('says what is left over, and takes other work', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Clock out' }));
   const sheet = screen.getByRole('dialog');
   expect(sheet.textContent).toContain('8 h is not on a job yet');
-  fireEvent.click(within(sheet).getByRole('button', { name: 'Add something else' }));
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Something else' }));
   fireEvent.change(within(sheet).getByLabelText('Main category'), { target: { value: MAIN_CATEGORIES[0] } });
   const type = within(sheet).getByLabelText('Type of work') as HTMLSelectElement;
   fireEvent.change(type, { target: { value: type.options[1]!.value } });
   fireEvent.click(within(sheet).getByRole('button', { name: 'Add it' }));
   expect(sheet.textContent).not.toContain('not on a job yet');
   fireEvent.click(within(sheet).getByRole('button', { name: 'Save and submit' }));
-  await waitFor(() => expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ jobs: [], other: [{ category: MAIN_CATEGORIES[0], activity: type.options[1]!.value, hours: 8 }], submitHours: 8 })));
+  await waitFor(() => expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ jobs: [], other: [{ category: MAIN_CATEGORIES[0], activity: type.options[1]!.value, hours: 8, note: '' }], submitHours: 8 })));
+});
+
+it('leaves the half hour between timed jobs open, and names it with one tap', async () => {
+  api.time = '16:30';
+  const time = (taskId: string, start: string, finish: string) => ({ memberId: 'kit', date: TUESDAY, taskId, taskTitle: `Job ${taskId}`, start, finish });
+  api.list.mockResolvedValue(hours({ clocks: [clock(TUESDAY, '08:00')], jobTimes: [time('a', '08:00', '12:00'), time('b', '12:30', '16:00')] }));
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Clock out' }));
+  const sheet = screen.getByRole('dialog');
+  expect(within(sheet).getByTestId('clock-gap').textContent).toContain('0.5 h is not on a job yet');
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Cleaning tools' }));
+  expect(within(sheet).queryByTestId('clock-gap')).toBeNull();
+  fireEvent.change(within(sheet).getByLabelText('What did you do? (optional)'), { target: { value: 'Cleaned the weedwackers' } });
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Save and submit' }));
+  await waitFor(() => expect(api.save).toHaveBeenCalledWith(expect.objectContaining({
+    jobs: [{ taskId: 'a', hours: 4 }, { taskId: 'b', hours: 3.5 }],
+    other: [{ category: 'Property & Grounds', activity: 'Machinery and vehicle upkeep', hours: 0.5, note: 'Cleaned the weedwackers' }], submitHours: 8,
+  })));
+});
+
+it('takes half an hour for a small job off jobs that were shared out, and can put open time on the jobs', async () => {
+  api.time = '16:32';
+  api.list.mockResolvedValue(hours({ clocks: [clock(TUESDAY, '08:02')] }));
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Clock out' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Tidying up' }));
+  expect((screen.getByLabelText('Hours on Property & Grounds, Yard and storage tidy') as HTMLInputElement).value).toBe('0.5');
+  expect((screen.getByLabelText('Hours on Job a') as HTMLInputElement).value).toBe('5.75');
+  cleanup();
+  api.list.mockResolvedValue(hours({ clocks: [clock(TUESDAY, '08:02')], jobTimes: [{ memberId: 'kit', date: TUESDAY, taskId: 'a', taskTitle: 'Job a', start: '08:02', finish: '12:02' }] }));
+  show({ tasks: [job('a', 6)] });
+  fireEvent.click(await screen.findByRole('button', { name: 'Clock out' }));
+  expect(screen.getByTestId('clock-gap').textContent).toContain('4 h is not on a job yet');
+  fireEvent.click(screen.getByRole('button', { name: 'Put it on my jobs' }));
+  expect((screen.getByLabelText('Hours on Job a') as HTMLInputElement).value).toBe('8');
+  expect(screen.queryByTestId('clock-gap')).toBeNull();
 });
 
 it('keeps other work that is still on the phone when the day is opened again', async () => {
@@ -88,7 +124,7 @@ it('adds to other work of the same kind that is saved already', async () => {
   api.list.mockResolvedValue(hours({ clocks: [clock(TUESDAY, '08:02')], entries: [{ memberId: 'kit', date: TUESDAY, taskId: 'other-1', taskTitle: 'Other', category: MAIN_CATEGORIES[0], activity: 'General admin', hours: 2 }] }));
   show({ tasks: [] });
   fireEvent.click(await screen.findByRole('button', { name: 'Clock out' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add something else' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Something else' }));
   fireEvent.change(screen.getByLabelText('Main category'), { target: { value: MAIN_CATEGORIES[0] } });
   const type = screen.getByLabelText('Type of work') as HTMLSelectElement;
   fireEvent.change(type, { target: { value: 'General admin' } });

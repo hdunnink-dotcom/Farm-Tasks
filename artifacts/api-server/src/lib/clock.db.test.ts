@@ -50,11 +50,12 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("the clock on real tables", () => {
     await clock.saveClock(times());
     const done = await clock.saveClock({
       ...times({ finish: "16:32", breakMinutes: 30 }), submitHours: 8,
-      jobs: [job("a", 360), job("none", 0)], other: [{ category: "Others", activity: "Driving", minutes: 120 }],
+      jobs: [job("a", 360), job("none", 0)], other: [{ category: "Others", activity: "Driving", minutes: 120, note: "Picked up stakes" }],
     });
     expect(done.submitted).toBe(true);
     const entries = await tables.db.select().from(tables.farmWorkEntries);
     expect(entries.map((entry) => [entry.taskTitle, entry.minutes]).sort()).toEqual([["Others: Driving", 120], ["a", 360]]);
+    expect(entries.find((entry) => entry.taskTitle === "Others: Driving")?.note).toBe("Picked up stakes");
     expect((await tables.db.select().from(tables.farmWorkDays))[0]).toMatchObject({ memberId: "kit", submittedMinutes: 480 });
     await tables.db.update(tables.farmWorkEntries).set({ note: "Hot day", activity: "Mowing" }).where(eq(tables.farmWorkEntries.taskId, "a"));
     // Sent again after a lost reply: the same day, nothing twice.

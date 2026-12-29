@@ -2761,6 +2761,7 @@ components:
               category: { type: string }
               activity: { type: string }
               hours: { type: number }
+              note: { type: string, maxLength: 1000 }
             required: [category, activity, hours]
         submitHours: { type: number, description: "The day's total the person saw. Submits the day when that is what is saved." }
       required: [date, start, finish, breakMinutes]

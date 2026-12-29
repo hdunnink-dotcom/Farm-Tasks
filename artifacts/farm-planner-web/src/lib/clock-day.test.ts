@@ -44,7 +44,8 @@ it('fills the open jobs from the time on them and the plan, and leaves filled in
   const day = { start: '08:00', finish: '16:30', breakMinutes: 30 };
   const times = [{ taskId: 'b', start: '10:00', finish: '12:00' }];
   expect(fillRows(rows, {}, 0, day, times)).toEqual({ a: 2, b: 2, c: 4 });
-  expect(fillRows(rows, { c: 1 }, 1, day, times)).toEqual({ a: 2, b: 4, c: 1 });
+  expect(fillRows(rows, { c: 1 }, 1, day, times)).toEqual({ a: 2, b: 2, c: 1 });
+  expect(fillRows(rows, { c: 1 }, 1, day, times, true)).toEqual({ a: 2, b: 4, c: 1 });
 });
 
 it('finds the last day that was never finished', () => {

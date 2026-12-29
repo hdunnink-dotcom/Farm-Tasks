@@ -51,11 +51,11 @@ export function dayRows({ data, tasks, memberId, date, waitingHours, waiting }: 
   return [...rows.values()];
 }
 
-/** Hours for every job: what was filled in or changed stays, the rest is shared out. */
-export function fillRows(rows: DayRow[], changed: Record<string, number>, otherHours: number, day: ClockTimes, times: JobTime[]): Record<string, number> {
+/** Hours for every job: what was filled in or changed stays, the rest is shared out. All puts open time on the jobs too. */
+export function fillRows(rows: DayRow[], changed: Record<string, number>, otherHours: number, day: ClockTimes, times: JobTime[], all = false): Record<string, number> {
   const timed = timedMinutes(times, day);
   const hours = quarterHours(workedMinutes(day) ?? 0) - otherHours;
-  return shareHours(hours, rows.map((row) => ({ id: row.id, fixed: changed[row.id] ?? row.saved, timed: timed[row.id] ?? 0, estimate: row.estimate })));
+  return shareHours(hours, rows.map((row) => ({ id: row.id, fixed: changed[row.id] ?? row.saved, timed: timed[row.id] ?? 0, estimate: row.estimate })), all);
 }
 
 /** The last day before today that was clocked in and never out. */
