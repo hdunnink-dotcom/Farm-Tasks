@@ -5,8 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ClockDay } from './clockDay';
 import type { HoursEntry } from './hoursEntry';
 import type { HoursEvent } from './hoursEvent';
+import type { JobTimeEntry } from './jobTimeEntry';
 import type { SubmittedDay } from './submittedDay';
 
 export interface HoursPeriod {
@@ -16,4 +18,7 @@ export interface HoursPeriod {
   history: HoursEvent[];
   /** Days that were submitted. */
   days: SubmittedDay[];
+  /** Start, finish and break for each day on the clock. */
+  clocks: ClockDay[];
+  jobTimes: JobTimeEntry[];
 }

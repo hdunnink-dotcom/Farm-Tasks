@@ -197,6 +197,13 @@
       "when": 1798509699470,
       "tag": "0027_planted_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798529729188,
+      "tag": "0028_clock_and_reminders",
+      "breakpoints": true
     }
   ]
 }

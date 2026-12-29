@@ -53,7 +53,7 @@ router.put("/pins/me", async (req, res): Promise<void> => {
       res.status(400).json({ error: "This job can't be pinned." });
       return;
     }
-    const pin = await setPin(member.clerkId, member.displayName ?? "", task.id);
+    const pin = await setPin(member.clerkId, member.displayName ?? "", task);
     res.json(PinMyTaskResponse.parse(withSteps(pin, task)));
   } catch (error) {
     req.log.error({ err: error }, "Could not pin the job");

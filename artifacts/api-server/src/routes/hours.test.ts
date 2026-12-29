@@ -15,10 +15,16 @@ const state = vi.hoisted(() => ({
   listSubmittedDays: vi.fn(),
   submitDay: vi.fn(),
   approvedMonths: vi.fn(),
+  saveClock: vi.fn(),
+  listClock: vi.fn(),
+  listJobTimes: vi.fn(),
+  clearPin: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: state.isMaster }));
 vi.mock("../lib/farm-sheet", () => ({ findSheetTask: state.findTask, listSheetTasks: state.listTasks }));
+vi.mock("../lib/clock", () => ({ saveClock: state.saveClock, listClock: state.listClock, listJobTimes: state.listJobTimes }));
+vi.mock("../lib/task-pins", () => ({ clearPin: state.clearPin }));
 vi.mock("../lib/work-days", () => ({ listSubmittedDays: state.listSubmittedDays, submitDay: state.submitDay }));
 vi.mock("../lib/month-lock", async (importOriginal) => ({ ...(await importOriginal<typeof import("../lib/month-lock")>()), approvedMonths: state.approvedMonths }));
 vi.mock("../lib/work-entries", async (importOriginal) => ({
@@ -74,6 +80,10 @@ beforeEach(() => {
   state.listHoursPeriod.mockResolvedValue({ entries: [], history: [] });
   state.listSubmittedDays.mockResolvedValue([]);
   state.approvedMonths.mockResolvedValue(new Set());
+  state.clearPin.mockResolvedValue(undefined);
+  state.listClock.mockResolvedValue([]);
+  state.listJobTimes.mockResolvedValue([]);
+  state.saveClock.mockImplementation(async ({ memberId, memberName, date, start, finish, breakMinutes }: Record<string, unknown>) => ({ saved: start ? { memberId, memberName, date, start, finish, breakMinutes, changedByName: "" } : null, submitted: false }));
   state.submitDay.mockImplementation(async (input: Record<string, unknown>) => ({ ...input, submittedAt: "2026-12-24T05:00:00.000Z" }));
   state.findTask.mockImplementation(async (id: string) => id === "a"
     ? { id: "a", task: "Mow rows", assigneeIds: ["kit", "lou"], assigneeNames: ["Kit", "Lou"] } : undefined);
@@ -91,7 +101,9 @@ describe("GET /hours", () => {
     const response = await request("GET", "/hours?from=2026-12-14&to=2026-12-20&memberId=lou");
     expect(response.status).toBe(200);
     expect(state.listHoursPeriod).toHaveBeenCalledWith("2026-12-14", "2026-12-20", "kit");
-    expect(response.body).toEqual({ from: "2026-12-14", to: "2026-12-20", entries: [], history: [], days: [] });
+    expect(response.body).toEqual({ from: "2026-12-14", to: "2026-12-20", entries: [], history: [], days: [], clocks: [], jobTimes: [] });
+    expect(state.listClock).toHaveBeenCalledWith("2026-12-14", "2026-12-20", "kit");
+    expect(state.listJobTimes).toHaveBeenCalledWith("2026-12-14", "2026-12-20", "kit");
     expect(state.listSubmittedDays).toHaveBeenCalledWith("2026-12-14", "2026-12-20", "kit");
   });
 
@@ -379,6 +391,71 @@ describe("PUT /hours/me/day", () => {
     expect(state.submitDay).not.toHaveBeenCalled();
     state.requireMember.mockResolvedValue(HARNOLD);
     expect((await request("PUT", "/hours/me/day", { date: daysAgo(20), hours: 0 })).status).toBe(200);
+  });
+});
+
+describe("PUT /hours/me/clock", () => {
+  const put = (body: Record<string, unknown>) => request("PUT", "/hours/me/clock", { date: TODAY, start: "08:02", finish: "", breakMinutes: 0, ...body });
+  const saved = () => state.saveClock.mock.lastCall![0] as Record<string, unknown>;
+
+  it("clocks me in, whoever the body says, and leaves the job I am on alone", async () => {
+    const { status, body } = await put({ tap: true, memberId: "lou" });
+    expect(status).toBe(200);
+    expect(body).toEqual({ submitted: false, clock: [{ memberId: "kit", memberName: "Kit", date: TODAY, start: "08:02", finish: "", breakMinutes: 0, changedByName: "" }] });
+    expect(saved()).toMatchObject({ memberId: "kit", byId: "kit", tap: true, finish: null });
+    expect(state.clearPin).not.toHaveBeenCalled();
+  });
+
+  it("clocks me out with my hours, and I am not on a job any more", async () => {
+    await put({ finish: "16:32", breakMinutes: 30, jobs: [{ taskId: "a", hours: 6 }], other: [{ category: "Others", activity: " Driving ", hours: 2 }], submitHours: 8 });
+    expect(saved()).toMatchObject({
+      finish: "16:32", breakMinutes: 30, submitHours: 8,
+      jobs: [{ taskId: "a", taskTitle: "Mow rows", minutes: 360 }], other: [{ category: "Others", activity: "Driving", minutes: 120 }],
+    });
+    expect(state.clearPin).toHaveBeenCalledWith("kit");
+  });
+
+  it("does not take me off a job when I put an earlier day right", async () => {
+    expect((await put({ date: daysAgo(1), finish: "16:32", breakMinutes: 30 })).status).toBe(200);
+    expect(state.clearPin).not.toHaveBeenCalled();
+  });
+
+  it("takes a day off the clock", async () => {
+    expect((await put({ start: "" })).body).toEqual({ submitted: false, clock: [] });
+  });
+
+  it("refuses times, days and hours that can't be right", async () => {
+    expect((await put({ finish: "07:00" })).body.error).toBe("The finish has to be after the start.");
+    expect((await put({ date: daysAgo(-1) })).status).toBe(400);
+    expect((await put({ date: daysAgo(20) })).status).toBe(400);
+    expect((await put({ jobs: [{ taskId: "a", hours: 1.1 }] })).status).toBe(400);
+    expect((await put({ other: [{ category: " ", activity: "", hours: 1 }] })).status).toBe(400);
+    expect(state.saveClock).not.toHaveBeenCalled();
+  });
+
+  it("takes hours on my own jobs only, and on one I had hours on already", async () => {
+    expect((await put({ jobs: [{ taskId: "gone", hours: 1 }] })).status).toBe(404);
+    state.findTask.mockResolvedValue({ id: "a", task: "Mow rows", group: "Orchards", assigneeIds: ["lou"] });
+    expect((await put({ jobs: [{ taskId: "a", hours: 1 }] })).status).toBe(403);
+    expect(state.saveClock).not.toHaveBeenCalled();
+    state.findWorkEntry.mockResolvedValue({ taskId: "a", taskTitle: "Mow rows", category: "Orchards" });
+    expect((await put({ jobs: [{ taskId: "a", hours: 1 }] })).status).toBe(200);
+  });
+
+  it("gives the reason when the month is approved", async () => {
+    state.saveClock.mockRejectedValue(new MonthApprovedError("2026-11"));
+    expect(await put({})).toMatchObject({ status: 409, body: { error: expect.stringContaining("November 2026 is approved") } });
+  });
+});
+
+describe("PUT /hours/:memberId/clock", () => {
+  const body = { date: TODAY, start: "08:00", finish: "16:30", breakMinutes: 30 };
+  it("is for managers", async () => {
+    expect((await request("PUT", "/hours/sam/clock", body)).status).toBe(403);
+    state.requireMember.mockResolvedValue(HARNOLD);
+    expect((await request("PUT", "/hours/gone/clock", body)).status).toBe(404);
+    expect((await request("PUT", "/hours/sam/clock", body)).status).toBe(200);
+    expect(state.saveClock).toHaveBeenCalledWith({ memberId: "sam", memberName: "Sam", byId: "harnold", byName: "Harnold", ...body });
   });
 });
 

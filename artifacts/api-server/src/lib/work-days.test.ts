@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./farm-sheet", () => ({ listSheetTasks: vi.fn() }));
+vi.mock("./push", () => ({ deviceCounts: vi.fn(), pushTo: vi.fn() }));
 vi.mock("./farm-mail", () => ({ canSendMail: vi.fn(), sendFarmMail: vi.fn() }));
 
-import { peopleToRemind, reminderMail } from "./work-days";
+import { eveningPush, peopleToRemind, reminderMail } from "./work-days";
 
 const person = (clerkId: string, extra = {}) => ({ clerkId, displayName: clerkId, email: `${clerkId}@example.com`, workDays: [2, 3, 4], oddJobs: false, ...extra });
 const TUESDAY = "2026-12-15";
@@ -24,9 +25,13 @@ describe("peopleToRemind", () => {
     expect(names(peopleToRemind({ date: FRIDAY, members, tasks: [job("sam", FRIDAY)], handled: new Set() }))).toEqual(["sam"]);
     for (const reviewStatus of ["pending", "rejected"]) expect(peopleToRemind({ date: FRIDAY, members, tasks: [job("sam", FRIDAY, { reviewStatus })], handled: new Set() })).toEqual([]);
   });
-  it("leaves out who submitted or was reminded, and who has no email", () => {
-    const members = [person("kit"), person("lou"), person("sam", { email: "" })];
+  it("leaves out who submitted or was reminded", () => {
+    const members = [person("kit"), person("lou")];
     expect(names(peopleToRemind({ date: TUESDAY, members, tasks: [], handled: new Set(["kit"]) }))).toEqual(["lou"]);
+  });
+  it("adds who is still clocked in, on any day", () => {
+    const members = [person("kit"), person("lou")];
+    expect(names(peopleToRemind({ date: FRIDAY, members, tasks: [], handled: new Set(), stillIn: new Set(["lou"]) }))).toEqual(["lou"]);
   });
 });
 
@@ -38,4 +43,12 @@ it("writes a short reminder with the hours so far", () => {
   expect(mail.text).toContain("https://planner.example/hours");
   expect(reminderMail({ name: "", date: TUESDAY, hours: 0, link: "x" }).text).toContain("no hours for you yet");
   expect(`${mail.subject}${mail.text}`).not.toMatch(/[–—_]/);
+});
+
+it("asks on the phone for what is missing", () => {
+  const ask = (more: object) => eveningPush({ name: "Kit Smith", date: TUESDAY, hours: 0, clock: null, ...more });
+  expect(ask({}).body).toBe("Your day is not filled in yet. Tap to do it in one go. If you didn't work you can say so there too.");
+  expect(ask({ hours: 6.5 }).body).toBe("6.5 h filled in and not submitted yet. Tap to check and submit.");
+  expect(ask({ hours: 6, clock: { start: "08:00", finish: "16:30", breakMinutes: 30 } }).body).toBe("You worked 8 h and 6 h is on jobs. Tap to check and submit.");
+  expect(ask({}).title).toBe("Kit, your hours for today");
 });

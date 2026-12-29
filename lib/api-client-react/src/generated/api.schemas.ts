@@ -504,6 +504,8 @@ export interface FarmSettings {
   defaultGroup: string;
   defaultUrgency: FarmSettingsDefaultUrgency;
   defaultLocation: string;
+  /** When the day's jobs go to each phone, such as 07:00. Blank is off. */
+  morningReminderAt: string;
   updatedAt: string;
 }
 
@@ -546,6 +548,8 @@ export interface FarmSettingsUpdate {
   defaultUrgency?: FarmSettingsUpdateDefaultUrgency;
   /** @maxLength 100 */
   defaultLocation?: string;
+  /** @maxLength 5 */
+  morningReminderAt?: string;
 }
 
 export type WorkTypesWorkTypes = {[key: string]: string[]};
@@ -1199,6 +1203,31 @@ export interface SubmittedDay {
   submittedAt: string;
 }
 
+export interface ClockDay {
+  memberId: string;
+  memberName: string;
+  date: string;
+  start: string;
+  /** Blank while still at work. */
+  finish: string;
+  breakMinutes: number;
+  /** Someone else who last changed it; blank when it was the person. */
+  changedByName: string;
+}
+
+/**
+ * Time on a job from I'm on it.
+ */
+export interface JobTimeEntry {
+  memberId: string;
+  date: string;
+  taskId: string;
+  taskTitle: string;
+  start: string;
+  /** Blank when it was not taken off that day. */
+  finish: string;
+}
+
 export interface HoursPeriod {
   from: string;
   to: string;
@@ -1206,6 +1235,97 @@ export interface HoursPeriod {
   history: HoursEvent[];
   /** Days that were submitted. */
   days: SubmittedDay[];
+  /** Start, finish and break for each day on the clock. */
+  clocks: ClockDay[];
+  jobTimes: JobTimeEntry[];
+}
+
+export interface ClockTimesInput {
+  /** Auckland date. */
+  date: string;
+  /** Farm time, such as 08:02. Blank takes the day off the clock. */
+  start: string;
+  /** Blank while still at work. */
+  finish: string;
+  /**
+     * @minimum 0
+     * @maximum 600
+     */
+  breakMinutes: number;
+}
+
+export type ClockInputJobsItem = {
+  taskId: string;
+  hours: number;
+};
+
+export type ClockInputOtherItem = {
+  category: string;
+  activity: string;
+  hours: number;
+};
+
+export interface ClockInput {
+  /** Auckland date. */
+  date: string;
+  /** Farm time, such as 08:02. Blank takes the day off the clock. */
+  start: string;
+  /** Blank while still at work. */
+  finish: string;
+  /**
+     * @minimum 0
+     * @maximum 600
+     */
+  breakMinutes: number;
+  /** The start is the moment of the tap on Clock in, so it never replaces one that is there already. */
+  tap?: boolean;
+  /**
+     * Hours on my jobs that day. 0 removes them.
+     * @maxItems 40
+     */
+  jobs?: ClockInputJobsItem[];
+  /**
+     * Hours that are not on a job.
+     * @maxItems 20
+     */
+  other?: ClockInputOtherItem[];
+  /** The day's total the person saw. Submits the day when that is what is saved. */
+  submitHours?: number;
+}
+
+export interface ClockSaved {
+  /** The day, or empty when it was taken off. */
+  clock: ClockDay[];
+  submitted: boolean;
+}
+
+export type ReminderSetupPeopleItem = {
+  memberId: string;
+  name: string;
+  devices: number;
+};
+
+export interface ReminderSetup {
+  /** Blank when this copy of the app sends nothing. */
+  publicKey: string;
+  /** The team and whether they get reminders; empty for the crew. */
+  people: ReminderSetupPeopleItem[];
+}
+
+export interface ReminderDeviceInput {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  /** The person just turned them on, so send one to show it works. */
+  first?: boolean;
+}
+
+export interface ReminderDeviceRef {
+  endpoint: string;
+}
+
+export interface ReminderDeviceSaved {
+  sent: boolean;
 }
 
 export type MonthFlagKind = typeof MonthFlagKind[keyof typeof MonthFlagKind];
@@ -1222,6 +1342,7 @@ export const MonthFlagKind = {
   type: 'type',
   filed: 'filed',
   leave: 'leave',
+  clock: 'clock',
 } as const;
 
 export type MonthFlagLevel = typeof MonthFlagLevel[keyof typeof MonthFlagLevel];

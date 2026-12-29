@@ -7,12 +7,14 @@ const state = vi.hoisted(() => ({
   scan: vi.fn(),
   dailyPlan: vi.fn(),
   remind: vi.fn(),
+  morning: vi.fn(),
 }));
 
 vi.mock("../lib/orchard-calendar", () => ({ syncOrchardCalendar: state.sync }));
 vi.mock("../lib/task-outbox", () => ({ processTaskOutbox: state.outbox }));
 vi.mock("../lib/claude-task-planner", () => ({ scanTaskSourcesIfDue: state.scan }));
 vi.mock("../lib/work-days", () => ({ remindAboutHours: state.remind }));
+vi.mock("../lib/morning", () => ({ sendMorning: state.morning }));
 vi.mock("../lib/daily-plan", () => ({ runScheduledDailyPlanCheck: state.dailyPlan }));
 
 import router from "./internal";
@@ -54,10 +56,19 @@ describe("the scheduled tick", () => {
     expect(state.dailyPlan).toHaveBeenCalledOnce();
   });
 
+  it("sends the morning and evening reminders, one failing without the other", async () => {
+    state.morning.mockRejectedValue(new Error("down"));
+    state.remind.mockResolvedValue({ sent: 1, failed: 0 });
+    const { body } = await tick();
+    expect(body.morning).toEqual({ ok: false, error: "down" });
+    expect(body.hoursReminder).toEqual({ ok: true, result: { sent: 1, failed: 0 } });
+  });
+
   it("does nothing in the practice copy", async () => {
     vi.stubEnv("PRACTICE_COPY", "true");
     expect((await tick()).body).toEqual({ practice: true });
     expect(state.outbox).not.toHaveBeenCalled();
+    expect(state.morning).not.toHaveBeenCalled();
     expect(state.remind).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });

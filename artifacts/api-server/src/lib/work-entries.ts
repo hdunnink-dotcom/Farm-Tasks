@@ -17,6 +17,11 @@ export function otherHoursId(category: string, activity: string): string {
   return `other-${slug(category)}-${slug(activity)}`.slice(0, 80);
 }
 
+/** A work type and activity make the title of hours not on a job. */
+export function otherHoursTitle(category: string, activity: string): string {
+  return activity ? `${category}: ${activity}` : category;
+}
+
 /** Hours not on a job have task ids starting "other-". */
 export function isOtherHoursId(taskId: string): boolean {
   return taskId.startsWith("other-");
@@ -92,14 +97,16 @@ function toEntry(row: typeof farmWorkEntries.$inferSelect): HoursEntryRecord {
  * with who made it. One entry a person, job and day: saving again replaces it.
  */
 type HoursInputRecord = {
-  memberId: string; memberName: string; taskId: string; taskTitle: string; date: string; minutes: number; note: string;
+  memberId: string; memberName: string; taskId: string; taskTitle: string; date: string; minutes: number;
   byId: string; byName: string;
+  /** Kept as saved when not given. */
+  note?: string;
   /** Kept as saved when not given. */
   activity?: string;
   /** Kept as saved when not given. */
   category?: string;
 };
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function recordHours(input: HoursInputRecord): Promise<HoursEntryRecord | null> {
   return db.transaction(async (tx) => {
@@ -109,7 +116,7 @@ export async function recordHours(input: HoursInputRecord): Promise<HoursEntryRe
 }
 
 /** recordHours inside a transaction that is already open. */
-async function writeHours(tx: Tx, input: HoursInputRecord): Promise<HoursEntryRecord | null> {
+export async function writeHours(tx: Tx, input: HoursInputRecord): Promise<HoursEntryRecord | null> {
   const id = workEntryId(input.memberId, input.taskId, input.date);
   const [existing] = await tx.select().from(farmWorkEntries).where(eq(farmWorkEntries.id, id));
   const action = hoursAction(existing ? existing.minutes : null, input.minutes);
@@ -121,16 +128,16 @@ async function writeHours(tx: Tx, input: HoursInputRecord): Promise<HoursEntryRe
   } else if (!existing) {
     [saved] = await tx.insert(farmWorkEntries).values({
       id, memberId: input.memberId, memberName: input.memberName, taskId: input.taskId, taskTitle: input.taskTitle,
-      workDate: input.date, minutes: input.minutes, note: input.note,
+      workDate: input.date, minutes: input.minutes, note: input.note ?? "",
       activity: input.activity ?? "", category: input.category ?? "",
       createdAt: now, updatedAt: now, updatedById: input.byId, updatedByName: input.byName,
     }).returning();
-  } else if (action || existing.note !== input.note
+  } else if (action || (input.note !== undefined && existing.note !== input.note)
     || (input.activity !== undefined && existing.activity !== input.activity)
     || (input.category !== undefined && existing.category !== input.category)) {
     [saved] = await tx.update(farmWorkEntries).set({
       memberName: input.memberName || existing.memberName, taskTitle: input.taskTitle || existing.taskTitle,
-      minutes: input.minutes, note: input.note,
+      minutes: input.minutes, note: input.note ?? existing.note,
       activity: input.activity ?? existing.activity, category: input.category ?? existing.category, updatedAt: now, updatedById: input.byId, updatedByName: input.byName,
     }).where(eq(farmWorkEntries.id, id)).returning();
   }

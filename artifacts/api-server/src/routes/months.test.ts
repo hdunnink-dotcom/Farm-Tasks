@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@workspace/db", async (importOriginal) => ({ ...(await importOriginal<typeof import("@workspace/db")>()), db: { select: () => ({ from: () => ({ where: state.members }) }) } }));
 vi.mock("../lib/farm-access", () => ({ requireMember: state.requireMember, isMaster: (member: { role: string }) => member.role !== "worker", isHarnold: (member: { role: string }) => member.role === "master" }));
 vi.mock("../lib/months", () => state.months);
+vi.mock("../lib/clock", () => ({ listClock: async () => [] }));
 vi.mock("../lib/work-days", () => ({ listSubmittedDays: state.days }));
 vi.mock("../lib/routines", () => ({ updateRoutinesTab: state.routines }));
 vi.mock("../lib/month-review", () => ({ monthReview: state.review }));

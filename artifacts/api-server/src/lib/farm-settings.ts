@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, farmSettings } from "@workspace/db";
-import { currentCategory, MAIN_CATEGORIES, workTypesFor, type WorkTypeLists } from "@workspace/planner-rules";
+import { currentCategory, MAIN_CATEGORIES, morningTimeProblem, workTypesFor, type WorkTypeLists } from "@workspace/planner-rules";
 
 export const DEFAULT_FARM_GROUPS: string[] = [...MAIN_CATEGORIES];
 
@@ -12,6 +12,8 @@ export type FarmSettingsValue = {
   defaultGroup: string;
   defaultUrgency: "Urgent" | "High" | "Medium" | "Low";
   defaultLocation: string;
+  /** Farm time, or blank when it is off. */
+  morningReminderAt: string;
   updatedAt: string;
 };
 
@@ -53,6 +55,7 @@ function toSettings(row: typeof farmSettings.$inferSelect): FarmSettingsValue {
       ? row.defaultUrgency
       : "Medium",
     defaultLocation: row.defaultLocation.trim(),
+    morningReminderAt: row.morningReminderAt,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -72,6 +75,7 @@ export async function updateFarmSettings(input: {
   defaultGroup?: string;
   defaultUrgency?: "Urgent" | "High" | "Medium" | "Low";
   defaultLocation?: string;
+  morningReminderAt?: string;
 }): Promise<FarmSettingsValue> {
   const current = await getFarmSettings();
   const groups = normalizeGroups(input.groups, current.groups);
@@ -81,6 +85,9 @@ export async function updateFarmSettings(input: {
   if (!groups.includes(defaultGroup)) throw new Error("The default group must be one of the saved groups.");
   const requestedDefaultLocation = input.defaultLocation?.trim() ?? current.defaultLocation;
   const defaultLocation = resolveDefaultLocation(locations, requestedDefaultLocation);
+  const morningReminderAt = input.morningReminderAt ?? current.morningReminderAt;
+  const problem = morningTimeProblem(morningReminderAt);
+  if (problem) throw new Error(problem);
   const [updated] = await db.insert(farmSettings).values({
     id: 1,
     groups,
@@ -89,6 +96,7 @@ export async function updateFarmSettings(input: {
     defaultGroup,
     defaultUrgency: input.defaultUrgency ?? current.defaultUrgency,
     defaultLocation,
+    morningReminderAt,
   }).onConflictDoUpdate({
     target: farmSettings.id,
     set: {
@@ -98,6 +106,7 @@ export async function updateFarmSettings(input: {
       defaultGroup,
       defaultUrgency: input.defaultUrgency ?? current.defaultUrgency,
       defaultLocation,
+      morningReminderAt,
       updatedAt: new Date(),
     },
   }).returning();

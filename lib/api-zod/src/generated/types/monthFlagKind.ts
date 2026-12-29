@@ -20,4 +20,5 @@ export const MonthFlagKind = {
   type: 'type',
   filed: 'filed',
   leave: 'leave',
+  clock: 'clock',
 } as const;

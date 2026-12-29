@@ -15,6 +15,7 @@ import { MonthProblem, monthCompare, monthFile, monthPay, sendMonth, writeMonthT
 import { monthReview } from "../lib/month-review";
 import { approveMonth, getMonth, getPaySettings, listLeave, monthEntries, reopenMonth, setLeave, updatePaySettings } from "../lib/months";
 import { updateRoutinesTab } from "../lib/routines";
+import { listClock } from "../lib/clock";
 import { listSubmittedDays } from "../lib/work-days";
 import { MAX_HOURS_A_DAY } from "../lib/work-entries";
 
@@ -54,15 +55,15 @@ router.get("/hours/months/:month", async (req, res): Promise<void> => {
   const { month, range: { from, to } } = asked;
   try {
     const today = aucklandDate(new Date());
-    const [{ entries, history }, days, leave, state, settings, members] = await Promise.all([
-      monthEntries(from, to), listSubmittedDays(from, to), listLeave(from, to), getMonth(month), getPaySettings(),
+    const [{ entries, history }, days, clocks, leave, state, settings, members] = await Promise.all([
+      monthEntries(from, to), listSubmittedDays(from, to), listClock(from, to), listLeave(from, to), getMonth(month), getPaySettings(),
       db.select().from(farmMembers).where(eq(farmMembers.status, "active")),
     ]);
     res.json(GetMonthCheckResponse.parse({
       month, canApprove: today >= to,
       approvedAt: state?.approvedAt?.toISOString() ?? null, approvedByName: state?.approvedByName ?? "",
       sheetWrittenAt: state?.sheetWrittenAt?.toISOString() ?? null, sent: state?.sent ?? [],
-      flags: checkMonth({ month, today, members, entries, history, days, leave, employees: new Set(Object.keys(settings.employeeCodes)) }),
+      flags: checkMonth({ month, today, members, entries, history, days, leave, clocks, employees: new Set(Object.keys(settings.employeeCodes)) }),
       leftOutHours: entries.filter((entry) => NOT_IN_BUDGET.includes(entry.category)).reduce((sum, entry) => sum + entry.hours, 0),
       leave, writesToSheet: settings.writesToSheet, sheetLinked: Boolean(settings.budgetSheetId),
     }));

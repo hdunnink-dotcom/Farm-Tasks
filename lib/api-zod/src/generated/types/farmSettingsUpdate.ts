@@ -32,4 +32,6 @@ export interface FarmSettingsUpdate {
   defaultUrgency?: FarmSettingsUpdateDefaultUrgency;
   /** @maxLength 100 */
   defaultLocation?: string;
+  /** @maxLength 5 */
+  morningReminderAt?: string;
 }

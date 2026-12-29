@@ -237,13 +237,80 @@ export const farmWorkDays = pgTable("farm_work_days", {
   submittedAt: timestamp("submitted_at", { withTimezone: true }),
   /** The day's total when it was submitted; 0 means "I didn't work". */
   submittedMinutes: integer("submitted_minutes"),
-  /** When the evening reminder was emailed. */
+  /** When the evening reminder went out. */
   remindedAt: timestamp("reminded_at", { withTimezone: true }),
+  /** When the morning's jobs went out. */
+  morningAt: timestamp("morning_at", { withTimezone: true }),
 }, (table) => [
   index("farm_work_days_date_idx").on(table.workDate),
 ]);
 
 export type FarmWorkDay = typeof farmWorkDays.$inferSelect;
+
+/** When a person started and finished a day, and their unpaid break. Kept for the records. */
+export const farmClockDays = pgTable("farm_clock_days", {
+  /** memberId|workDate */
+  id: text("id").primaryKey(),
+  memberId: text("member_id").notNull(),
+  memberName: text("member_name").notNull().default(""),
+  /** Auckland date. */
+  workDate: text("work_date").notNull(),
+  /** Farm time, such as "08:02". */
+  startTime: text("start_time").notNull(),
+  /** Null while still at work. */
+  finishTime: text("finish_time"),
+  breakMinutes: integer("break_minutes").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedById: text("updated_by_id").notNull().default(""),
+  updatedByName: text("updated_by_name").notNull().default(""),
+}, (table) => [
+  index("farm_clock_days_date_idx").on(table.workDate),
+]);
+
+/** Every change to a start, finish or break, with who made it. Blank text means there was no day, or it was taken off. */
+export const farmClockEvents = pgTable("farm_clock_events", {
+  id: text("id").primaryKey(),
+  memberId: text("member_id").notNull(),
+  memberName: text("member_name").notNull().default(""),
+  workDate: text("work_date").notNull(),
+  oldText: text("old_text").notNull().default(""),
+  newText: text("new_text").notNull().default(""),
+  byId: text("by_id").notNull().default(""),
+  byName: text("by_name").notNull().default(""),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("farm_clock_events_date_idx").on(table.workDate)]);
+
+/** How long a person was on a job, from "I'm on it" to the next job, Done or clocking out. */
+export const farmJobTimes = pgTable("farm_job_times", {
+  id: text("id").primaryKey(),
+  memberId: text("member_id").notNull(),
+  taskId: text("task_id").notNull(),
+  taskTitle: text("task_title").notNull().default(""),
+  /** Auckland date it started. */
+  workDate: text("work_date").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+}, (table) => [
+  index("farm_job_times_member_date_idx").on(table.memberId, table.workDate),
+  index("farm_job_times_task_idx").on(table.taskId),
+]);
+
+/** A phone or PC that gets reminders. */
+export const farmPushDevices = pgTable("farm_push_devices", {
+  /** The address the browser gave; one a device. */
+  endpoint: text("endpoint").primaryKey(),
+  memberId: text("member_id").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("farm_push_devices_member_idx").on(table.memberId)]);
+
+/** The app's own key pair for reminders, made once. The private key never leaves the server. */
+export const farmPushKeys = pgTable("farm_push_keys", {
+  id: integer("id").primaryKey().default(1),
+  publicKey: text("public_key").notNull(),
+  privateKey: text("private_key").notNull(),
+});
 
 export type MonthSent = { kind: "timesheet" | "summary" | "smartly"; name: string; at: string };
 

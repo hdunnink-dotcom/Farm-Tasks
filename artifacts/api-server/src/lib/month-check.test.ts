@@ -8,7 +8,7 @@ const entry = (date: string, hours: number, extra = {}) => ({
 });
 const submitted = (date: string, hours: number) => ({ memberId: "kit", memberName: "Kit", date, hours, submittedAt: `${date}T05:00:00Z` });
 const run = (input: Partial<CheckInput>) => checkMonth({
-  month: "2026-11", today: "2026-12-01", members: [kit], entries: [], history: [], days: [], leave: [], employees: new Set(), ...input,
+  month: "2026-11", today: "2026-12-01", members: [kit], entries: [], history: [], days: [], leave: [], clocks: [], employees: new Set(), ...input,
 });
 const kinds = (input: Partial<CheckInput>) => run(input).map((flag) => `${flag.kind} ${flag.date}`);
 
@@ -30,6 +30,16 @@ describe("checkMonth", () => {
     const christmas = { month: "2026-12", today: "2026-12-28", members: [{ ...kit, workDays: [5] }], days: [submitted("2026-12-04", 0), submitted("2026-12-11", 0), submitted("2026-12-18", 0)] };
     expect(kinds(christmas)).toEqual([]);
     expect(kinds({ ...christmas, employees: new Set(["kit"]) })).toEqual(["holiday 2026-12-25"]);
+  });
+  it("compares the clock with the hours on jobs", () => {
+    const clock = (date: string, finish: string | null) => ({ memberId: "kit", memberName: "Kit", date, start: "08:02", finish, breakMinutes: finish ? 30 : 0, changedByName: "" });
+    const day = (date: string, hours: number) => ({ entries: [entry(date, hours)], days: [submitted(date, hours)] });
+    const texts = (input: Partial<CheckInput>) => run({ today: "2026-11-03", ...input }).map((flag) => `${flag.level}: ${flag.text}`);
+    expect(texts({ clocks: [clock("2026-11-03", "16:32")], ...day("2026-11-03", 8) })).toEqual([]);
+    expect(texts({ clocks: [clock("2026-11-03", "16:32")], ...day("2026-11-03", 6) })).toEqual(["look: 8 h on the clock, 6 h on jobs (8:02 to 16:32, 30 min break)."]);
+    expect(texts({ clocks: [clock("2026-11-03", "16:32")] })).toEqual(["fix: 8 h on the clock and nothing on jobs (8:02 to 16:32, 30 min break)."]);
+    expect(texts({ today: "2026-11-04", clocks: [clock("2026-11-03", null)], ...day("2026-11-03", 6), members: [{ ...kit, workDays: [] }] })).toEqual(["look: Clocked in at 8:02 and never out."]);
+    expect(texts({ clocks: [clock("2026-11-03", null)], members: [{ ...kit, workDays: [] }] })).toEqual([]);
   });
   it("does not expect odd jobs people on any day", () => {
     expect(kinds({ members: [{ ...kit, oddJobs: true }] })).toEqual([]);

@@ -22,7 +22,7 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("submitted days on real tables", () 
   beforeEach(async () => {
     mail.can.mockReset().mockResolvedValue(true);
     mail.send.mockReset().mockResolvedValue(undefined);
-    for (const table of [tables.farmLeaveDays, tables.farmWorkDays, tables.farmWorkEntries, tables.farmMembers]) await tables.db.delete(table);
+    for (const table of [tables.farmPushDevices, tables.farmClockDays, tables.farmLeaveDays, tables.farmWorkDays, tables.farmWorkEntries, tables.farmMembers]) await tables.db.delete(table);
     await tables.db.insert(tables.farmMembers).values([
       { clerkId: "kit", email: "kit@example.com", displayName: "Kit", role: "worker", status: "active", workDays: [2, 3, 4] },
       { clerkId: "lou", email: "lou@example.com", displayName: "Lou", role: "worker", status: "revoked", workDays: [2, 3, 4] },
@@ -56,12 +56,12 @@ describe.skipIf(!process.env.FARM_DB_TESTS)("submitted days on real tables", () 
     expect(await days.remindAboutHours(SIX_PM)).toEqual({ sent: 0, failed: 0 });
   });
 
-  it("tries again on the next tick when an email fails, and waits for the permission", async () => {
+  it("tries again on the next tick when an email fails, and stops without a way to reach anyone", async () => {
     mail.send.mockRejectedValueOnce(new Error("down"));
     expect(await days.remindAboutHours(SIX_PM)).toEqual({ sent: 0, failed: 1 });
     expect(await days.listSubmittedDays("2026-12-15", "2026-12-15")).toEqual([]);
     expect(await days.remindAboutHours(SIX_PM)).toEqual({ sent: 1, failed: 0 });
     mail.can.mockResolvedValue(false);
-    expect(await days.remindAboutHours(SIX_PM)).toBe("no permission");
+    expect(await days.remindAboutHours(SIX_PM)).toEqual({ sent: 0, failed: 0 });
   });
 });

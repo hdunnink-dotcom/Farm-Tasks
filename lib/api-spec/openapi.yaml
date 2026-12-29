@@ -241,6 +241,79 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SubmittedDay" }
+  /hours/me/clock:
+    put:
+      operationId: setMyClock
+      tags: [hours]
+      summary: Clock in, clock out or put a day's times right. Clocking out can save the day's hours and submit them in one go.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClockInput" }
+      responses:
+        "200":
+          description: The day on the clock
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClockSaved" }
+  /hours/{memberId}/clock:
+    put:
+      operationId: setMemberClock
+      tags: [hours]
+      summary: A manager puts right when someone started and finished
+      parameters:
+        - { in: path, name: memberId, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClockTimesInput" }
+      responses:
+        "200":
+          description: The day on the clock
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClockSaved" }
+  /reminders:
+    get:
+      operationId: getReminders
+      tags: [reminders]
+      summary: What a phone needs to turn reminders on, and for a manager who has them on
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderSetup" }
+  /reminders/device:
+    put:
+      operationId: saveReminderDevice
+      tags: [reminders]
+      summary: Send my reminders to this phone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReminderDeviceInput" }
+      responses:
+        "200":
+          description: Whether the first message went out
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderDeviceSaved" }
+  /reminders/device/remove:
+    post:
+      operationId: removeReminderDevice
+      tags: [reminders]
+      summary: Stop my reminders on this phone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReminderDeviceRef" }
+      responses:
+        "204": { description: Stopped }
   /hours/me/other:
     put:
       operationId: setMyOtherHours
@@ -2194,8 +2267,9 @@ components:
         defaultGroup: { type: string }
         defaultUrgency: { type: string, enum: [Urgent, High, Medium, Low] }
         defaultLocation: { type: string }
+        morningReminderAt: { type: string, description: "When the day's jobs go to each phone, such as 07:00. Blank is off." }
         updatedAt: { type: string, format: date-time }
-      required: [id, groups, workTypes, locations, defaultGroup, defaultUrgency, defaultLocation, updatedAt]
+      required: [id, groups, workTypes, locations, defaultGroup, defaultUrgency, defaultLocation, morningReminderAt, updatedAt]
     FarmSettingsUpdate:
       type: object
       properties:
@@ -2218,6 +2292,7 @@ components:
         defaultGroup: { type: string, minLength: 1, maxLength: 60 }
         defaultUrgency: { type: string, enum: [Urgent, High, Medium, Low] }
         defaultLocation: { type: string, maxLength: 100 }
+        morningReminderAt: { type: string, maxLength: 5 }
     WorkTypes:
       type: object
       properties:
@@ -2642,7 +2717,117 @@ components:
           type: array
           description: Days that were submitted.
           items: { $ref: "#/components/schemas/SubmittedDay" }
-      required: [from, to, entries, history, days]
+        clocks:
+          type: array
+          description: Start, finish and break for each day on the clock.
+          items: { $ref: "#/components/schemas/ClockDay" }
+        jobTimes:
+          type: array
+          items: { $ref: "#/components/schemas/JobTimeEntry" }
+      required: [from, to, entries, history, days, clocks, jobTimes]
+    ClockTimesInput:
+      type: object
+      properties:
+        date: { type: string, description: Auckland date. }
+        start: { type: string, description: "Farm time, such as 08:02. Blank takes the day off the clock." }
+        finish: { type: string, description: Blank while still at work. }
+        breakMinutes: { type: number, multipleOf: 1, minimum: 0, maximum: 600 }
+      required: [date, start, finish, breakMinutes]
+    ClockInput:
+      type: object
+      properties:
+        date: { type: string, description: Auckland date. }
+        start: { type: string, description: "Farm time, such as 08:02. Blank takes the day off the clock." }
+        finish: { type: string, description: Blank while still at work. }
+        breakMinutes: { type: number, multipleOf: 1, minimum: 0, maximum: 600 }
+        tap: { type: boolean, description: "The start is the moment of the tap on Clock in, so it never replaces one that is there already." }
+        jobs:
+          type: array
+          maxItems: 40
+          description: Hours on my jobs that day. 0 removes them.
+          items:
+            type: object
+            properties:
+              taskId: { type: string }
+              hours: { type: number }
+            required: [taskId, hours]
+        other:
+          type: array
+          maxItems: 20
+          description: Hours that are not on a job.
+          items:
+            type: object
+            properties:
+              category: { type: string }
+              activity: { type: string }
+              hours: { type: number }
+            required: [category, activity, hours]
+        submitHours: { type: number, description: "The day's total the person saw. Submits the day when that is what is saved." }
+      required: [date, start, finish, breakMinutes]
+    ClockDay:
+      type: object
+      properties:
+        memberId: { type: string }
+        memberName: { type: string }
+        date: { type: string }
+        start: { type: string }
+        finish: { type: string, description: Blank while still at work. }
+        breakMinutes: { type: number }
+        changedByName: { type: string, description: Someone else who last changed it; blank when it was the person. }
+      required: [memberId, memberName, date, start, finish, breakMinutes, changedByName]
+    ClockSaved:
+      type: object
+      properties:
+        clock:
+          type: array
+          description: The day, or empty when it was taken off.
+          items: { $ref: "#/components/schemas/ClockDay" }
+        submitted: { type: boolean }
+      required: [clock, submitted]
+    JobTimeEntry:
+      type: object
+      description: Time on a job from I'm on it.
+      properties:
+        memberId: { type: string }
+        date: { type: string }
+        taskId: { type: string }
+        taskTitle: { type: string }
+        start: { type: string }
+        finish: { type: string, description: Blank when it was not taken off that day. }
+      required: [memberId, date, taskId, taskTitle, start, finish]
+    ReminderSetup:
+      type: object
+      properties:
+        publicKey: { type: string, description: Blank when this copy of the app sends nothing. }
+        people:
+          type: array
+          description: The team and whether they get reminders; empty for the crew.
+          items:
+            type: object
+            properties:
+              memberId: { type: string }
+              name: { type: string }
+              devices: { type: number }
+            required: [memberId, name, devices]
+      required: [publicKey, people]
+    ReminderDeviceInput:
+      type: object
+      properties:
+        endpoint: { type: string }
+        p256dh: { type: string }
+        auth: { type: string }
+        first: { type: boolean, description: "The person just turned them on, so send one to show it works." }
+      required: [endpoint, p256dh, auth]
+    ReminderDeviceRef:
+      type: object
+      properties:
+        endpoint: { type: string }
+      required: [endpoint]
+    ReminderDeviceSaved:
+      type: object
+      properties:
+        sent: { type: boolean }
+      required: [sent]
     SubmittedDay:
       type: object
       properties:
@@ -2655,7 +2840,7 @@ components:
     MonthFlag:
       type: object
       properties:
-        kind: { type: string, enum: [missing, holiday, open, changed, long, late, category, type, filed, leave] }
+        kind: { type: string, enum: [missing, holiday, open, changed, long, late, category, type, filed, leave, clock] }
         level: { type: string, enum: [fix, look] }
         memberId: { type: string }
         memberName: { type: string }

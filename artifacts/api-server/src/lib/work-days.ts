@@ -1,10 +1,12 @@
 import { and, asc, eq, gte, isNotNull, isNull, lte } from "drizzle-orm";
-import { db, farmLeaveDays, farmMembers, farmWorkDays, farmWorkEntries } from "@workspace/db";
-import { aucklandDate, dayState, isCheckDay, isReminderTime, taskDays } from "@workspace/planner-rules";
+import { db, farmClockDays, farmLeaveDays, farmMembers, farmWorkDays, farmWorkEntries } from "@workspace/db";
+import { aucklandDate, dayState, firstName, isCheckDay, isReminderTime, quarterHours, taskDays, workedMinutes, type ClockTimes } from "@workspace/planner-rules";
 import { canSendMail, sendFarmMail } from "./farm-mail";
 import { listSheetTasks } from "./farm-sheet";
 import { logger } from "./logger";
 import { configuredPublicOrigin } from "./public-origin";
+import { deviceCounts, pushTo, type PushMessage } from "./push";
+import type { Tx } from "./work-entries";
 
 export type SubmittedDayRecord = { memberId: string; memberName: string; date: string; hours: number; submittedAt: string };
 
@@ -21,18 +23,23 @@ export async function listSubmittedDays(from: string, to: string, memberId?: str
   return (await db.select().from(farmWorkDays).where(and(...where)).orderBy(asc(farmWorkDays.workDate), asc(farmWorkDays.memberName))).map(toDay);
 }
 
-async function minutesOn(memberId: string, date: string): Promise<number> {
-  const rows = await db.select({ minutes: farmWorkEntries.minutes }).from(farmWorkEntries)
+async function minutesOn(tx: Tx | typeof db, memberId: string, date: string): Promise<number> {
+  const rows = await tx.select({ minutes: farmWorkEntries.minutes }).from(farmWorkEntries)
     .where(and(eq(farmWorkEntries.memberId, memberId), eq(farmWorkEntries.workDate, date)));
   return rows.reduce((sum, row) => sum + row.minutes, 0);
 }
 
+type DayToSubmit = { memberId: string; memberName: string; date: string; hours: number };
+
 /** Submits a day. Null when the saved hours are not the total the person saw. */
-export async function submitDay(input: { memberId: string; memberName: string; date: string; hours: number }): Promise<SubmittedDayRecord | null> {
-  const minutes = await minutesOn(input.memberId, input.date);
+export const submitDay = (input: DayToSubmit): Promise<SubmittedDayRecord | null> => submitDayIn(db, input);
+
+/** submitDay inside a transaction that is already open. */
+export async function submitDayIn(tx: Tx | typeof db, input: DayToSubmit): Promise<SubmittedDayRecord | null> {
+  const minutes = await minutesOn(tx, input.memberId, input.date);
   if (dayState(minutes / 60, input.hours) !== "submitted") return null;
   const values = { memberName: input.memberName, submittedAt: new Date(), submittedMinutes: minutes };
-  const [row] = await db.insert(farmWorkDays)
+  const [row] = await tx.insert(farmWorkDays)
     .values({ id: workDayId(input.memberId, input.date), memberId: input.memberId, workDate: input.date, ...values })
     .onConflictDoUpdate({ target: farmWorkDays.id, set: values }).returning();
   return toDay(row!);
@@ -53,36 +60,60 @@ export function reminderMail(input: { name: string; date: string; hours: number;
 
 type Person = { clerkId: string; displayName: string; email: string; workDays: number[]; oddJobs: boolean };
 
-/** Who still has to submit today: a check day for them, not submitted and not reminded yet. */
-export function peopleToRemind(input: {
+const hoursText = (hours: number) => `${Math.round(hours * 100) / 100} h`;
+
+/** The evening message on the phone: what is still missing for the day. A tap opens the day to finish. */
+export function eveningPush(input: { name: string; date: string; hours: number; clock: ClockTimes | null }): PushMessage {
+  const name = firstName(input.name);
+  const where = { url: `/?day=finish&date=${input.date}`, tag: "evening" };
+  if (input.clock && !input.clock.finish) {
+    return { title: `Still at work${name && `, ${name}`}?`, body: `You clocked in at ${input.clock.start.replace(/^0/, "")} and are not out yet. Tap to finish your day.`, ...where };
+  }
+  const worked = input.clock && workedMinutes(input.clock);
+  const body = worked ? `You worked ${hoursText(quarterHours(worked))} and ${hoursText(input.hours)} is on jobs. Tap to check and submit.`
+    : input.hours ? `${hoursText(input.hours)} filled in and not submitted yet. Tap to check and submit.`
+    : "Your day is not filled in yet. Tap to do it in one go. If you didn't work you can say so there too.";
+  return { title: name ? `${name}, your hours for today` : "Your hours for today", body, ...where };
+}
+
+/** Who still has to submit today: a check day for them or still clocked in, not submitted and not reminded yet. */
+export function peopleToRemind<T extends Person>(input: {
   date: string;
-  members: Person[];
+  members: T[];
   tasks: Array<{ assigneeId?: string; assigneeIds?: string[]; scheduledDates?: string[]; calendarStart: string; skippedReason?: string; reviewStatus?: string }>;
   handled: Set<string>;
-}): Person[] {
+  stillIn?: Set<string>;
+}): T[] {
   const withJob = new Set(input.tasks
     .filter((task) => !task.skippedReason && (task.reviewStatus ?? "approved") === "approved" && taskDays(task).includes(input.date))
     .flatMap((task) => task.assigneeIds?.length ? task.assigneeIds : task.assigneeId ? [task.assigneeId] : []));
-  return input.members.filter((member) => member.email && !input.handled.has(member.clerkId) && isCheckDay(member, input.date, withJob.has(member.clerkId)));
+  return input.members.filter((member) => !input.handled.has(member.clerkId)
+    && (input.stillIn?.has(member.clerkId) || isCheckDay(member, input.date, withJob.has(member.clerkId))));
 }
 
-/** The evening reminder, run on every tick; each person gets at most one a day. */
-export async function remindAboutHours(now = new Date()): Promise<{ sent: number; failed: number } | "not now" | "no permission"> {
+/** The evening reminder, run on every tick; each person gets at most one a day, on their phone or else by email. */
+export async function remindAboutHours(now = new Date()): Promise<{ sent: number; failed: number } | "not now"> {
   if (!isReminderTime(now)) return "not now";
-  if (!await canSendMail()) return "no permission";
   const origin = configuredPublicOrigin();
   if (!origin) throw new Error("FARM_PUBLIC_ORIGIN is needed for the link in the reminder.");
   const date = aucklandDate(now);
-  const [members, days, tasks, leave] = await Promise.all([
+  const [mail, devices, members, days, tasks, leave, clocks] = await Promise.all([
+    canSendMail(),
+    deviceCounts(),
     db.select().from(farmMembers).where(eq(farmMembers.status, "active")),
     db.select().from(farmWorkDays).where(eq(farmWorkDays.workDate, date)),
     listSheetTasks(),
     db.select({ memberId: farmLeaveDays.memberId }).from(farmLeaveDays).where(eq(farmLeaveDays.workDate, date)),
+    db.select().from(farmClockDays).where(eq(farmClockDays.workDate, date)),
   ]);
   const handled = new Set([...days.filter((day) => day.submittedAt || day.remindedAt), ...leave].map((day) => day.memberId));
+  const clockOf = new Map(clocks.map((row) => [row.memberId, { start: row.startTime, finish: row.finishTime, breakMinutes: row.breakMinutes }]));
+  const stillIn = new Set(clocks.filter((row) => !row.finishTime).map((row) => row.memberId));
   let sent = 0;
   let failed = 0;
-  for (const person of peopleToRemind({ date, members, tasks, handled })) {
+  for (const person of peopleToRemind({ date, members, tasks, handled, stillIn })) {
+    const onPhone = devices.has(person.clerkId);
+    if (!onPhone && !(mail && person.email)) continue;
     const id = workDayId(person.clerkId, date);
     // Claimed first, so two ticks at once can't both send.
     const [claimed] = await db.insert(farmWorkDays)
@@ -91,8 +122,10 @@ export async function remindAboutHours(now = new Date()): Promise<{ sent: number
       .returning();
     if (!claimed) continue;
     try {
-      const hours = await minutesOn(person.clerkId, date) / 60;
-      await sendFarmMail({ to: [person.email], ...reminderMail({ name: person.displayName, date, hours, link: `${origin}/hours` }) });
+      const about = { name: person.displayName, date, hours: await minutesOn(db, person.clerkId, date) / 60 };
+      if (onPhone) {
+        if (!await pushTo(person.clerkId, eveningPush({ ...about, clock: clockOf.get(person.clerkId) ?? null }))) throw new Error("No device took the reminder.");
+      } else await sendFarmMail({ to: [person.email], ...reminderMail({ ...about, link: `${origin}/hours` }) });
       sent += 1;
     } catch (err) {
       failed += 1;

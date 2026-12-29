@@ -1,13 +1,16 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import type { FarmMember } from "@workspace/db";
-import { ListHoursQueryParams, ListHoursResponse, SetMemberTaskHoursBody, SetMemberTaskHoursResponse, SetMyOtherHoursBody, SetMyOtherHoursResponse, SubmitMyDayBody, SubmitMyDayResponse } from "@workspace/api-zod";
-import { aucklandDate, currentCategory } from "@workspace/planner-rules";
+import { ListHoursQueryParams, ListHoursResponse, SetMemberClockBody, SetMemberTaskHoursBody, SetMemberTaskHoursResponse, SetMyClockBody, SetMyClockResponse, SetMyOtherHoursBody, SetMyOtherHoursResponse, SubmitMyDayBody, SubmitMyDayResponse } from "@workspace/api-zod";
+import { aucklandDate, clockProblem, currentCategory } from "@workspace/planner-rules";
+import { listClock, listJobTimes, saveClock, type ClockSave } from "../lib/clock";
 import { isMaster, requireMember } from "../lib/farm-access";
 import { findSheetTask } from "../lib/farm-sheet";
 import { approvedMonths, MonthApprovedError } from "../lib/month-lock";
 import { jobDetails, resolveEntry, type JobDetails } from "../lib/months";
+import { taskAssignedTo } from "../lib/task-access";
+import { clearPin } from "../lib/task-pins";
 import { listSubmittedDays, submitDay } from "../lib/work-days";
-import { checkHours, findActiveMember, findWorkEntry, isOtherHoursId, listHoursPeriod, otherHoursId, recordHours, saveOtherHours, workedHoursReply } from "../lib/work-entries";
+import { checkHours, findActiveMember, findWorkEntry, isOtherHoursId, listHoursPeriod, otherHoursId, otherHoursTitle, recordHours, saveOtherHours, workedHoursReply } from "../lib/work-entries";
 
 const router: IRouter = Router();
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,11 +19,6 @@ const MAX_DAYS = 62;
 
 function daysBetween(from: string, to: string): number {
   return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
-}
-
-/** A work type and activity make the title of hours not on a job. */
-function otherHoursTitle(category: string, activity: string): string {
-  return activity ? `${category}: ${activity}` : category;
 }
 
 const TAKEN = (title: string, who = "You already have") => `${who} hours for ${title} that day. Change that line instead.`;
@@ -35,6 +33,9 @@ async function jobsOrNone(log: { warn: (data: unknown, message: string) => void 
   }
 }
 
+/** Phones get a blank instead of nothing for "not finished". */
+const blankFinish = <T extends { finish: string | null }>(day: T) => ({ ...day, finish: day.finish ?? "" });
+
 /** Hours and their change history for a period. Crew only ever get their own. */
 router.get("/hours", async (req, res): Promise<void> => {
   const member = await requireMember(req, res);
@@ -48,12 +49,13 @@ router.get("/hours", async (req, res): Promise<void> => {
   const { from, to } = query.data;
   const memberId = isMaster(member) ? query.data.memberId || undefined : member.clerkId;
   try {
-    const [period, jobs, days, approved] = await Promise.all([
+    const [period, jobs, days, approved, clocks, times] = await Promise.all([
       listHoursPeriod(from, to, memberId), jobsOrNone(req.log), listSubmittedDays(from, to, memberId), approvedMonths(from, to),
+      listClock(from, to, memberId), listJobTimes(from, to, memberId),
     ]);
     const entries = period.entries.map((entry) => resolveEntry(entry, jobs, approved));
     res.set("Cache-Control", "no-store");
-    res.json(ListHoursResponse.parse({ from, to, entries, history: period.history, days }));
+    res.json(ListHoursResponse.parse({ from, to, entries, history: period.history, days, clocks: clocks.map(blankFinish), jobTimes: times.map(blankFinish) }));
   } catch (error) {
     req.log.error({ err: error }, "Could not list hours");
     res.status(502).json({ error: "Could not load the hours." });
@@ -80,6 +82,80 @@ router.put("/hours/me/day", async (req, res): Promise<void> => {
 });
 
 type Person = { memberId: string; memberName: string };
+
+async function answerClock(req: Request, res: Response, by: FarmMember, input: ClockSave): Promise<void> {
+  const checked = checkHours({ date: input.date, hours: 0 }, aucklandDate(new Date()), { anyDay: isMaster(by) });
+  const problem = "error" in checked ? checked.error : input.start ? clockProblem(input) : null;
+  if (problem) { res.status(400).json({ error: problem }); return; }
+  const { saved, submitted } = await saveClock(input);
+  // Gone home, so not on a job any more. The day is saved whatever happens to that.
+  if (input.finish && input.memberId === by.clerkId && input.date === aucklandDate(new Date())) {
+    await clearPin(input.memberId).catch((err: unknown) => req.log.warn({ err }, "Could not take the person off their job"));
+  }
+  res.json(SetMyClockResponse.parse({ clock: saved ? [blankFinish(saved)] : [], submitted }));
+}
+
+function clockFailed(req: Request, res: Response, error: unknown): void {
+  if (error instanceof MonthApprovedError) { res.status(409).json({ error: error.message }); return; }
+  req.log.error({ err: error }, "Could not save the clock");
+  res.status(502).json({ error: "Could not save your time." });
+}
+
+/** Clocks me in or out, or puts a day right. The day's hours can come along, so one tap finishes the day. */
+router.put("/hours/me/clock", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  const body = SetMyClockBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Send the day, the start, the finish and the break." }); return; }
+  const { date, start, finish, breakMinutes, tap, submitHours } = body.data;
+  const today = aucklandDate(new Date());
+  const minutes = (hours: number) => {
+    const checked = checkHours({ date, hours }, today, { anyDay: isMaster(member) });
+    return "error" in checked ? checked : { minutes: checked.minutes };
+  };
+  try {
+    const jobs: NonNullable<ClockSave["jobs"]> = [];
+    for (const line of body.data.jobs ?? []) {
+      const checked = minutes(line.hours);
+      if ("error" in checked) { res.status(400).json(checked); return; }
+      const [task, existing] = await Promise.all([findSheetTask(line.taskId), findWorkEntry(member.clerkId, line.taskId, date)]);
+      if (!task && !existing) { res.status(404).json({ error: "Job not found." }); return; }
+      const mine = existing || isMaster(member) || (task && (taskAssignedTo(task, member.clerkId) || task.submittedById === member.clerkId));
+      if (!mine) { res.status(403).json({ error: "You can only record hours on your own jobs." }); return; }
+      jobs.push({ taskId: line.taskId, taskTitle: task?.task ?? existing!.taskTitle, category: task?.group ?? existing?.category ?? "", minutes: checked.minutes });
+    }
+    const other: NonNullable<ClockSave["other"]> = [];
+    for (const line of body.data.other ?? []) {
+      const checked = minutes(line.hours);
+      const category = currentCategory(line.category);
+      if ("error" in checked) { res.status(400).json(checked); return; }
+      if (!category) { res.status(400).json({ error: "Choose what the other hours were for." }); return; }
+      other.push({ category, activity: line.activity.trim(), minutes: checked.minutes });
+    }
+    await answerClock(req, res, member, {
+      memberId: member.clerkId, memberName: member.displayName, byId: member.clerkId, byName: member.displayName,
+      date, start, finish: finish || null, breakMinutes, tap, jobs, other, submitHours,
+    });
+  } catch (error) {
+    clockFailed(req, res, error);
+  }
+});
+
+/** A manager puts right when someone started and finished. */
+router.put("/hours/:memberId/clock", async (req, res): Promise<void> => {
+  const member = await requireMember(req, res);
+  if (!member) return;
+  if (!isMaster(member)) { res.status(403).json({ error: "Only a manager can change someone else's times." }); return; }
+  const body = SetMemberClockBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: "Send the day, the start, the finish and the break." }); return; }
+  try {
+    const person = await findActiveMember(req.params.memberId);
+    if (!person) { res.status(404).json({ error: "That person is not on the team." }); return; }
+    await answerClock(req, res, member, { ...person, ...body.data, finish: body.data.finish || null, byId: member.clerkId, byName: member.displayName });
+  } catch (error) {
+    clockFailed(req, res, error);
+  }
+});
 
 /**
  * Hours that are not on a job: a work type, an activity and a note. A manager may save any day.

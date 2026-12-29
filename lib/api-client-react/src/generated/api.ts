@@ -34,6 +34,9 @@ import type {
   AttachmentUploadInput,
   CalendarSyncResult,
   CalendarSyncStatus,
+  ClockInput,
+  ClockSaved,
+  ClockTimesInput,
   CrewNote,
   CrewNoteInput,
   DailyPlan,
@@ -93,6 +96,10 @@ import type {
   Plantings,
   PrepareFarmEvent200,
   ReleaseRound,
+  ReminderDeviceInput,
+  ReminderDeviceRef,
+  ReminderDeviceSaved,
+  ReminderSetup,
   SavedMixApplied,
   SavedMixInput,
   SavedMixList,
@@ -1155,6 +1162,368 @@ export const useSubmitMyDay = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getSubmitMyDayMutationOptions(options));
+    }
+
+export const getSetMyClockUrl = () => {
+
+
+
+
+  return `/api/hours/me/clock`
+}
+
+/**
+ * @summary Clock in, clock out or put a day's times right. Clocking out can save the day's hours and submit them in one go.
+ */
+export const setMyClock = async (clockInput: ClockInput, options?: Parameters<typeof customFetch>[1]): Promise<ClockSaved> => {
+
+  return customFetch<ClockSaved>(getSetMyClockUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(clockInput)
+  }
+);}
+
+
+
+
+
+export const getSetMyClockMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyClock>>, TError,{data: BodyType<ClockInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMyClock>>, TError,{data: BodyType<ClockInput>}, TContext> => {
+
+const mutationKey = ['setMyClock'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMyClock>>, {data: BodyType<ClockInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setMyClock(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMyClockMutationResult = NonNullable<Awaited<ReturnType<typeof setMyClock>>>
+    export type SetMyClockMutationBody = BodyType<ClockInput>
+    export type SetMyClockMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Clock in, clock out or put a day's times right. Clocking out can save the day's hours and submit them in one go.
+ */
+export const useSetMyClock = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMyClock>>, TError,{data: BodyType<ClockInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setMyClock>>,
+        TError,
+        {data: BodyType<ClockInput>},
+        TContext
+      > => {
+      return useMutation(getSetMyClockMutationOptions(options));
+    }
+
+export const getSetMemberClockUrl = (memberId: string,) => {
+
+
+
+
+  return `/api/hours/${memberId}/clock`
+}
+
+/**
+ * @summary A manager puts right when someone started and finished
+ */
+export const setMemberClock = async (memberId: string,
+    clockTimesInput: ClockTimesInput, options?: Parameters<typeof customFetch>[1]): Promise<ClockSaved> => {
+
+  return customFetch<ClockSaved>(getSetMemberClockUrl(memberId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(clockTimesInput)
+  }
+);}
+
+
+
+
+
+export const getSetMemberClockMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMemberClock>>, TError,{memberId: string;data: BodyType<ClockTimesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMemberClock>>, TError,{memberId: string;data: BodyType<ClockTimesInput>}, TContext> => {
+
+const mutationKey = ['setMemberClock'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMemberClock>>, {memberId: string;data: BodyType<ClockTimesInput>}> = (props) => {
+          const {memberId,data} = props ?? {};
+
+          return  setMemberClock(memberId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMemberClockMutationResult = NonNullable<Awaited<ReturnType<typeof setMemberClock>>>
+    export type SetMemberClockMutationBody = BodyType<ClockTimesInput>
+    export type SetMemberClockMutationError = ErrorType<unknown>
+
+    /**
+ * @summary A manager puts right when someone started and finished
+ */
+export const useSetMemberClock = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMemberClock>>, TError,{memberId: string;data: BodyType<ClockTimesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setMemberClock>>,
+        TError,
+        {memberId: string;data: BodyType<ClockTimesInput>},
+        TContext
+      > => {
+      return useMutation(getSetMemberClockMutationOptions(options));
+    }
+
+export const getGetRemindersUrl = () => {
+
+
+
+
+  return `/api/reminders`
+}
+
+/**
+ * @summary What a phone needs to turn reminders on, and for a manager who has them on
+ */
+export const getReminders = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReminderSetup> => {
+
+  return customFetch<ReminderSetup>(getGetRemindersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRemindersQueryKey = () => {
+    return [
+    `/api/reminders`
+    ] as const;
+    }
+
+
+export const getGetRemindersQueryOptions = <TData = Awaited<ReturnType<typeof getReminders>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReminders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRemindersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReminders>>> = ({ signal }) => getReminders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReminders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRemindersQueryResult = NonNullable<Awaited<ReturnType<typeof getReminders>>>
+export type GetRemindersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary What a phone needs to turn reminders on, and for a manager who has them on
+ */
+
+export function useGetReminders<TData = Awaited<ReturnType<typeof getReminders>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReminders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRemindersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveReminderDeviceUrl = () => {
+
+
+
+
+  return `/api/reminders/device`
+}
+
+/**
+ * @summary Send my reminders to this phone
+ */
+export const saveReminderDevice = async (reminderDeviceInput: ReminderDeviceInput, options?: Parameters<typeof customFetch>[1]): Promise<ReminderDeviceSaved> => {
+
+  return customFetch<ReminderDeviceSaved>(getSaveReminderDeviceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reminderDeviceInput)
+  }
+);}
+
+
+
+
+
+export const getSaveReminderDeviceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveReminderDevice>>, TError,{data: BodyType<ReminderDeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveReminderDevice>>, TError,{data: BodyType<ReminderDeviceInput>}, TContext> => {
+
+const mutationKey = ['saveReminderDevice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveReminderDevice>>, {data: BodyType<ReminderDeviceInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveReminderDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveReminderDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof saveReminderDevice>>>
+    export type SaveReminderDeviceMutationBody = BodyType<ReminderDeviceInput>
+    export type SaveReminderDeviceMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Send my reminders to this phone
+ */
+export const useSaveReminderDevice = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveReminderDevice>>, TError,{data: BodyType<ReminderDeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveReminderDevice>>,
+        TError,
+        {data: BodyType<ReminderDeviceInput>},
+        TContext
+      > => {
+      return useMutation(getSaveReminderDeviceMutationOptions(options));
+    }
+
+export const getRemoveReminderDeviceUrl = () => {
+
+
+
+
+  return `/api/reminders/device/remove`
+}
+
+/**
+ * @summary Stop my reminders on this phone
+ */
+export const removeReminderDevice = async (reminderDeviceRef: ReminderDeviceRef, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemoveReminderDeviceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reminderDeviceRef)
+  }
+);}
+
+
+
+
+
+export const getRemoveReminderDeviceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeReminderDevice>>, TError,{data: BodyType<ReminderDeviceRef>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeReminderDevice>>, TError,{data: BodyType<ReminderDeviceRef>}, TContext> => {
+
+const mutationKey = ['removeReminderDevice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeReminderDevice>>, {data: BodyType<ReminderDeviceRef>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  removeReminderDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveReminderDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof removeReminderDevice>>>
+    export type RemoveReminderDeviceMutationBody = BodyType<ReminderDeviceRef>
+    export type RemoveReminderDeviceMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Stop my reminders on this phone
+ */
+export const useRemoveReminderDevice = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeReminderDevice>>, TError,{data: BodyType<ReminderDeviceRef>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeReminderDevice>>,
+        TError,
+        {data: BodyType<ReminderDeviceRef>},
+        TContext
+      > => {
+      return useMutation(getRemoveReminderDeviceMutationOptions(options));
     }
 
 export const getSetMyOtherHoursUrl = () => {

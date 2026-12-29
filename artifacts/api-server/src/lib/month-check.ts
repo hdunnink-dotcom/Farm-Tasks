@@ -1,10 +1,11 @@
-import { aucklandDate, dayOfWeek, dayState, leaveKind, publicHoliday, suggestWork } from "@workspace/planner-rules";
+import { aucklandDate, clockGap, dayOfWeek, dayState, leaveKind, publicHoliday, quarterHours, spanText, suggestWork, workedMinutes } from "@workspace/planner-rules";
+import type { ClockDayRecord } from "./clock";
 import type { HoursEventRecord, HoursEntryRecord } from "./work-entries";
 import type { SubmittedDayRecord } from "./work-days";
 
 export type MonthEntry = HoursEntryRecord & { location: string };
 export type LeaveDay = { memberId: string; date: string; kind: string; hours: number };
-export type MonthFlagKind = "missing" | "holiday" | "open" | "changed" | "long" | "late" | "category" | "type" | "filed" | "leave";
+export type MonthFlagKind = "missing" | "holiday" | "open" | "changed" | "long" | "late" | "category" | "type" | "filed" | "leave" | "clock";
 /** fix: likely to make the pay or the budget wrong. look: worth a glance. */
 export type MonthFlag = { kind: MonthFlagKind; level: "fix" | "look"; memberId: string; memberName: string; date: string; text: string };
 
@@ -16,6 +17,7 @@ export type CheckInput = {
   history: HoursEventRecord[];
   days: SubmittedDayRecord[];
   leave: LeaveDay[];
+  clocks: ClockDayRecord[];
   /** Members on the payroll, who are paid for public holidays. */
   employees: Set<string>;
 };
@@ -45,7 +47,7 @@ export function checkMonth(input: CheckInput): MonthFlag[] {
   const range = monthDates(input.month);
   if (!range) return [];
   const flags: MonthFlag[] = [];
-  const names = new Map<string, string>([...input.entries.map((entry) => [entry.memberId, entry.memberName] as const), ...input.members.map((member) => [member.clerkId, member.displayName] as const)]);
+  const names = new Map<string, string>([...input.clocks.map((day) => [day.memberId, day.memberName] as const), ...input.entries.map((entry) => [entry.memberId, entry.memberName] as const), ...input.members.map((member) => [member.clerkId, member.displayName] as const)]);
   const add = (kind: MonthFlagKind, level: MonthFlag["level"], memberId: string, date: string, text: string) =>
     flags.push({ kind, level, memberId, memberName: names.get(memberId) ?? "", date, text });
   const key = (memberId: string, date: string) => `${memberId}|${date}`;
@@ -55,12 +57,23 @@ export function checkMonth(input: CheckInput): MonthFlag[] {
   const submitted = new Map(input.days.map((day) => [key(day.memberId, day.date), day.hours]));
   const leave = new Map(input.leave.map((day) => [key(day.memberId, day.date), day]));
 
+  const clocked = new Set(input.clocks.map((day) => key(day.memberId, day.date)));
+  for (const day of input.clocks) {
+    const onJobs = worked.get(key(day.memberId, day.date)) ?? 0;
+    const minutes = workedMinutes(day);
+    if (minutes === null) {
+      if (day.date < input.today) add("clock", "look", day.memberId, day.date, `Clocked in at ${day.start.replace(/^0/, "")} and never out.`);
+    } else if (clockGap(day, onJobs)) {
+      add("clock", onJobs ? "look" : "fix", day.memberId, day.date, `${quarterHours(minutes)} h on the clock${onJobs ? `, ${round(onJobs)} h on jobs` : " and nothing on jobs"} (${spanText(day)}).`);
+    }
+  }
+
   const lastDay = input.today < range.to ? input.today : range.to;
   for (const member of input.members) {
     if (member.oddJobs) continue;
     for (const date of datesFrom(range.from, lastDay)) {
       const id = key(member.clerkId, date);
-      if (!member.workDays.includes(dayOfWeek(date)) || worked.has(id) || leave.has(id)) continue;
+      if (!member.workDays.includes(dayOfWeek(date)) || worked.has(id) || clocked.has(id) || leave.has(id)) continue;
       const holiday = publicHoliday(date);
       if (holiday) {
         if (input.employees.has(member.clerkId)) add("holiday", "fix", member.clerkId, date, `${holiday}: add it as a public holiday, or it isn't paid.`);

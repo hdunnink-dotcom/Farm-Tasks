@@ -62,7 +62,7 @@ describe("pins", () => {
     state.isMaster.mockImplementation((member: { role: string }) => member.role === "master");
     state.findTask.mockImplementation(async (id: string) => tasks.find((task) => task.id === id));
     state.listTasks.mockResolvedValue(tasks);
-    state.setPin.mockImplementation(async (memberId: string, memberName: string, taskId: string) => ({
+    state.setPin.mockImplementation(async (memberId: string, memberName: string, { id: taskId }: { id: string }) => ({
       memberId, memberName, taskId, pinnedAt: "2026-12-17T20:00:00.000Z",
     }));
   });
@@ -70,7 +70,7 @@ describe("pins", () => {
   it("pins a worker's own job", async () => {
     const response = await request("PUT", "/pins/me", { taskId: "a" });
     expect(response.status).toBe(200);
-    expect(state.setPin).toHaveBeenCalledWith("kit", "Kit", "a");
+    expect(state.setPin).toHaveBeenCalledWith("kit", "Kit", expect.objectContaining({ id: "a" }));
     expect(response.body).toMatchObject({ memberId: "kit", taskId: "a", stepsDone: 1, stepsTotal: 2 });
   });
 
@@ -99,7 +99,7 @@ describe("pins", () => {
   it("lets the person who started a waiting job pin it (Doing it now)", async () => {
     const response = await request("PUT", "/pins/me", { taskId: "mine" });
     expect(response.status).toBe(200);
-    expect(state.setPin).toHaveBeenCalledWith("kit", "Kit", "mine");
+    expect(state.setPin).toHaveBeenCalledWith("kit", "Kit", expect.objectContaining({ id: "mine" }));
   });
 
   it("gives 404 for a missing job", async () => {

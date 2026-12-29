@@ -1183,7 +1183,24 @@ export const ListHoursResponse = zod.object({
   "date": zod.string(),
   "hours": zod.number().describe('The day\'s total when it was submitted. 0 means the person did not work.'),
   "submittedAt": zod.string()
-})).describe('Days that were submitted.')
+})).describe('Days that were submitted.'),
+  "clocks": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string(),
+  "start": zod.string(),
+  "finish": zod.string().describe('Blank while still at work.'),
+  "breakMinutes": zod.number(),
+  "changedByName": zod.string().describe('Someone else who last changed it; blank when it was the person.')
+})).describe('Start, finish and break for each day on the clock.'),
+  "jobTimes": zod.array(zod.object({
+  "memberId": zod.string(),
+  "date": zod.string(),
+  "taskId": zod.string(),
+  "taskTitle": zod.string(),
+  "start": zod.string(),
+  "finish": zod.string().describe('Blank when it was not taken off that day.')
+}).describe('Time on a job from I\'m on it.'))
 })
 
 
@@ -1202,6 +1219,123 @@ export const SubmitMyDayResponse = zod.object({
   "hours": zod.number().describe('The day\'s total when it was submitted. 0 means the person did not work.'),
   "submittedAt": zod.string()
 })
+
+
+/**
+ * @summary Clock in, clock out or put a day's times right. Clocking out can save the day's hours and submit them in one go.
+ */
+export const setMyClockBodyBreakMinutesMin = 0;
+export const setMyClockBodyBreakMinutesMax = 600;
+export const setMyClockBodyBreakMinutesMultipleOf = 1;
+
+export const setMyClockBodyJobsMax = 40;
+
+export const setMyClockBodyOtherMax = 20;
+
+
+
+export const SetMyClockBody = zod.object({
+  "date": zod.string().describe('Auckland date.'),
+  "start": zod.string().describe('Farm time, such as 08:02. Blank takes the day off the clock.'),
+  "finish": zod.string().describe('Blank while still at work.'),
+  "breakMinutes": zod.number().min(setMyClockBodyBreakMinutesMin).max(setMyClockBodyBreakMinutesMax).multipleOf(setMyClockBodyBreakMinutesMultipleOf),
+  "tap": zod.boolean().optional().describe('The start is the moment of the tap on Clock in, so it never replaces one that is there already.'),
+  "jobs": zod.array(zod.object({
+  "taskId": zod.string(),
+  "hours": zod.number()
+})).max(setMyClockBodyJobsMax).optional().describe('Hours on my jobs that day. 0 removes them.'),
+  "other": zod.array(zod.object({
+  "category": zod.string(),
+  "activity": zod.string(),
+  "hours": zod.number()
+})).max(setMyClockBodyOtherMax).optional().describe('Hours that are not on a job.'),
+  "submitHours": zod.number().optional().describe('The day\'s total the person saw. Submits the day when that is what is saved.')
+})
+
+export const SetMyClockResponse = zod.object({
+  "clock": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string(),
+  "start": zod.string(),
+  "finish": zod.string().describe('Blank while still at work.'),
+  "breakMinutes": zod.number(),
+  "changedByName": zod.string().describe('Someone else who last changed it; blank when it was the person.')
+})).describe('The day, or empty when it was taken off.'),
+  "submitted": zod.boolean()
+})
+
+
+/**
+ * @summary A manager puts right when someone started and finished
+ */
+export const SetMemberClockParams = zod.object({
+  "memberId": zod.coerce.string()
+})
+
+export const setMemberClockBodyBreakMinutesMin = 0;
+export const setMemberClockBodyBreakMinutesMax = 600;
+export const setMemberClockBodyBreakMinutesMultipleOf = 1;
+
+
+
+export const SetMemberClockBody = zod.object({
+  "date": zod.string().describe('Auckland date.'),
+  "start": zod.string().describe('Farm time, such as 08:02. Blank takes the day off the clock.'),
+  "finish": zod.string().describe('Blank while still at work.'),
+  "breakMinutes": zod.number().min(setMemberClockBodyBreakMinutesMin).max(setMemberClockBodyBreakMinutesMax).multipleOf(setMemberClockBodyBreakMinutesMultipleOf)
+})
+
+export const SetMemberClockResponse = zod.object({
+  "clock": zod.array(zod.object({
+  "memberId": zod.string(),
+  "memberName": zod.string(),
+  "date": zod.string(),
+  "start": zod.string(),
+  "finish": zod.string().describe('Blank while still at work.'),
+  "breakMinutes": zod.number(),
+  "changedByName": zod.string().describe('Someone else who last changed it; blank when it was the person.')
+})).describe('The day, or empty when it was taken off.'),
+  "submitted": zod.boolean()
+})
+
+
+/**
+ * @summary What a phone needs to turn reminders on, and for a manager who has them on
+ */
+export const GetRemindersResponse = zod.object({
+  "publicKey": zod.string().describe('Blank when this copy of the app sends nothing.'),
+  "people": zod.array(zod.object({
+  "memberId": zod.string(),
+  "name": zod.string(),
+  "devices": zod.number()
+})).describe('The team and whether they get reminders; empty for the crew.')
+})
+
+
+/**
+ * @summary Send my reminders to this phone
+ */
+export const SaveReminderDeviceBody = zod.object({
+  "endpoint": zod.string(),
+  "p256dh": zod.string(),
+  "auth": zod.string(),
+  "first": zod.boolean().optional().describe('The person just turned them on, so send one to show it works.')
+})
+
+export const SaveReminderDeviceResponse = zod.object({
+  "sent": zod.boolean()
+})
+
+
+/**
+ * @summary Stop my reminders on this phone
+ */
+export const RemoveReminderDeviceBody = zod.object({
+  "endpoint": zod.string()
+})
+
+export const RemoveReminderDeviceResponse = zod.void()
 
 
 /**
@@ -1262,7 +1396,7 @@ export const GetMonthCheckResponse = zod.object({
   "at": zod.string()
 })),
   "flags": zod.array(zod.object({
-  "kind": zod.enum(['missing', 'holiday', 'open', 'changed', 'long', 'late', 'category', 'type', 'filed', 'leave']),
+  "kind": zod.enum(['missing', 'holiday', 'open', 'changed', 'long', 'late', 'category', 'type', 'filed', 'leave', 'clock']),
   "level": zod.enum(['fix', 'look']),
   "memberId": zod.string(),
   "memberName": zod.string(),
@@ -4353,6 +4487,7 @@ export const GetFarmSettingsResponse = zod.object({
   "defaultGroup": zod.string(),
   "defaultUrgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
   "defaultLocation": zod.string(),
+  "morningReminderAt": zod.string().describe('When the day\'s jobs go to each phone, such as 07:00. Blank is off.'),
   "updatedAt": zod.coerce.date()
 })
 
@@ -4376,6 +4511,8 @@ export const updateFarmSettingsBodyDefaultGroupMax = 60;
 
 export const updateFarmSettingsBodyDefaultLocationMax = 100;
 
+export const updateFarmSettingsBodyMorningReminderAtMax = 5;
+
 
 
 export const UpdateFarmSettingsBody = zod.object({
@@ -4384,7 +4521,8 @@ export const UpdateFarmSettingsBody = zod.object({
   "locations": zod.array(zod.string().min(1).max(updateFarmSettingsBodyLocationsItemMax)).max(updateFarmSettingsBodyLocationsMax).optional(),
   "defaultGroup": zod.string().min(1).max(updateFarmSettingsBodyDefaultGroupMax).optional(),
   "defaultUrgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']).optional(),
-  "defaultLocation": zod.string().max(updateFarmSettingsBodyDefaultLocationMax).optional()
+  "defaultLocation": zod.string().max(updateFarmSettingsBodyDefaultLocationMax).optional(),
+  "morningReminderAt": zod.string().max(updateFarmSettingsBodyMorningReminderAtMax).optional()
 })
 
 export const updateFarmSettingsResponseGroupsItemMax = 60;
@@ -4406,6 +4544,7 @@ export const UpdateFarmSettingsResponse = zod.object({
   "defaultGroup": zod.string(),
   "defaultUrgency": zod.enum(['Urgent', 'High', 'Medium', 'Low']),
   "defaultLocation": zod.string(),
+  "morningReminderAt": zod.string().describe('When the day\'s jobs go to each phone, such as 07:00. Blank is off.'),
   "updatedAt": zod.coerce.date()
 })
 

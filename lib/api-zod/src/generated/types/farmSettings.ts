@@ -26,5 +26,7 @@ export interface FarmSettings {
   defaultGroup: string;
   defaultUrgency: FarmSettingsDefaultUrgency;
   defaultLocation: string;
+  /** When the day's jobs go to each phone, such as 07:00. Blank is off. */
+  morningReminderAt: string;
   updatedAt: Date;
 }

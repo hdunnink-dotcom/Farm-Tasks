@@ -4,6 +4,7 @@ import { CALENDAR_LINK_ON } from "@workspace/planner-rules";
 import { scanTaskSourcesIfDue } from "../lib/claude-task-planner";
 import { runScheduledDailyPlanCheck } from "../lib/daily-plan";
 import { logger } from "../lib/logger";
+import { sendMorning } from "../lib/morning";
 import { syncOrchardCalendar } from "../lib/orchard-calendar";
 import { isPracticeCopy } from "../lib/practice";
 import { processTaskOutbox } from "../lib/task-outbox";
@@ -48,8 +49,9 @@ router.post("/internal/tick", async (req, res) => {
   });
   const planner = await step("claude-scan", () => scanTaskSourcesIfDue());
   const dailyPlan = await step("daily-plan", () => runScheduledDailyPlanCheck());
+  const morning = await step("morning-reminder", () => sendMorning());
   const hoursReminder = await step("hours-reminder", () => remindAboutHours());
-  const summary = { outbox, calendar, planner, dailyPlan, hoursReminder };
+  const summary = { outbox, calendar, planner, dailyPlan, morning, hoursReminder };
   logger.info(summary, "Scheduled tick finished");
   res.json(summary);
 });

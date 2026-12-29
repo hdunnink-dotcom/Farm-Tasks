@@ -30,6 +30,7 @@ const settings = {
   defaultGroup: "Orchards",
   defaultUrgency: "Medium" as const,
   defaultLocation: "North block",
+  morningReminderAt: "07:00",
   updatedAt: "2026-08-30T00:00:00.000Z",
 };
 
